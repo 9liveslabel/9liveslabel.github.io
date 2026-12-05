@@ -1,0 +1,98 @@
+function makeStats(React, getClient) {
+  const { useState, useEffect } = React;
+  const blank = () => ({ title: "", cover: "", spotify: "" });
+  const track = /^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/[A-Za-z0-9]{22}(?:\?[^#]*)?(?:#.*)?$/i;
+  const image = (url) => {
+    try {
+      return new URL(url).protocol === "https:";
+    } catch {
+      return false;
+    }
+  };
+  function useSettings() {
+    const [data, set] = useState(null), [error, fail] = useState("");
+    useEffect(() => {
+      let alive = true;
+      (async () => {
+        try {
+          const { data: data2, error: error2 } = await getClient().from("label_stats").select("*").eq("id", 1).single();
+          if (error2) throw error2;
+          if (alive) set(data2);
+        } catch {
+          if (alive) fail("Stats could not load. Refresh to try again.");
+        }
+      })();
+      return () => {
+        alive = false;
+      };
+    }, []);
+    return [data, error];
+  }
+  function Counter({ base, rate }) {
+    const value = () => Number(base) + Math.floor(performance.now() / 1e3 * Number(rate));
+    const [count, set] = useState(value);
+    useEffect(() => {
+      if (!Number(rate)) return;
+      const id = setInterval(() => set(value()), 250);
+      return () => clearInterval(id);
+    }, [base, rate]);
+    return /* @__PURE__ */ React.createElement("section", { className: "stats-count" }, /* @__PURE__ */ React.createElement("h2", null, "Total streams"), /* @__PURE__ */ React.createElement("strong", null, count.toLocaleString("en-US")), /* @__PURE__ */ React.createElement("small", null, "Simulated counter"));
+  }
+  function Public() {
+    const [data, error] = useSettings();
+    return /* @__PURE__ */ React.createElement("div", { className: "stats-page" }, /* @__PURE__ */ React.createElement("h1", null, "Recent songs"), error ? /* @__PURE__ */ React.createElement("p", { role: "alert" }, error) : !data ? /* @__PURE__ */ React.createElement("p", { role: "status" }, "Loading\u2026") : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "stats-grid" }, data.songs.filter((s) => s && track.test(s.spotify) && image(s.cover)).map((s, i) => /* @__PURE__ */ React.createElement("a", { className: "stats-song", href: s.spotify, key: i, target: "_blank", rel: "noopener noreferrer", style: { "--slot": i } }, /* @__PURE__ */ React.createElement("img", { src: s.cover, alt: "", width: "400", height: "400" }), /* @__PURE__ */ React.createElement("b", null, s.title)))), !data.songs.length && /* @__PURE__ */ React.createElement("p", null, "Releases will appear here soon."), /* @__PURE__ */ React.createElement(Counter, { base: data.start_count, rate: data.per_second })));
+  }
+  function Form({ data }) {
+    const [songs, set] = useState(() => Array.from({ length: 4 }, (_, i) => ({ ...blank(), ...data.songs[i] })));
+    const [busy, lock] = useState(false), [message, notify] = useState("");
+    const change = (i, key, value) => set((rows) => rows.map((r, n) => n === i ? { ...r, [key]: value } : r));
+    async function save(event) {
+      event.preventDefault();
+      const f = new FormData(event.currentTarget);
+      lock(true);
+      notify("");
+      try {
+        const db = getClient(), valid = [];
+        for (const [i, s] of songs.entries()) {
+          const title = s.title.trim(), spotify = s.spotify.trim(), file = f.get("art" + i);
+          if (!title && !spotify && !s.cover && !file?.size) continue;
+          if (!title || !track.test(spotify) || !file?.size && !image(s.cover)) throw Error("Song " + (i + 1) + " needs a title, a cover and a Spotify track link.");
+          if (file?.size && (file.size > 5242880 || !["image/png", "image/webp", "image/jpeg"].includes(file.type))) throw Error("Choose a JPG, PNG or WebP under 5 MB.");
+          valid.push({ title, spotify, cover: s.cover, file });
+        }
+        const records = [];
+        for (const { title, spotify, cover, file } of valid) {
+          let url = cover;
+          if (file?.size) {
+            const path = "stats/" + crypto.randomUUID() + "." + file.type.split("/")[1];
+            const bucket = db.storage.from("label-art"), r = await bucket.upload(path, file);
+            if (r.error) throw r.error;
+            url = bucket.getPublicUrl(path).data.publicUrl;
+          }
+          records.push({ title, spotify, cover: url });
+        }
+        const result = await db.from("label_stats").update({ start_count: Number(f.get("base")), per_second: Number(f.get("rate")), songs: records }).eq("id", 1).select("id").single();
+        if (result.error) throw result.error;
+        set(Array.from({ length: 4 }, (_, i) => ({ ...blank(), ...records[i] })));
+        event.target.querySelectorAll("input[type=file]").forEach((el) => el.value = "");
+        notify("Stats published.");
+      } catch (e) {
+        notify(e.message || "Could not save stats.");
+      } finally {
+        lock(false);
+      }
+    }
+    return /* @__PURE__ */ React.createElement("form", { className: "stats-editor", onSubmit: save }, /* @__PURE__ */ React.createElement("fieldset", { disabled: busy }, /* @__PURE__ */ React.createElement("h2", null, "Recent songs"), songs.map((s, i) => /* @__PURE__ */ React.createElement("section", { key: i, className: "panel" }, /* @__PURE__ */ React.createElement("h3", null, "Song ", i + 1), /* @__PURE__ */ React.createElement("label", null, "Title", /* @__PURE__ */ React.createElement("input", { maxLength: "140", value: s.title, onChange: (e) => change(i, "title", e.target.value) })), /* @__PURE__ */ React.createElement("label", null, "Spotify track link", /* @__PURE__ */ React.createElement("input", { type: "url", value: s.spotify, onChange: (e) => change(i, "spotify", e.target.value) })), s.cover && /* @__PURE__ */ React.createElement("img", { className: "stats-thumb", src: s.cover, alt: "Current cover" }), /* @__PURE__ */ React.createElement("label", null, "Cover art", /* @__PURE__ */ React.createElement("input", { type: "file", name: "art" + i, accept: "image/jpeg,image/png,image/webp" })), /* @__PURE__ */ React.createElement("button", { type: "button", className: "textlink", onClick: (e) => {
+      set((rows) => rows.map((r, n) => n === i ? blank() : r));
+      e.currentTarget.closest("section").querySelector("input[type=file]").value = "";
+    } }, "Clear song"))), /* @__PURE__ */ React.createElement("h2", null, "Total streams"), /* @__PURE__ */ React.createElement("label", null, "Starting count", /* @__PURE__ */ React.createElement("input", { name: "base", type: "number", min: "0", max: "999999999999", step: "1", required: true, defaultValue: data.start_count })), /* @__PURE__ */ React.createElement("label", null, "Increase per second", /* @__PURE__ */ React.createElement("input", { name: "rate", type: "number", min: "0", max: "1000000", step: ".01", required: true, defaultValue: data.per_second })), /* @__PURE__ */ React.createElement("p", null, "Each page reload restarts the simulated count."), /* @__PURE__ */ React.createElement("button", { className: "btn light" }, busy ? "Saving\u2026" : "Publish stats")), /* @__PURE__ */ React.createElement("p", { role: "status" }, message));
+  }
+  function Admin() {
+    const [data, error] = useSettings();
+    return data ? /* @__PURE__ */ React.createElement(Form, { data }) : /* @__PURE__ */ React.createElement("p", { role: "status" }, error || "Loading\u2026");
+  }
+  return { Public, Admin };
+}
+export {
+  makeStats
+};

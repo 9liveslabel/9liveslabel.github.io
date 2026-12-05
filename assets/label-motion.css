@@ -1,0 +1,89 @@
+/* The official emblem sits above the launch stage and leaves the navigation clear. */
+.launch::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  top: clamp(15px, 3vh, 32px);
+  left: clamp(10px, 2.5vw, 44px);
+  width: clamp(46px, 5vw, 72px);
+  aspect-ratio: 1;
+  background: url("../art/shatter-media-emblem.webp") center / contain no-repeat;
+  mix-blend-mode: lighten;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --label-ease: cubic-bezier(.2,.78,.22,1);
+  }
+  @keyframes label-rise {
+    from { opacity: 0; translate: 0 18px; }
+    to   { opacity: 1; translate: 0 0; }
+  }
+  @keyframes label-wordmark {
+    from { opacity: 0; translate: 0 26px; scale: .96; letter-spacing: -.018em; }
+    to   { opacity: 1; translate: 0 0; scale: 1; letter-spacing: -.045em; }
+  }
+  @keyframes label-nav-in {
+    from { opacity: 0; translate: 0 -10px; }
+    to   { opacity: 1; translate: 0 0; }
+  }
+  .launch-type { animation: label-wordmark 780ms var(--label-ease) 55ms backwards; }
+  .launch::before { animation: label-nav-in 500ms var(--label-ease) backwards; }
+  .launch-nav { animation: label-nav-in 560ms var(--label-ease) 35ms backwards; }
+
+  /* Separate the sliding glass reflection from each link's native focus outline. */
+  .launch-nav::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset: 4px auto 4px 4px;
+    width: calc(50% - 5px);
+    border-radius: inherit;
+    background: linear-gradient(165deg, #ffffff23, #ffffff08);
+    box-shadow: inset 0 1px 1px #ffffff36;
+    opacity: 0;
+    transition: translate 300ms var(--label-ease), opacity 180ms ease;
+  }
+  .launch-nav a { flex: 1 1 0; position: relative; z-index: 1; }
+  .launch-nav:has(a.active)::after,
+  .launch-nav:has(a:focus-visible)::after { opacity: 1; }
+  .launch-nav:has(a:nth-child(2).active)::after,
+  .launch-nav:has(a:nth-child(2):focus-visible)::after { translate: calc(100% + 2px) 0; }
+  .launch-nav:has(a:first-child:focus-visible)::after { translate: 0 0; }
+  .portal-shell main > section, .workmain > section {
+    animation: label-rise 420ms var(--label-ease) backwards;
+  }
+  .formpage .formpanel, .workmain .tabs + :is(dl, form, .thread),
+  .workmain .panel, .workmain .thread {
+    animation: label-rise 340ms var(--label-ease) backwards;
+  }
+  .workmain a.row { animation: label-rise 320ms var(--label-ease) backwards; }
+  .workmain a.row + a.row { animation-delay: 35ms; }
+  .workmain a.row + a.row + a.row { animation-delay: 70ms; }
+  .workmain a.row + a.row + a.row + a.row { animation-delay: 105ms; }
+
+  :is(.btn,.tabs button,.pager button,.sidebar nav a,.launch-nav a,.workmain a.row) {
+    transition: background-color 180ms ease, color 180ms ease, box-shadow 200ms ease,
+                transform 220ms var(--label-ease);
+  }
+  .field :is(input,select,textarea), .upload {
+    transition: background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+  }
+  .field :is(input,textarea,select):focus-visible { box-shadow: 0 0 0 3px #ffffff17; }
+  @media (hover: hover) and (pointer: fine) {
+    .launch-nav:has(a:hover)::after { opacity: 1; }
+    .launch-nav:has(a:first-child:hover)::after { translate: 0 0; }
+    .launch-nav:has(a:nth-child(2):hover)::after { translate: calc(100% + 2px) 0; }
+    .workmain a.row:hover { transform: translateX(4px); background-color: #ffffff0b; }
+    .btn:hover { transform: translateY(-2px); }
+  }
+  .btn:active, .tabs button:active, .pager button:active { transform: scale(.97); }
+}
+.stats-page{width:min(100% - 40px,1060px);margin: clamp(32px,6vw,84px) auto 64px;color:#f4f4f4}.stats-page h1,.stats-count h2{font-size:clamp(1.6rem,3.8vw,3.2rem);letter-spacing:-.05em;line-height:1.05}.stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,2vw,28px);margin-top:24px}.stats-song{display:grid;gap:12px;align-content:start;overflow-wrap:anywhere}.stats-song img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:18px;border:1px solid #ffffff21;background:#191919}.stats-count{margin-top:clamp(52px,9vw,120px);padding-top:28px;border-top:1px solid #ffffff22}.stats-count h2{margin:0}.stats-count strong{display:block;font-size:clamp(2rem,8vw,6rem);line-height:1.2;letter-spacing:-.06em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.stats-count small{color:#aaa}.stats-editor{max-width:680px}.stats-editor fieldset{border:0;padding:0}.stats-editor .panel{margin:16px 0;padding:18px}.stats-editor label{display:grid;gap:6px;margin:12px 0}.stats-editor input{width:100%;padding:10px;color:inherit;background:#151515;border:1px solid #555;border-radius:6px}.stats-thumb{width:64px;height:64px;object-fit:cover;border-radius:10px}
+@media(max-width:700px){.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.launch-nav a{min-width:58px;padding-inline:8px}.portal-home{font-size:0}.portal-home::after{content:"";display:block;width:28px;height:28px;background:url("../art/shatter-media-emblem.webp") center/contain}}
+@media(prefers-reduced-motion:no-preference){.stats-song,.stats-count{animation:label-rise 420ms var(--label-ease) backwards}.stats-song{animation-delay:calc(var(--slot)*55ms)}.stats-song img{transition:transform 240ms var(--label-ease)}.launch-nav::after{width:calc((100% - 12px)/3)}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.stats-song:hover img{transform:translateY(-4px)}}
+
+@media(prefers-reduced-motion:no-preference){.launch-nav:has(a:last-child.active)::after{translate:calc(200% + 4px) 0}}
+@media(prefers-reduced-motion:no-preference){.launch-nav:has(a:last-child:focus-visible)::after{translate:calc(200% + 4px) 0}}
+@media(prefers-reduced-motion:no-preference){.launch-nav:has(a:last-child:hover)::after{translate:calc(200% + 4px) 0}}
