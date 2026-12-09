@@ -1,0 +1,7 @@
+# Promotions update
+
+This package is based on the supplied Navigation Fixes ZIP. Upload its contents to the existing GitHub Pages repository, preserving existing repository-only files (especially CNAME). Do not delete old files or change DNS. The required additive database migration has been applied to the configured Supabase project.
+
+Open the existing master admin workspace, choose Promotions, create a campaign, add videos, enter actual statistics, then generate and copy the report link. The link uses `/promo/#` followed by a 256-bit random token; keep the entire link including the fragment. No account is required for viewing. Only published videos and explicitly selected report fields are returned. Disable or regenerate a link to revoke access on subsequent requests; already viewed or copied data cannot be recalled. Statistics are entered manually; reports recheck every minute while visible. Cover uploads use the existing public artwork bucket; do not upload confidential images. Currency defaults to USD and may be changed before priced videos exist. Budget warnings are administrator UI confirmations, not a payment processor. No paid API is needed.
+
+The existing site files are unchanged except for the small admin navigation/component integration in `assets/workspace-nav-v6.js`. New files are isolated. JavaScript syntax and backend projection/revocation/anonymous table permissions were checked; full interactive browser login and production deployment have not been tested.
