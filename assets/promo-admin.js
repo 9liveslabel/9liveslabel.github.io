@@ -6,7 +6,7 @@ export function makePromoAdmin(React, client) {
   const delivery=['Commissioned','In Production','Delivered','Published','Cancelled'];
   const payment=['Unpaid','Paid','Refunded','Free / Organic'];
   const unwrap=r=>{if(r.error)throw Error(r.error.message);return r.data};
-  async function all(table){let rows=[];for(let offset=0;;offset+=200){const next=unwrap(await client().from(table).select('*').order('created_at',{ascending:false}).order('id').range(offset,offset+199));rows.push(...next);if(next.length<200)return rows;}}
+  async function all(table){let rows=[];for(let offset=0;;offset+=200){const next=unwrap(await client().from(table).select('*').order(table==='artists'?'name':'created_at',{ascending:table==='artists'}).order('id').range(offset,offset+199));rows.push(...next);if(next.length<200)return rows;}}
   const field=(label,name,value='',opts={})=>h('label',{className:'sm-promo-field',key:name},h('span',null,label),opts.options?h('select',{name,defaultValue:value},opts.options.map(o=>h('option',{key:typeof o==='string'?o:o.value,value:typeof o==='string'?o:o.value},typeof o==='string'?o:o.label))):opts.area?h('textarea',{name,defaultValue:value,rows:3,maxLength:2000}):h('input',{name,defaultValue:opts.type==='file'?undefined:value??'',type:opts.type||'text',required:opts.required,min:opts.min,max:opts.max,step:opts.step,maxLength:opts.maxLength||500,accept:opts.accept,placeholder:opts.placeholder}));
   const btn=(text,fn,disabled=false,cls='')=>h('button',{type:'button',onClick:fn,disabled,className:'sm-promo-btn '+cls},text);
   const submit=(text,busy)=>h('button',{type:'submit',disabled:busy,className:'sm-promo-btn primary'},busy?'Saving…':text);
