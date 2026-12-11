@@ -42,3 +42,21 @@ html body .workspace .workmain .nine-track-info .nine-track-ref{font-size:13px}
 @media(min-width:761px) and (max-width:1100px){html body .workspace{grid-template-columns:254px minmax(0,1fr)}html body .workspace .sidebar .nine-nav-grid a{padding:9px;min-height:68px}}
 @media(max-width:760px){html body .workspace,html body .workspace.sidebar-compact{display:block}html body .workspace.mobile .sidebar{top:64px;width:min(300px,88vw);min-height:0;max-height:calc(100dvh - 64px);padding:14px;box-shadow:10px 0 30px #0002}html body .workspace.mobile .nine-studio-caption{display:flex}html body .workspace.mobile .nine-nav-group h2{display:block}html body .workspace.mobile .nine-nav-grid{grid-template-columns:repeat(2,minmax(0,1fr))}html body .workspace.mobile .sidebar .nine-nav-label{display:block}html body .workspace.mobile .sidebar .nine-nav-grid a{align-items:flex-start;min-height:70px}html body .workspace .sidebar .collapse-btn{display:none}}
 @media(prefers-reduced-motion:reduce){html body .workspace .sidebar .nine-nav-grid a{transition:none;transform:none}}
+
+/* Original A&R reference typography: Cousine Regular, already embedded as ShatterMono.
+   Keep expressive display titles and normal reading text distinct from utility text. */
+:root{--nine-reference-mono:ShatterMono,"Cousine","Courier New",monospace;--mono:var(--nine-reference-mono)!important;--slab:var(--nine-reference-mono)!important}
+html body :is(.eyebrow,.mono,.scene-label,.tag,.hero-bottom,.footer,.record-info small,.audio-bar small,.art-kicker,.art-bottom,.art-bottom strong,.art-copy p,.preview,.nav-index,.fine,.auth-foot,.auth-back,.auth-shortcuts button,.invite-details,.topmeta,.form-error,.preview-entry p,.showpass,.notice,.panel-head small,.stat small,.small-link,.speech){font-family:var(--nine-reference-mono)!important;font-weight:400!important;letter-spacing:.045em!important;font-style:normal}
+html body :is(.workspace,.portal-shell .nine-login) :is(small,.fine,.muted,.hint,.meta,.eyebrow,.pill,.status,.nine-track-ref,.nine-track-date,.nine-inbox-columns,.nine-inbox-columns span,.nine-inbox-count span,.nine-demo-pager small,.nine-studio-caption>span,.nine-nav-group h2,.nine-nav-label,.work-search-form kbd,.nine-demo-actions button,.nine-demo-pager button,.field>span,.detail-item small,dt,th,.note small,.thread small,.error,.notice,.textlink,.tabs button,.sidegroup,.rolelabel){font-family:var(--nine-reference-mono)!important;font-weight:400!important;font-style:normal;letter-spacing:.025em!important}
+html body .workspace :is(.nine-inbox-columns,.nine-inbox-columns span,.nine-nav-group h2,.nine-demo-status,.nine-inbox-count span){text-transform:uppercase;letter-spacing:.075em!important}
+html body .workspace .nine-nav-grid .nine-nav-label{font-size:13px;line-height:1.4;letter-spacing:0!important}
+html body .workspace .nine-nav-group h2{font-size:12px;line-height:1.5}
+html body .workspace .workmain>.eyebrow{font-size:13px;text-transform:uppercase;letter-spacing:.075em!important}
+html body .workspace .workmain .nine-demo-status{font-size:12px;line-height:1.45}
+html body .workspace .workmain .nine-demo-status:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:1px}
+html body .workspace .workmain .nine-track-ref{font-size:12px;color:#686864}
+html body .workspace .workmain .nine-track-date{font-size:13px}
+html body .workspace .workmain .nine-track-info>small:not(.nine-track-ref){font-size:13px}
+html body .workspace .workmain .nine-inbox-columns{font-size:12px}
+html body .workspace .workmain .nine-demo-pager>small{font-size:13px}
+html body .portal-shell .nine-login .field>span{font-size:12px;text-transform:uppercase;letter-spacing:.08em!important}
