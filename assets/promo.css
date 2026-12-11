@@ -30,3 +30,13 @@ html body .workspace .sm-promo .sm-promo-error{color:#9b2828!important;backgroun
 html body .workspace .sm-promo .sm-promo-notice{color:#205b36!important;background:#eaf5eb;border:1px solid #b8d5bf;border-radius:7px;padding:10px 12px}
 html body .workspace .sm-promo :is(a,button,input,select,textarea,summary):focus-visible{outline:2px solid #555;outline-offset:3px}
 @media(max-width:600px){html body .workspace .sm-promo .sm-promo-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}html body .workspace .sm-promo .sm-promo-metric{padding:12px}html body .workspace .sm-promo .sm-promo-metric strong{font-size:21px;overflow-wrap:anywhere}html body .workspace .sm-promo .sm-promo-actions>input{width:100%}}
+
+/* V16: metric cards size to their available width, not the viewport. */
+html body .workspace .sm-promo .sm-promo-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;align-items:stretch;min-width:0}
+html body .workspace .sm-promo .sm-promo-metric{box-sizing:border-box;container-type:inline-size;min-width:0;max-width:100%;padding:16px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;gap:10px;align-content:start;align-items:start}
+html body .workspace .sm-promo .sm-promo-metric small{display:block;min-height:2.8em;line-height:1.4;font-size:12px;overflow-wrap:break-word}
+html body .workspace .sm-promo .sm-promo-metric strong{display:block;min-width:0;max-width:100%;font-size:24px;font-size:clamp(16px,12cqi,28px);line-height:1.2;letter-spacing:-.035em;font-weight:700;white-space:normal;overflow-wrap:anywhere;word-break:normal;align-self:start;font-variant-numeric:tabular-nums}
+html body .workspace .sm-promo .sm-promo-campaign>div{min-width:0}
+html body .workspace .sm-promo .sm-promo-campaign>div:last-of-type{overflow-wrap:anywhere}
+html body .workspace .sm-promo .sm-promo-actions> :is(input,select,button,a){min-width:0;max-width:100%}
+@media(max-width:600px){html body .workspace .sm-promo .sm-promo-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}html body .workspace .sm-promo .sm-promo-metric{padding:12px;gap:8px}html body .workspace .sm-promo .sm-promo-metric small{font-size:11px}html body .workspace .sm-promo .sm-promo-metric strong{font-size:clamp(14px,12cqi,23px)}}
