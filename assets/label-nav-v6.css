@@ -184,3 +184,68 @@ body{background:#f0f0eb;color:#111}.portal-shell,.workspace,.workmain{background
 @media(max-width:850px){.nine-public-header{height:77px;gap:10px;padding:0 20px}.nine-public-nav{gap:3px;padding:3px}.nine-public-nav a{min-height:35px;padding:7px 10px}.nine-public #content>.section.formpage,.nine-public #content>.formpage{width:calc(100% - 40px);grid-template-columns:1fr;gap:20px}.nine-public .formpage .intro{position:static;min-height:0}.nine-public .nine-login{grid-template-columns:1fr;width:calc(100% - 40px)!important}.nine-public .nine-login .login-art{min-height:340px}.nine-public .stats-stage{width:calc(100% - 40px);gap:15px}.nine-public .stats-stage .stats-count{padding:12px}.nine-public .song-shelf .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:530px){.nine-public-header{height:68px;padding:0 12px;gap:5px}.nine-public-nav{gap:1px;padding:2px;border-radius:7px}.nine-public-nav a{font-size:10px;min-height:32px;padding:7px 6px}.nine-public-nav .nine-home{display:none}.nine-public-nav a.nine-login-link{padding:7px 8px}.nine-public-brand{font-size:17px;gap:5px}.nine-public-brand svg{width:32px;height:32px}.nine-public .stats-stage{grid-template-columns:1fr;grid-template-areas:"title" "count" "records"}.nine-public .stats-stage .stats-count{justify-content:space-between;flex-direction:row;align-items:center}.nine-public .stats-stage .stats-song{padding:6px}.nine-public .nine-login .auth{padding:22px}}
 @media(prefers-reduced-motion:reduce){.nine-public-nav a{transition:none}.nine-public-nav a:hover{transform:none}}
+
+/* Workspace v7 — approved 9lives identity, light administrative canvas and structured inbox. */
+.workspace{--work-paper:#f2f2f0;--work-ink:#151515;--work-line:#d4d4d0;--work-muted:#676765;--work-panel:#fff;color:var(--work-ink);background:var(--work-paper);grid-template-columns:246px minmax(0,1fr)}
+.workspace.sidebar-compact{grid-template-columns:76px minmax(0,1fr)}
+.workspace .sidebar{background:#101010;border-right:1px solid #292929;padding:19px 13px 16px;min-height:100vh;min-height:100dvh;max-height:100dvh;scrollbar-width:thin;scrollbar-color:#555 #101010}
+.workspace .sidebar .nine-work-brand{display:flex;gap:9px;align-items:center;color:#fff;text-decoration:none;padding:9px 10px 21px;border-bottom:1px solid #ffffff20;margin:0 0 21px}
+.nine-work-mark{width:36px;height:36px;display:grid!important;place-items:center;flex:none;background:#f2f2f0;color:#101010;border-radius:7px;box-shadow:0 3px #888}
+.nine-work-mark svg{width:28px;height:28px;display:block}
+.workspace .nine-work-brand b{font:950 28px/.9 Arial,Helvetica,sans-serif;letter-spacing:-2px}
+.workspace .sidebar .eyebrow,.workspace .sidebar .sidegroup{color:#a3a3a3;font:400 10px/1.45 ShatterMono,monospace;letter-spacing:.07em;text-transform:uppercase;margin:0 0 9px;padding:0 10px}
+.workspace .sidebar .sidegroup{margin-top:23px}
+.workspace .sidebar nav a{min-height:38px;padding:8px 10px;gap:11px;border:1px solid transparent;border-radius:5px;color:#bdbdbd;margin:2px 0;font-size:13px;line-height:1.35}
+.workspace .sidebar nav a svg{flex-shrink:0;opacity:.8}
+.workspace .sidebar nav a:hover{color:#fff;background:#292929;transform:none}
+.workspace .sidebar nav a.active{background:#f2f2f0;color:#101010;border-color:#f2f2f0;font-weight:700;box-shadow:0 2px 0 #6d6d6d}
+.workspace .sidebar .collapse-btn{color:#bdbdbd;width:100%;border-top:1px solid #333;padding-top:15px;border-radius:0}
+.workspace.sidebar-compact .sidebar{padding-inline:9px}
+.workspace.sidebar-compact .sidebar .nine-work-brand{justify-content:center;padding-inline:0}
+.workspace.sidebar-compact .sidebar .nine-work-brand b{display:none}
+.workspace.sidebar-compact .sidebar nav a{justify-content:center;padding:10px}
+.workspace .workbody{min-width:0;background:var(--work-paper)}
+.workspace .worktop{min-height:78px;padding:12px clamp(18px,3vw,42px);background:#f9f9f8;border-bottom:1px solid var(--work-line);gap:12px}
+.workspace .work-search-form{max-width:490px;min-width:0;padding:9px 12px;background:#eaeae8;border:1px solid #d1d1cf;border-radius:7px;color:#444}
+.workspace .work-search-form input{color:#151515;font-size:14px;min-width:0}
+.workspace .work-search-form input::placeholder{color:#777;opacity:1}
+.workspace .work-search-form kbd{padding:3px 5px;background:#f9f9f8;border:1px solid #cfcfcb;border-radius:3px;color:#666;font:10px ShatterMono,monospace;white-space:nowrap}
+.workspace .right-actions{display:flex;gap:5px;padding:4px;border:1px solid #bfbfbc;border-radius:8px;background:#e9e9e7;box-shadow:0 2px 0 #0001}
+.workspace .right-actions>a,.workspace .right-actions>button{display:flex;align-items:center;justify-content:center;min-height:34px;min-width:36px;padding:7px 9px;color:#111;border-radius:5px}
+.workspace .right-actions>a:hover,.workspace .right-actions>button:hover{background:#fff}
+.workspace .right-actions .avatar{background:#101010;color:#fff;width:34px;height:34px;padding:0;border-radius:5px}
+.workspace .right-actions .avatar:hover{background:#333}
+.workspace .right-actions .avatar img{border-radius:5px}
+.workspace .workmain{width:100%;max-width:1550px;padding:clamp(26px,4vw,52px) clamp(18px,3vw,42px) 70px;background:var(--work-paper)}
+.workspace .workmain>.eyebrow{font:400 10px/1.4 ShatterMono,monospace;letter-spacing:.1em;color:var(--work-muted);margin:0 0 13px}
+.workspace .workmain>h1{font:italic 900 clamp(36px,4.8vw,66px)/.98 ShatterDisplay,Impact,sans-serif;text-transform:uppercase;letter-spacing:-.055em;margin:0 0 29px;color:#111}
+.workspace .workmain .toolbar{gap:10px}
+.workspace .workmain .toolbar :is(input,select){min-height:44px;border-radius:6px;border:1px solid #c4c4c0;background:#fff;color:#151515;padding:11px 13px;font-size:13px}
+.workspace .workmain .toolbar input::placeholder{color:#747474;opacity:1}
+.workspace .workmain :is(input,textarea,select,button,a):focus-visible{outline:2px solid #696969;outline-offset:3px}
+.workspace .workmain .row{padding:15px 18px;gap:14px;border:1px solid #dededb;border-radius:7px;margin:0 0 8px;background:#fff;color:#111;box-shadow:0 2px 0 #00000005;min-height:60px}
+.workspace .workmain a.row:hover,.workspace .workmain button.row:hover{transform:none;background:#f8f8f7;border-color:#949490}
+.workspace .workmain .row small{color:#656565;line-height:1.5}
+.workspace .workmain .row b{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.workspace .workmain .panel,.workspace .workmain .metric,.workspace .workmain .thread{background:#fff;border:1px solid #d1d1ce;border-radius:8px;box-shadow:0 3px 0 #00000008;color:#111}
+.workspace .workmain .pill{color:#222;background:#ededeb;border:1px solid #c8c8c4;border-radius:5px;font-size:11px;font-weight:600;padding:5px 9px;white-space:nowrap}
+.workspace .workmain .muted,.workspace .workmain .fine{color:#626260}
+.workspace .workmain .nine-demo-filters{display:grid;grid-template-columns:minmax(180px,1fr) minmax(130px,.4fr) minmax(110px,.28fr);margin:0;padding:14px;background:#e7e7e5;border:1px solid #c9c9c6;border-radius:9px;box-shadow:0 2px 0 #0001}
+.workspace .nine-demo-filters>input,.workspace .nine-demo-filters>select{width:100%;min-width:0}
+.workspace .nine-demo-filters>select:last-child{grid-column:-2/-1}
+.workspace .nine-demo-actions{margin:14px 0 22px;gap:8px}
+.workspace .nine-demo-actions .textlink,.workspace .nine-demo-pager button{background:#fff;border:1px solid #c6c6c3;border-radius:5px;text-decoration:none;color:#222;padding:8px 12px;font:700 11px/1.2 ShatterUI,Arial,sans-serif;min-height:33px}
+.workspace .nine-demo-actions .textlink:hover,.workspace .nine-demo-pager button:not(:disabled):hover{background:#151515;color:#fff;border-color:#151515}
+.workspace .workmain .nine-demo-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(90px,auto);min-height:79px;padding:16px 20px;align-items:center;gap:16px}
+.workspace .nine-demo-row>div:first-child{min-width:0}
+.workspace .nine-demo-row>div:first-child b{font-size:16px}
+.workspace .nine-demo-row>small:last-child{text-align:right;white-space:nowrap;font-size:11px}
+.workspace .nine-demo-status[data-status="Rejected"]{background:#f0f0ee;color:#656565}
+.workspace .nine-demo-status[data-status="Accepted"]{background:#151515;color:white;border-color:#151515}
+.workspace .nine-demo-status[data-status="New"]{background:#fff;color:#111;border-color:#111}
+.workspace .nine-demo-pager{margin-top:18px;padding-top:15px;border-top:1px solid var(--work-line);gap:8px}
+.workspace .nine-demo-pager>small{margin-right:auto;color:#626260;font-size:12px}
+.workspace .nine-demo-pager button:disabled{opacity:.45}
+@media(max-width:1000px) and (min-width:761px){.workspace{grid-template-columns:208px minmax(0,1fr)}.workspace .sidebar nav a{font-size:12px;gap:7px}}
+@media(max-width:760px){.workspace,.workspace.sidebar-compact{display:block}.workspace .worktop{min-height:64px;padding:10px 13px;gap:7px}.workspace .work-search-form{padding:7px}.workspace .work-search-form kbd{display:none}.workspace .right-actions{gap:2px;padding:3px}.workspace .right-actions>a,.workspace .right-actions>button{padding:6px;min-width:30px;min-height:30px}.workspace.mobile .sidebar{top:64px;min-height:0;max-height:calc(100dvh - 64px);width:min(270px,85vw)}.workspace.mobile .sidebar .nine-work-brand b{display:block}.workspace .workmain{padding:25px 15px 60px}.workspace .workmain .nine-demo-filters{grid-template-columns:1fr 1fr;padding:10px}.workspace .nine-demo-filters>input{grid-column:1/-1}.workspace .workmain .nine-demo-row{grid-template-columns:minmax(0,1fr) auto;padding:12px;gap:8px}.workspace .nine-demo-row>small:last-child{grid-column:1/-1;text-align:left}.workspace .workmain .row{padding:13px}}
+@media(prefers-reduced-motion:reduce){.workspace .workmain .row{animation:none;transition:none}}
