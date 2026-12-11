@@ -3,4 +3,4 @@ const $=s=>document.querySelector(s);document.addEventListener('click',e=>{const
 /* Release artwork retains the original color; mascot remains monochrome. */
 {const style=document.createElement('style');style.textContent='.records .record .cover img,.cover img,.audio-bar img{filter:none!important}';document.head.append(style);}
 
-{const link=document.createElement("link");link.rel="stylesheet";link.href=(window.NINE_BASE||"")+"/assets/9lives-type-v9.css";document.head.append(link);}
+{const link=document.createElement("link");link.rel="stylesheet";link.href=(window.NINE_BASE||"")+"/assets/9lives-type-v12.css";document.head.append(link);}
