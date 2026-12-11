@@ -139,3 +139,48 @@
 
 /* 9lives production workspace skin */
 body{background:#f0f0eb;color:#111}.portal-shell,.workspace,.workmain{background:#f0f0eb;color:#111}.portal-shell .portal-home{color:#111}.portal-shell .launch-nav{background:#e4e4df;border-color:#c5c5be;color:#111}.portal-shell .launch-nav a{color:#111}.portal-shell .launch-nav a.active{background:#111;color:#fff}.workmain h1,.workmain h2,.portal-shell h1{font-family:ShatterDisplay,Impact,sans-serif;font-style:italic;text-transform:uppercase;letter-spacing:-.04em}.workmain .panel,.workmain .metric,.workmain .thread,.workmain .row,.portal-shell .auth,.portal-shell .formpanel{background:#fafaf7;color:#111;border-color:#d1d1ca;border-radius:5px}.workmain .muted,.portal-shell .muted,.workmain .fine,.portal-shell .fine,.workmain .eyebrow,.portal-shell .eyebrow{color:#686861}.workmain .field :is(input,textarea,select),.portal-shell .field :is(input,textarea,select){background:#fafaf7;color:#111;border-color:#c9c9c1}.workmain .btn.light,.portal-shell .btn.light{background:#111;color:#fff}.workmain .btn.outline,.portal-shell .btn.outline{border-color:#777;color:#111}.workmain .tabs button,.workmain .pager button{color:#222;border-color:#bcbcb5}.workmain .tabs button.active{background:#111;color:#fff}.portal-shell .stats-page{color:#111}.portal-shell .stats-count{color:#fff}.workmain .textlink,.portal-shell .textlink{color:#222}.workmain .row:hover{background:#e6e6df}.workmain .stats-editor input{background:#fafaf7;color:#111}.workmain .error,.portal-shell .error{color:#a01818}
+
+/* 9lives — same header, spacing, type and geometry as the approved landing page. */
+.portal-shell.nine-public{padding-top:0;background:#f2f2f2;color:#050505;min-height:100svh;background-image:linear-gradient(90deg,#00000006 1px,transparent 1px)}
+.nine-public-header{max-width:1600px;margin:auto;padding:0 34px;height:94px;display:flex;align-items:center;justify-content:space-between;gap:20px;position:relative;z-index:5}
+.nine-public-brand{display:flex;align-items:center;gap:10px;font:950 19px/.83 Arial,Helvetica,sans-serif;letter-spacing:-1.4px;color:#050505;text-decoration:none;flex-shrink:0}
+.nine-public-brand svg{width:41px;height:41px}
+.nine-public-nav{display:flex;gap:5px;align-items:stretch;padding:4px;background:#d8d8d8;border:1px solid #aaa;border-radius:10px;box-shadow:0 3px 0 #b5b5b540}
+.nine-public-nav a{display:flex;align-items:center;justify-content:center;min-height:39px;border-radius:5px;padding:8px 17px;font:800 11px/1.2 ShatterUI,Arial,sans-serif;text-transform:uppercase;letter-spacing:.025em;color:#050505;border:1px solid transparent;text-decoration:none;transition:transform .2s,background .2s,box-shadow .2s;white-space:nowrap}
+.nine-public-nav a:hover{background:#f4f4f4;border-color:#979797;transform:translateY(-2px)}
+.nine-public-nav a.active{background:#fff;border-color:#afafaf;box-shadow:0 2px 0 #adadad}
+.nine-public-nav a.nine-login-link{background:#050505;color:white;border-color:#050505;padding-inline:16px}
+.nine-public-nav a.nine-login-link:hover{background:#333}
+.nine-public-nav a:focus-visible,.nine-public-brand:focus-visible{outline:2px solid #555;outline-offset:3px}
+.nine-public #content>.section{padding-top:clamp(18px,3vw,42px)}
+.nine-public #content>.formpage,.nine-public #content>.section.formpage{width:min(calc(100% - 68px),1532px);max-width:none;margin:0 auto;padding:12px 0 60px;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(24px,4vw,62px)}
+.nine-public .formpage .intro{position:sticky;top:24px;min-height:365px;padding:clamp(24px,3.7vw,56px);border:1px solid #050505;border-radius:14px;background:radial-gradient(ellipse at 85% 20%,#353535,#0b0b0b 65%);color:#fafafa;box-shadow:0 4px 0 #0002;overflow:hidden}
+.nine-public .formpage .intro .display{font-size:clamp(48px,6.5vw,94px);line-height:.9;color:#fafafa}
+.nine-public .formpage .intro :is(p,.muted,.fine,.eyebrow,.hint){color:#ccc}
+.nine-public .formpage .intro a{color:#fff}
+.nine-public .formpanel,.nine-public .auth{background:#fafafa;border:1px solid #bdbdbd;border-radius:12px;padding:clamp(22px,3vw,42px);box-shadow:0 4px 0 #00000012;color:#050505}
+.nine-public .formpanel h2{font:italic 900 clamp(23px,2.6vw,34px)/1.1 ShatterDisplay,Arial,sans-serif;text-transform:uppercase;letter-spacing:-.045em;margin:30px 0 20px}
+.nine-public .formpanel h2:first-child{margin-top:0}
+.nine-public .field>span{font:800 11px/1.4 ShatterUI,Arial,sans-serif;text-transform:uppercase;letter-spacing:.035em}
+.nine-public .field :is(input,textarea,select){background-color:#ededed;border:1px solid #c7c7c7;border-radius:6px;padding:13px 14px;color:#111}
+.nine-public .field :is(input,textarea,select):focus{outline:2px solid #555;outline-offset:2px}
+.nine-public .upload{background:#e8e8e8;color:#111;border:1px dashed #aaa;border-radius:8px;padding:25px 16px}
+.nine-public .upload small{color:#555}
+.nine-public .btn.light{background:#050505;color:#fff;border:1px solid #050505;border-radius:6px;min-height:46px;box-shadow:0 4px 0 #888;font:800 11px ShatterUI,Arial,sans-serif;text-transform:uppercase;letter-spacing:.025em}
+.nine-public .btn.light:not(:disabled):hover{background:#303030;transform:translateY(-1px)}
+.nine-public .nine-login{width:min(calc(100% - 68px),1532px)!important;margin:12px auto 40px!important;align-items:stretch}
+.nine-public .nine-login .login-art{height:100%;min-height:560px;border-radius:14px}
+.nine-public .nine-login .auth{margin:auto;width:min(100%,520px)}
+.nine-public .stats-stage{width:min(calc(100% - 68px),1532px);margin:12px auto 60px;gap:24px;grid-template-areas:"title count" "records records"}
+.nine-public .song-shelf h1{font-size:clamp(40px,6vw,82px);line-height:.95}
+.nine-public .stats-stage .stats-count{background:#050505;border-radius:9px;padding:18px 24px;border:1px solid #050505;box-shadow:0 4px 0 #888;gap:8px 20px}
+.nine-public .stats-stage .stats-count h2{font:800 11px ShatterUI,Arial,sans-serif}
+.nine-public .stats-stage .stats-count strong{font-size:clamp(25px,4vw,52px)}
+.nine-public .stats-stage .stats-song{background:#e8e8e8;border:1px solid #bdbdbd;border-radius:10px;padding:10px;gap:12px;color:#050505;box-shadow:0 3px 0 #0001}
+.nine-public .stats-stage .stats-song img{filter:none!important;border-radius:6px;border:0}
+.nine-public .cover-plate{border-radius:6px;background:transparent;box-shadow:none}
+.nine-public .cover-plate:after{display:none}
+.nine-public .stats-song strong{font:italic 900 clamp(18px,2vw,26px) ShatterDisplay,Arial,sans-serif;text-transform:uppercase;padding:2px 3px 5px}
+@media(max-width:850px){.nine-public-header{height:77px;gap:10px;padding:0 20px}.nine-public-nav{gap:3px;padding:3px}.nine-public-nav a{min-height:35px;padding:7px 10px}.nine-public #content>.section.formpage,.nine-public #content>.formpage{width:calc(100% - 40px);grid-template-columns:1fr;gap:20px}.nine-public .formpage .intro{position:static;min-height:0}.nine-public .nine-login{grid-template-columns:1fr;width:calc(100% - 40px)!important}.nine-public .nine-login .login-art{min-height:340px}.nine-public .stats-stage{width:calc(100% - 40px);gap:15px}.nine-public .stats-stage .stats-count{padding:12px}.nine-public .song-shelf .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:530px){.nine-public-header{height:68px;padding:0 12px;gap:5px}.nine-public-nav{gap:1px;padding:2px;border-radius:7px}.nine-public-nav a{font-size:10px;min-height:32px;padding:7px 6px}.nine-public-nav .nine-home{display:none}.nine-public-nav a.nine-login-link{padding:7px 8px}.nine-public-brand{font-size:17px;gap:5px}.nine-public-brand svg{width:32px;height:32px}.nine-public .stats-stage{grid-template-columns:1fr;grid-template-areas:"title" "count" "records"}.nine-public .stats-stage .stats-count{justify-content:space-between;flex-direction:row;align-items:center}.nine-public .stats-stage .stats-song{padding:6px}.nine-public .nine-login .auth{padding:22px}}
+@media(prefers-reduced-motion:reduce){.nine-public-nav a{transition:none}.nine-public-nav a:hover{transform:none}}
