@@ -258,3 +258,13 @@
 #nine-arcade .na-shell.na-touch[data-keys="4"]:not(.na-expanded){--na-stage-cap:clamp(250px,calc(var(--na-screen) - 265px),570px)}
 @media(max-width:650px){#nine-arcade .na-shell:not(.na-expanded){--na-body-cap:clamp(460px,calc(var(--na-screen) - 80px),690px)}#nine-arcade .na-shell:not(.na-expanded) .na-picker{grid-template-rows:minmax(220px,1fr) minmax(170px,1fr)}}
 #nine-arcade .na-community-editor .na-create-list>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,.65fr) auto;gap:6px;align-items:center}#nine-arcade .na-community-editor .na-create-list input,#nine-arcade .na-community-editor .na-create-list select{padding:6px}
+
+/* Keep the playing shell fitted to the rendered canvas instead of leaving black gutters. */
+#nine-arcade .na-shell:not(.na-expanded):has(.na-layout:not([hidden])){max-width:min(920px, max(320px,calc(var(--na-stage-cap) * var(--na-canvas-ratio))));}
+#nine-arcade .na-shell:not(.na-expanded):has(.na-layout:not([hidden])) .na-top{flex-wrap:wrap;gap:6px;padding:9px 12px}
+#nine-arcade .na-shell:not(.na-expanded) .na-stage canvas{width:100%;max-height:var(--na-stage-cap);height:auto;object-fit:contain;display:block}
+#nine-arcade .na-shell:not(.na-expanded):has(.na-layout:not([hidden])) .na-top-controls{flex-wrap:wrap;justify-content:flex-end}
+#nine-arcade .na-shell:not(.na-expanded):not(.na-touch) .na-keys{justify-content:center;gap:8px}
+#nine-arcade .na-shell:not(.na-expanded):not(.na-touch) .na-key{flex:1 1 0;max-width:240px;min-width:0}
+#nine-arcade .na-shell.na-expanded:not(.na-landscape) .na-stage canvas{width:100%;height:100%;max-height:100%;object-fit:contain}
+@media(max-width:520px){#nine-arcade .na-shell:not(.na-expanded):has(.na-layout:not([hidden])){max-width:100%}#nine-arcade .na-shell:not(.na-expanded):has(.na-layout:not([hidden])) .na-top{padding:6px 8px}}
