@@ -144,3 +144,8 @@
 #nine-arcade .na-expanded .na-options{width:100%;max-width:700px}
 @media(max-width:650px){#nine-arcade .na-shell{--na-body-cap:max(220px,min(480px,calc(var(--na-screen) - 114px)));--na-stage-cap:max(120px,calc(var(--na-screen) - 145px))}#nine-arcade .na-picker{grid-template-rows:minmax(85px,1fr) minmax(110px,1fr);grid-template-columns:1fr}#nine-arcade .na-picker-list{padding:9px 12px}#nine-arcade .na-picker .na-levels{max-height:none}#nine-arcade .na-picker-detail{padding:12px 16px}#nine-arcade .na-picker-detail .na-card h3{font-size:26px}#nine-arcade .na-home h3{font-size:clamp(35px,10vw,65px)}#nine-arcade .na-home-content{width:83%}#nine-arcade .na-brand{font-size:11px}#nine-arcade .na-top-controls button{font-size:10px!important;padding:5px 7px}#nine-arcade .na-top{padding:6px 8px}}
 @media(max-height:420px){#nine-arcade .na-shell.na-expanded{--na-stage-cap:max(90px,calc(var(--na-screen) - 90px))}#nine-arcade .na-top{min-height:35px;padding:4px 8px}#nine-arcade .na-key{min-height:35px!important}#nine-arcade .na-keys{padding:4px 8px}}
+
+/* Center the arcade section heading above the game. */
+#nine-arcade .na-heading{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:7px;margin-inline:auto;max-width:920px}
+#nine-arcade .na-heading h2{text-align:center}
+#nine-arcade .na-heading .na-save{white-space:normal;text-align:center}
