@@ -1,8 +1,8 @@
-import {makeArcadeAdmin} from "./arcade-admin-v1.js?rev=20261211-track-order";
+import {makeArcadeAdmin} from "./arcade-admin-v1.js?rev=20261211-order-fix";
 import {makePromoAdmin} from "./promo-admin-v10.js";
 import {makeStaffPhoto} from "./staff-photo-v13.js";
 import {makeStats} from "./stats-stage-v3.js";
-import{c as w,r as k,a as S,b,j as e,u as U,F as z,d as C,e as P,N as L,f as q,p as ae,g as X,s as $,h as G,P as se,i as ie,L as R,k as ne,l as re,m as Q,S as le,B as ce,n as ee,U as oe,C as de,H as me,o as ue}from"./index-9lives-v14.js?rev=20261211-track-order";/**
+import{c as w,r as k,a as S,b,j as e,u as U,F as z,d as C,e as P,N as L,f as q,p as ae,g as X,s as $,h as G,P as se,i as ie,L as R,k as ne,l as re,m as Q,S as le,B as ce,n as ee,U as oe,C as de,H as me,o as ue}from"./index-9lives-v14.js?rev=20261211-order-fix";/**
  * @license lucide-react v0.468.0 - ISC
  *
  * This source code is licensed under the ISC license.
