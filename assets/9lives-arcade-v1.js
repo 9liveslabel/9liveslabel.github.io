@@ -21,7 +21,7 @@ const patterns=[
 ];
 patterns.push([[[0,0],[.5,1],[1,2],[1.75,0],[2.25,1],[3,2],[3.5,0]],[[0,1],[.25,0],[.75,1],[1.5,0],[2,2],[2.75,1],[3.25,0]],[[0,2],[.5,0],[1.25,1],[1.75,0],[2.5,2],[3,1],[3.75,0]],[[0,0],[.75,1],[1.25,0],[2,2],[2.5,1],[3,0],[3.5,2]]]);
 const baseCount=6;levels.length=baseCount;patterns.length=baseCount;
-const difficultyColors={Easy:"#a7e5ab",Medium:"#8fd0ff",Hard:"#ffe183",Insane:"#ffb26b",Brutal:"#ff858b",Nightmare:"#d1a6ff",Impossible:"#ff90e1"};
+const difficultyColors={Easy:"#a7e5ab",Medium:"#8fd0ff",Hard:"#ffe183",Insane:"#ffb26b",Brutal:"#ff858b",Nightmare:"#d1a6ff",Outrageous:"#ffafcb",Impossible:"#ff90e1"};
 const difficultyNames=Object.keys(difficultyColors);
 function stageDifficulty(i){return levels[i].difficulty||difficultyNames[i]||"Medium";}
 const KEY="9lives-arcade-v1", clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), pad=n=>String(n).padStart(2,"0"), format=n=>Math.max(0,Math.round(n)).toLocaleString();
