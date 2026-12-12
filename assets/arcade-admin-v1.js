@@ -1,5 +1,5 @@
 export function makeArcadeAdmin(React,getClient){
-const h=React.createElement, names=["Soundcheck","Night Shift","Off the Grid","Double Vision","Afterburn","Ninth Life"];
+const h=React.createElement, names=["Soundcheck","Night Shift","Off the Grid","Double Vision","Afterburn","Ninth Life","Encore"];
 return function ArcadeAdmin(){
 const [level,setLevel]=React.useState(0),[title,setTitle]=React.useState(""),[file,setFile]=React.useState(null),[url,setUrl]=React.useState(""),[notes,setNotes]=React.useState([]),[kicks,setKicks]=React.useState([]),[rows,setRows]=React.useState([]),[status,setStatus]=React.useState(""),[busy,setBusy]=React.useState(false),[recording,setRecording]=React.useState(false),[offset,setOffset]=React.useState(0),[shift,setShift]=React.useState(0),[position,setPosition]=React.useState(0);
 const player=React.useRef(null), tapRef=React.useRef(null), recordRef=React.useRef(false), [ready,setReady]=React.useState(false);
