@@ -41,7 +41,7 @@ const shell=section.querySelector(".na-shell");let fauxFull=false,previousOverfl
 const nativeFull=()=>document.fullscreenElement===shell||document.webkitFullscreenElement===shell;
 function isFull(){return fauxFull||nativeFull();}
 function lanePitch(size){return Math.max(96,Math.ceil(76*size+12));}
-function fitCanvas(){const mobile=window.innerWidth<520&&!shell.classList.contains("na-landscape");const H=["up","down"].includes(saved.scrollDirection)?(mobile?790:720):(mobile?740:650)+Math.max(0,levels[chosen].keyCount-2)*96+Math.max(0,lanePitch(saved.noteSize/100)-96)*Math.max(1,levels[chosen].keyCount-1)+Math.max(0,saved.noteSize/100-1)*72;shell.style.setProperty("--na-canvas-ratio",String(960/H));shell.style.setProperty("--na-canvas-h",String(H));canvas.style.aspectRatio="960 / "+H;return H;}
+function fitCanvas(){const mobile=window.innerWidth<520&&!shell.classList.contains("na-landscape");const H=["up","down"].includes(saved.scrollDirection)?(mobile?790:720):(mobile?740:650)+Math.max(0,levels[chosen].keyCount-2)*96+Math.max(0,lanePitch(saved.noteSize/100)-96)*Math.max(1,levels[chosen].keyCount-1)+Math.max(0,saved.noteSize/100-1)*72;const stage=canvas.parentElement,aspect=isFull()&&stage.clientWidth>0&&stage.clientHeight>0?stage.clientWidth/stage.clientHeight:0,W=aspect>0?Math.round(Math.max(960,Math.min(1800,H*aspect))):960;if(canvas.width!==W)canvas.width=W;shell.style.setProperty("--na-canvas-ratio",String(W/H));shell.style.setProperty("--na-canvas-h",String(H));canvas.style.aspectRatio=W+" / "+H;return H;}
 function fitOnScreen(){fitCanvas();if(isFull())return;const box=shell.getBoundingClientRect();if(box.top<8||box.bottom>window.innerHeight-8)shell.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});}
 function updateTouchLayout(){const touch=touchDevice(),on=isFull(),rotate=on&&touch&&portrait();shell.classList.toggle("na-touch",touch);shell.classList.toggle("na-rotate-landscape",rotate);shell.classList.toggle("na-landscape",on&&touch);shell.dataset.keys=String(levels[chosen].keyCount);el.chord.hidden=!touch||levels[chosen].keyCount<3;fitCanvas();}
 function releaseOrientation(){if(orientationLocked){try{screen.orientation?.unlock?.();}catch{}orientationLocked=false;}}
@@ -173,7 +173,7 @@ function drawArcadeMascot(g,t,l,c,kick,p,active){
  drawCat(t,upper,l,c,kick,p,active,cx,maxH);ctx.restore();
 }
 function draw(t){
- const l=levels[chosen],c=run?.chart||chart(chosen),active=mode==="playing",W=960,H=fitCanvas();if(canvas.height!==H)canvas.height=H;
+ const l=levels[chosen],c=run?.chart||chart(chosen),active=mode==="playing",H=fitCanvas(),W=canvas.width;if(canvas.height!==H)canvas.height=H;
  const size=saved.noteSize/100,vertical=["up","down"].includes(saved.scrollDirection),up=saved.scrollDirection==="up",right=saved.scrollDirection==="right",placement=vertical?saved.verticalPlacement:saved.horizontalPlacement,g=arcadeGeometry(W,H,l.keyCount,size,vertical,placement),f=g.field,look=(l.rowId<2?1.9:l.rowId<4?1.65:1.45)/(l.scrollSpeed||1);
  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);ctx.fillStyle="#0e0e10";ctx.fillRect(0,0,W,H);
  const kick=pulseAt(c.kicks,t),p=active?Math.exp(-Math.max(0,kick.delta)*12):0,shake=active&&saved.motion&&!matchMedia("(prefers-reduced-motion: reduce)").matches?p*Math.sin(kick.delta*24):0;
