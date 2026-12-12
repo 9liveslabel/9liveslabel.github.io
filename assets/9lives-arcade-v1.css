@@ -287,3 +287,18 @@
 #nine-arcade .na-community-tools>div:first-child:has([data-el="editChart"][hidden]){grid-template-columns:1fr!important}
 #nine-arcade .na-community-tools{gap:6px} 
 @media(max-width:650px){#nine-arcade .na-shell:not(.na-expanded) .na-picker:has(.na-community-tools:not([hidden])){grid-template-rows:minmax(320px,1fr) minmax(170px,1fr)}#nine-arcade .na-shell:not(.na-expanded):has(.na-picker:not([hidden]) .na-community-tools:not([hidden])){--na-body-cap:clamp(500px,calc(var(--na-screen) - 80px),690px)}}
+
+/* 1v1 lobby, in-game invitations and match presentation. */
+#nine-arcade .na-shell{position:relative}
+#nine-arcade [data-el="duelHome"]{border-color:#6b9b71;color:#c0ecc1}
+#nine-arcade .na-duel-alert{background:#b7e6b1!important;color:#142318!important;max-width:220px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#nine-arcade .na-duel-toast{position:absolute;z-index:30;right:12px;top:58px;max-width:calc(100% - 24px);display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#24382a;border:1px solid #9dcc9d;border-radius:12px;padding:12px;color:#eaffeb;font-size:13px;box-shadow:0 10px 30px #0008}
+#nine-arcade .na-duel-toast button{font-size:12px!important;color:#132218;background:#b7e6b1}
+#nine-arcade .na-duel-message{min-height:1.4em;color:#b7e6b1;font-size:13px;font-weight:600}
+#nine-arcade .na-duel-scores{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+#nine-arcade .na-duel-scores>div{display:grid;gap:8px;background:#1c251e;border:1px solid #465047;border-radius:12px;padding:16px;min-width:0;overflow-wrap:anywhere}
+#nine-arcade .na-duel-scores small{color:#b7e6b1;font-size:12px}
+#nine-arcade .na-duel-scores strong{font-size:clamp(20px,5vw,38px);font-variant-numeric:tabular-nums}
+#nine-arcade .na-duel-live .na-stage canvas{aspect-ratio:4/3}
+#nine-arcade .na-top-controls{flex-wrap:wrap}
+@media(max-width:540px){#nine-arcade .na-duel-toast{left:10px;right:10px;top:86px}#nine-arcade .na-duel-alert{max-width:155px}}
