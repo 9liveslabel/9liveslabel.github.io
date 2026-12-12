@@ -73,20 +73,20 @@ function loadArcadeTurnstile(){
  return turnstileLoad;
 }
 function submissionCaptcha(container,status){
- let widget=null,closed=false,api=null,mounting=null,token="",issued=0,spent=false,waiting=null,problem="",generation=0;
+ let widget=null,closed=false,visible=false,api=null,mounting=null,token="",issued=0,spent=false,waiting=null,problem="",generation=0;
  const note=document.createElement("p");note.style.cssText="font-size:12px;color:#b7e6b1;margin:6px 0";note.textContent="Loading Cloudflare verification…";
  const host=document.createElement("div");container.replaceChildren(note,host);
  function finish(error,value){const w=waiting;waiting=null;if(!w)return;clearTimeout(w.timer);if(error)w.reject(Error(error));else w.resolve(value);}
  function accept(value){if(typeof value!=="string"||!value||spent)return;token=value;issued=Date.now();problem="";note.textContent="Verified — ready to submit.";if(waiting){spent=true;finish(null,token);}}
  function fail(message){token="";problem=message;note.textContent=message;finish(message);}
  async function mount(){
-  if(closed)return;if(widget!==null)return;if(mounting)return mounting;
+  if(closed)return;visible=true;if(widget!==null)return;if(mounting)return mounting;
   container.hidden=false;note.textContent="Loading Cloudflare verification…";
-  mounting=(async()=>{try{api=await loadArcadeTurnstile();if(closed)return;const gen=++generation;widget=api.render(host,{sitekey:window.SHATTER_CONFIG.captcha,theme:"dark",appearance:"always",execution:"render",size:"normal",retry:"never","refresh-expired":"manual",callback:v=>{if(gen===generation)accept(v);},"expired-callback":()=>{if(gen===generation)fail("Verification expired. Submit again to refresh.");},"error-callback":code=>{if(gen===generation)fail("Cloudflare verification failed ("+String(code||"unknown") +"). Submit again to retry.");return true;},"timeout-callback":()=>{if(gen===generation)fail("Verification timed out. Submit again to retry.");}});if(!token&&!problem)note.textContent="Complete the Cloudflare check below.";}catch(e){fail(e.message||"Could not display Cloudflare verification.");}finally{mounting=null;}})();
+  mounting=(async()=>{try{api=await loadArcadeTurnstile();if(closed||!visible)return;const gen=++generation;widget=api.render(host,{sitekey:window.SHATTER_CONFIG.captcha,theme:"dark",appearance:"always",execution:"render",size:"normal",retry:"never","refresh-expired":"manual",callback:v=>{if(gen===generation)accept(v);},"expired-callback":()=>{if(gen===generation)fail("Verification expired. Submit again to refresh.");},"error-callback":code=>{if(gen===generation)fail("Cloudflare verification failed ("+String(code||"unknown") +"). Submit again to retry.");return true;},"timeout-callback":()=>{if(gen===generation)fail("Verification timed out. Submit again to retry.");}});if(!token&&!problem)note.textContent="Complete the Cloudflare check below.";}catch(e){fail(e.message||"Could not display Cloudflare verification.");}finally{mounting=null;}})();
   return mounting;
  }
  function remove(){generation++;if(widget!==null&&api)try{api.remove(widget);}catch{}widget=null;token="";issued=0;spent=false;problem="";host.replaceChildren();}
- function hide(){container.hidden=true;remove();}
+ function hide(){visible=false;container.hidden=true;remove();}
  async function verify(){
   if(closed)throw Error("Form closed.");
   if(spent||problem||(issued&&Date.now()-issued>270000))remove();
@@ -96,7 +96,7 @@ function submissionCaptcha(container,status){
   if(waiting)throw Error("Verification already running.");
   status("Complete the visible Cloudflare check to continue.");
   container.scrollIntoView({block:"nearest",behavior:"auto"});
-  return new Promise((resolve,reject)=>{waiting={resolve,reject,timer:setTimeout(()=>finish("Verification timed out. Submit again to retry."),60000)};});
+  return new Promise((resolve,reject)=>{waiting={resolve,reject,timer:setTimeout(()=>fail("Verification timed out. Submit again to retry."),60000)};});
  }
  return {mount,hide,verify,dispose(){closed=true;finish("Form closed.");remove();}};
 }
