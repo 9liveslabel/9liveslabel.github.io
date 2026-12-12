@@ -275,3 +275,5 @@
 #nine-arcade .na-picker .na-level:has(.na-play-count){min-height:66px!important}#nine-arcade .na-level .na-play-count{color:#b8c3bb;font-size:11px;font-weight:600;line-height:1.2;margin-top:4px;font-variant-numeric:tabular-nums}
 
 #nine-arcade [data-el="editChart"][hidden]{display:none!important}#nine-arcade [data-el="myLevels"]{background:#26352b;color:#b7e6b1;border:1px solid #4f6756}#nine-arcade [data-el="myLevels"][aria-pressed="true"]{background:#b7e6b1;color:#142318}#nine-arcade .na-delete-level{color:#ffaaaa!important;border-color:#884747!important;background:#351e21!important}#nine-arcade .na-delete-level:hover{background:#5b292d!important}
+
+#nine-arcade [data-a="usernameHint"],#nine-arcade [data-a="passwordHint"]{display:block;margin-top:6px;font-size:12px;line-height:1.45;color:#aaa}#nine-arcade [data-a="fields"] input[aria-invalid="true"]{border:2px solid #ff9e9e!important;outline:0;box-shadow:0 0 0 3px #ff777722}#nine-arcade [data-a="status"]{font-weight:600;line-height:1.45}
