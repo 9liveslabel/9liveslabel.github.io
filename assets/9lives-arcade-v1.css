@@ -102,3 +102,45 @@
 #nine-arcade .na-stage .na-overlay{background:#101211d9;backdrop-filter:blur(8px)}
 @media(max-width:650px){#nine-arcade .na-home{min-height:420px;padding:24px}#nine-arcade .na-home-content{width:76%}#nine-arcade .na-home-art{width:58%;right:-12%;opacity:.6}#nine-arcade .na-picker{grid-template-columns:1fr}#nine-arcade .na-picker-list{border-right:0;border-bottom:1px solid #333;padding:16px}#nine-arcade .na-picker .na-levels{max-height:260px}#nine-arcade .na-picker-detail{padding:22px}}
 @media(prefers-reduced-motion:reduce){#nine-arcade .na-home-art img{animation:none}}
+
+/* Compact desktop game and viewport-aware fullscreen. Canvas keeps its native aspect ratio. */
+#nine-arcade{--na-screen:100vh;max-width:1000px;margin-inline:auto}
+@supports(height:100dvh){#nine-arcade{--na-screen:100dvh}}
+#nine-arcade .na-heading{margin-bottom:12px}
+#nine-arcade .na-heading h2{font-size:clamp(30px,4.5vw,54px)}
+#nine-arcade .na-shell{--na-body-cap:max(180px,min(490px,calc(var(--na-screen) - 128px)));--na-stage-cap:max(120px,min(510px,calc(var(--na-screen) - 172px)));--na-canvas-ratio:1.84615;width:100%;max-width:920px;margin-inline:auto}
+#nine-arcade .na-top{padding:8px 12px;min-height:48px;flex-shrink:0}
+#nine-arcade .na-top-controls{gap:5px}
+#nine-arcade .na-top-controls button{min-height:33px;padding:7px 10px}
+#nine-arcade .na-home{min-height:0;height:var(--na-body-cap);padding:clamp(18px,4vw,42px)}
+#nine-arcade .na-home h3{font-size:clamp(42px,7vw,86px);margin:13px 0}
+#nine-arcade .na-home h3 span{margin-top:8px}
+#nine-arcade .na-home p{margin:12px 0}
+#nine-arcade .na-home-actions{gap:6px}
+#nine-arcade .na-home-actions button{min-height:39px;padding:9px 13px}
+#nine-arcade .na-home-progress{margin-top:12px}
+#nine-arcade .na-home-content{max-height:100%;overflow:auto}
+#nine-arcade .na-picker{min-height:0;height:var(--na-body-cap);overflow:hidden}
+#nine-arcade .na-picker-list{display:flex;flex-direction:column;min-height:0;padding:14px}
+#nine-arcade .na-picker .na-levels{flex:1;min-height:0;max-height:none}
+#nine-arcade .na-picker .na-level{min-height:53px!important;padding:8px!important}
+#nine-arcade .na-picker-detail{min-height:0;overflow:auto;padding:20px;justify-content:safe center}
+#nine-arcade .na-options{height:var(--na-body-cap);min-height:0;overflow:auto;padding:20px}
+#nine-arcade .na-options h3{margin:5px 0 12px;font-size:29px}
+#nine-arcade .na-options .na-settings{margin:10px 0}
+#nine-arcade .na-rules{margin:8px 0;padding:10px 0}
+#nine-arcade .na-stage{display:grid;place-items:center;background:#0e0e10}
+#nine-arcade .na-stage canvas{width:min(100%,calc(var(--na-stage-cap) * var(--na-canvas-ratio)));height:auto;max-height:var(--na-stage-cap);object-fit:contain;margin:0 auto}
+#nine-arcade .na-keys{padding:7px 12px;gap:10px}
+#nine-arcade .na-key{min-height:49px!important;padding:5px 12px}
+#nine-arcade .na-key kbd{font-size:21px!important;padding:4px 10px;min-width:36px}
+#nine-arcade .na-shell.na-expanded{--na-body-cap:calc(var(--na-screen) - 65px);--na-stage-cap:max(100px,calc(var(--na-screen) - 114px));display:flex;flex-direction:column;width:100%;height:100%;max-width:none;border:0;border-radius:0;margin:0;background:#101211;color:#fff;box-shadow:none;overflow:hidden}
+#nine-arcade .na-shell:fullscreen{width:100vw;height:100vh}
+#nine-arcade .na-faux-fullscreen{position:fixed!important;inset:0!important;z-index:2147483647!important;width:100vw!important;height:var(--na-screen)!important;overscroll-behavior:contain}
+#nine-arcade .na-expanded .na-home,#nine-arcade .na-expanded .na-picker,#nine-arcade .na-expanded .na-options,#nine-arcade .na-expanded .na-layout{flex:1;min-height:0;height:auto}
+#nine-arcade .na-expanded .na-main{display:flex;flex-direction:column;height:100%}
+#nine-arcade .na-expanded .na-stage{flex:1;min-height:0}
+#nine-arcade .na-expanded .na-keys{flex-shrink:0}
+#nine-arcade .na-expanded .na-options{width:100%;max-width:700px}
+@media(max-width:650px){#nine-arcade .na-shell{--na-body-cap:max(220px,min(480px,calc(var(--na-screen) - 114px)));--na-stage-cap:max(120px,calc(var(--na-screen) - 145px))}#nine-arcade .na-picker{grid-template-rows:minmax(85px,1fr) minmax(110px,1fr);grid-template-columns:1fr}#nine-arcade .na-picker-list{padding:9px 12px}#nine-arcade .na-picker .na-levels{max-height:none}#nine-arcade .na-picker-detail{padding:12px 16px}#nine-arcade .na-picker-detail .na-card h3{font-size:26px}#nine-arcade .na-home h3{font-size:clamp(35px,10vw,65px)}#nine-arcade .na-home-content{width:83%}#nine-arcade .na-brand{font-size:11px}#nine-arcade .na-top-controls button{font-size:10px!important;padding:5px 7px}#nine-arcade .na-top{padding:6px 8px}}
+@media(max-height:420px){#nine-arcade .na-shell.na-expanded{--na-stage-cap:max(90px,calc(var(--na-screen) - 90px))}#nine-arcade .na-top{min-height:35px;padding:4px 8px}#nine-arcade .na-key{min-height:35px!important}#nine-arcade .na-keys{padding:4px 8px}}
