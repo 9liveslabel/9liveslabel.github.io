@@ -149,3 +149,43 @@
 #nine-arcade .na-heading{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:7px;margin-inline:auto;max-width:920px}
 #nine-arcade .na-heading h2{text-align:center}
 #nine-arcade .na-heading .na-save{white-space:normal;text-align:center}
+
+/* Touch arcade: square pads, independent pointers, and a landscape controller. */
+#nine-arcade .na-shell.na-touch .na-key,#nine-arcade .na-shell.na-touch .na-keys{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#nine-arcade .na-shell.na-touch .na-keys{justify-content:center;gap:10px;padding:12px 10px}
+#nine-arcade .na-shell.na-touch .na-key{flex:1 1 0;max-width:110px;min-width:0;aspect-ratio:1/1;min-height:76px!important;padding:6px;flex-direction:column;border-radius:19px;background:linear-gradient(160deg,#303631,#202321);border:2px solid #59665d;box-shadow:0 4px 0 #0c0e0d;transition:background .06s,transform .06s;gap:3px}
+#nine-arcade .na-shell.na-touch .na-key kbd{font-size:clamp(19px,5vw,29px)!important;background:transparent;color:#f6fff6;min-width:0;padding:0}
+#nine-arcade .na-shell.na-touch .na-key small{font-size:9px;letter-spacing:.03em;color:#b7e6b1;white-space:nowrap}
+#nine-arcade .na-shell.na-touch .na-chord{border-color:#85ac8b;background:#29392c}
+#nine-arcade .na-shell.na-touch .na-key.na-pressed{background:#b7e6b1;border-color:#efffef;transform:translateY(3px);box-shadow:0 1px 0 #0c0e0d}
+#nine-arcade .na-shell.na-touch .na-key.na-pressed kbd,#nine-arcade .na-shell.na-touch .na-key.na-pressed small{color:#172519}
+#nine-arcade .na-shell.na-touch:not(.na-expanded){--na-stage-cap:max(120px,min(410px,calc(var(--na-screen) - 235px)))}
+#nine-arcade .na-shell.na-landscape{--na-stage-cap:100%;--na-body-cap:100%;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#nine-arcade .na-shell.na-rotate-landscape{--na-screen:100vw;position:fixed!important;inset:auto!important;top:50%!important;left:50%!important;width:100vh!important;height:100vw!important;max-width:none!important;max-height:none!important;transform:translate(-50%,-50%) rotate(90deg)!important;transform-origin:center center;z-index:2147483647!important;padding:0 10px!important}
+@supports(height:100dvh){#nine-arcade .na-shell.na-rotate-landscape{width:100dvh!important;height:100dvw!important;--na-screen:100dvw}}
+#nine-arcade .na-shell.na-landscape .na-top{min-height:36px;padding:4px 10px}
+#nine-arcade .na-shell.na-landscape .na-top-controls button{min-height:30px;padding:5px 9px;font-size:11px!important}
+#nine-arcade .na-shell.na-landscape .na-main{display:grid;grid-template-columns:clamp(72px,14%,116px) minmax(0,1fr) clamp(72px,14%,116px);grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;padding:7px 9px;height:100%;align-items:center;overflow:hidden}
+#nine-arcade .na-shell.na-landscape .na-stage{grid-column:2;grid-row:1/3;width:100%;height:100%;min-height:0;min-width:0}
+#nine-arcade .na-shell.na-landscape .na-stage canvas{width:100%;height:100%;max-height:100%;object-fit:contain}
+#nine-arcade .na-shell.na-landscape .na-keys{display:contents}
+#nine-arcade .na-shell.na-landscape .na-key{width:100%;height:auto;aspect-ratio:1/1;max-width:none;max-height:100%;min-height:0!important;align-self:center;justify-self:center;box-sizing:border-box}
+#nine-arcade .na-shell.na-landscape .na-key[data-lane="0"]{grid-column:1;grid-row:1}
+#nine-arcade .na-shell.na-landscape .na-key[data-lane="1"]{grid-column:1;grid-row:2}
+#nine-arcade .na-shell.na-landscape .na-key[data-lane="2"]{grid-column:3;grid-row:1}
+#nine-arcade .na-shell.na-landscape .na-chord{grid-column:3;grid-row:2}
+#nine-arcade .na-shell.na-landscape[data-keys="1"] .na-key[data-lane="0"],#nine-arcade .na-shell.na-landscape[data-keys="2"] .na-key[data-lane="0"]{grid-column:1;grid-row:1/3}
+#nine-arcade .na-shell.na-landscape[data-keys="2"] .na-key[data-lane="1"]{grid-column:3;grid-row:1/3}
+#nine-arcade .na-shell.na-landscape .na-picker{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+#nine-arcade .na-shell.na-landscape .na-picker-list{border-right:1px solid #333;border-bottom:0}
+#nine-arcade .na-shell.na-landscape .na-home h3{font-size:clamp(36px,12vh,65px)}
+#nine-arcade .na-shell.na-landscape .na-home-content{width:58%}
+#nine-arcade .na-shell.na-landscape .na-home{padding:12px 24px}
+#nine-arcade .na-shell.na-landscape .na-home-actions button{min-height:34px;padding:6px 10px}
+#nine-arcade .na-shell.na-landscape .na-card{padding:10px}
+#nine-arcade .na-shell.na-landscape .na-stage .na-overlay{padding:5px}
+#nine-arcade .na-shell.na-landscape .na-stage .na-card h3{font-size:clamp(18px,4vw,30px)}
+#nine-arcade .na-shell.na-landscape .na-stage .na-card p{font-size:11px;margin:5px 0}
+#nine-arcade .na-shell.na-landscape .na-stage .na-card .na-stats{margin:6px 0}
+#nine-arcade .na-shell.na-landscape .na-stage .na-card .na-stats div{padding:5px}
+#nine-arcade .na-shell.na-landscape .na-stage .na-card .na-actions button{min-height:30px;padding:5px 8px;font-size:11px!important}
