@@ -251,3 +251,10 @@
 #nine-arcade .na-community-editor input[type=range]{display:block;width:100%;margin:10px 0;padding:0;accent-color:#b7e6b1;cursor:pointer;background:transparent;border:0}
 #nine-arcade .na-community-editor details{margin:14px 0;padding:12px;border:1px solid #465047;border-radius:10px}#nine-arcade .na-community-editor summary{cursor:pointer;color:#b7e6b1}#nine-arcade .na-community-editor details label{display:block;margin-top:12px}
 #nine-arcade .na-size-preview{min-height:92px}
+
+/* Taller arcade panels, with room to scroll on short displays. */
+#nine-arcade .na-shell:not(.na-expanded){--na-body-cap:clamp(390px,calc(var(--na-screen) - 105px),640px);--na-stage-cap:clamp(320px,calc(var(--na-screen) - 150px),650px);--na-canvas-ratio:1.476923}
+#nine-arcade .na-shell.na-touch:not(.na-expanded){--na-stage-cap:clamp(250px,calc(var(--na-screen) - 210px),570px)}
+#nine-arcade .na-shell.na-touch[data-keys="4"]:not(.na-expanded){--na-stage-cap:clamp(250px,calc(var(--na-screen) - 265px),570px)}
+@media(max-width:650px){#nine-arcade .na-shell:not(.na-expanded){--na-body-cap:clamp(460px,calc(var(--na-screen) - 80px),690px)}#nine-arcade .na-shell:not(.na-expanded) .na-picker{grid-template-rows:minmax(220px,1fr) minmax(170px,1fr)}}
+#nine-arcade .na-community-editor .na-create-list>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,.65fr) auto;gap:6px;align-items:center}#nine-arcade .na-community-editor .na-create-list input,#nine-arcade .na-community-editor .na-create-list select{padding:6px}
