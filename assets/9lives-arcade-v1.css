@@ -277,3 +277,13 @@
 #nine-arcade [data-el="editChart"][hidden]{display:none!important}#nine-arcade [data-el="myLevels"]{background:#26352b;color:#b7e6b1;border:1px solid #4f6756}#nine-arcade [data-el="myLevels"][aria-pressed="true"]{background:#b7e6b1;color:#142318}#nine-arcade .na-delete-level{color:#ffaaaa!important;border-color:#884747!important;background:#351e21!important}#nine-arcade .na-delete-level:hover{background:#5b292d!important}
 
 #nine-arcade [data-a="usernameHint"],#nine-arcade [data-a="passwordHint"]{display:block;margin-top:6px;font-size:12px;line-height:1.45;color:#aaa}#nine-arcade [data-a="fields"] input[aria-invalid="true"]{border:2px solid #ff9e9e!important;outline:0;box-shadow:0 0 0 3px #ff777722}#nine-arcade [data-a="status"]{font-weight:600;line-height:1.45}
+
+/* Community difficulty toolbar: only ratings on published levels appear. */
+#nine-arcade .na-community-filter-row label{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#c2c9c4;font-size:11px;font-weight:650}
+#nine-arcade .na-community-filter-row select{min-width:0;max-width:65%;color:#f3f5f3;background:#1c241e;border:1px solid #465047;border-radius:7px;font:inherit;padding:7px 8px}
+#nine-arcade .na-difficulty-filters{display:flex;align-items:center;gap:5px;overflow-x:auto;padding:2px 1px 5px;scrollbar-width:thin;scrollbar-color:#4a554d transparent}
+#nine-arcade .na-difficulty-filters button{flex:0 0 auto;min-height:28px!important;font-size:11px!important;font-weight:750;padding:5px 9px!important;border-radius:8px;color:var(--rating-color,#c5cdc6);background:#171e19;border:1px solid #3d4941;white-space:nowrap}
+#nine-arcade .na-difficulty-filters button[aria-pressed="true"]{background:var(--rating-color,#b7e6b1);border-color:var(--rating-color,#b7e6b1);color:#172219}
+#nine-arcade .na-community-tools>div:first-child:has([data-el="editChart"][hidden]){grid-template-columns:1fr!important}
+#nine-arcade .na-community-tools{gap:6px} 
+@media(max-width:650px){#nine-arcade .na-shell:not(.na-expanded) .na-picker:has(.na-community-tools:not([hidden])){grid-template-rows:minmax(320px,1fr) minmax(170px,1fr)}#nine-arcade .na-shell:not(.na-expanded):has(.na-picker:not([hidden]) .na-community-tools:not([hidden])){--na-body-cap:clamp(500px,calc(var(--na-screen) - 80px),690px)}}
