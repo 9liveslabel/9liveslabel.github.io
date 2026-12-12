@@ -247,3 +247,7 @@
 #nine-arcade [data-c=status]{color:#b7e6b1;overflow-wrap:anywhere}
 #nine-arcade [data-el=communityTools][hidden],#nine-arcade [data-el=editor][hidden]{display:none!important}
 @media(max-width:540px){#nine-arcade .na-create-fields{grid-template-columns:1fr}}
+
+#nine-arcade .na-community-editor input[type=range]{display:block;width:100%;margin:10px 0;padding:0;accent-color:#b7e6b1;cursor:pointer;background:transparent;border:0}
+#nine-arcade .na-community-editor details{margin:14px 0;padding:12px;border:1px solid #465047;border-radius:10px}#nine-arcade .na-community-editor summary{cursor:pointer;color:#b7e6b1}#nine-arcade .na-community-editor details label{display:block;margin-top:12px}
+#nine-arcade .na-size-preview{min-height:92px}
