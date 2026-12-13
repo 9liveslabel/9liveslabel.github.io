@@ -144,7 +144,7 @@ async function recordCommunityPlay(level,token,runId){
  const body={action:"record_play",token,level_id:level.rowId.slice(10),run_id:runId};
  for(let attempt=0;attempt<2;attempt++){try{const result=await accountApi(body,true);if(Number.isFinite(result.play_count)){level.playCount=Math.max(level.playCount||0,result.play_count);if(mode==="menu"&&levels[chosen]===level)menu();}return;}catch(e){if(e.status&&e.status<500)return;}}
 }
-async function start(resume){if(loading||mode==="playing"||duelLive)return;if(duelMatch&&["ready","playing"].includes(duelMatch.status)){openDuelLobby();return;}if(!accountRequired())return;try{await ensureAudio();const c=chart(chosen);if(c.source==="published"&&!published.get(chosen).buffer){loading=true;refresh();el.status.textContent="Loading audio…";try{const track=published.get(chosen),cfg=window.SHATTER_CONFIG;const response=await fetch(track.url,track.community?{headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key}}:undefined);if(!response.ok)throw Error("Audio unavailable.");const buffer=await audio.decodeAudioData(await response.arrayBuffer());if(buffer.duration+.05<c.duration)throw Error("Official audio duration mismatch.");published.get(chosen).buffer=buffer;}finally{loading=false;refresh();}}const old=resume?saved.resume:null;const valid=old&&(old.levelId===undefined||old.levelId===levels[chosen].rowId)&&old.chartId===c.id&&Array.isArray(old.done)&&old.done.length===c.notes.length;
+async function start(resume){if(loading||mode==="playing"||duelLive)return;if(duelMatch&&["ready","playing"].includes(duelMatch.status)){openDuelLobby();return;}if(!accountRequired())return;try{await ensureAudio();const c=chart(chosen);if(c.source==="published"&&!published.get(chosen).buffer){loading=true;refresh();el.status.textContent="Loading audio…";try{const track=published.get(chosen);const blob=await getArcadeAudio(track.url,track.community);const buffer=await audio.decodeAudioData(await blob.arrayBuffer());if(buffer.duration+.05<c.duration)throw Error("Official audio duration mismatch.");published.get(chosen).buffer=buffer;}finally{loading=false;refresh();}}const old=resume?saved.resume:null;const valid=old&&(old.levelId===undefined||old.levelId===levels[chosen].rowId)&&old.chartId===c.id&&Array.isArray(old.done)&&old.done.length===c.notes.length;
 run={chart:c,done:valid?old.done.slice():Array(c.notes.length).fill(0),offset:valid?clamp(old.offset,0,c.duration-.001):0,score:valid?old.score:0,combo:valid?old.combo:0,bestCombo:valid?old.bestCombo:0,offbeat:valid?Math.max(0,Number(old.offbeat)||0):0,points:valid?old.points:0,resolved:valid?old.resolved:0,perfect:valid?old.perfect:0,miss:valid?old.miss:0,head:0,lastSave:0,startOffset:0};run.startOffset=run.offset;while(run.head<run.done.length&&run.done[run.head])run.head++;fx=[];judgement={text:"",until:0,lane:0};mode="playing";if(el.card.parentElement!==el.overlay)el.overlay.append(el.card);el.overlay.hidden=true;el.status.textContent="";refresh();fitOnScreen();setupAudio(run.offset);if(!valid&&levels[chosen].community&&arcadeAccount)void recordCommunityPlay(levels[chosen],cloudToken,crypto.randomUUID());lastDraw=0;draw(now());canvas.focus({preventScroll:true});snapshot();}catch(e){el.status.textContent=e.message;mode="menu";menu();}}
 const HIT_GRACE=.008; // Eight milliseconds of extra timing tolerance on either side.
 function inputWindowOpen(t,startOffset,win){return t>=startOffset-win-1e-9;}
@@ -300,6 +300,59 @@ window.addEventListener("pointerup",e=>{if(pointerPads.delete(e.pointerId))syncT
 el.pause.onclick=pause;el.restart.onclick=()=>{if(mode!=="playing"||!run||duelLive)return;stopAudio();mode="menu";start(false);};el.volume.oninput=()=>{saved.volume=+el.volume.value;if(output)output.gain.setTargetAtTime(saved.volume*.7,audio.currentTime,.04);save();};el.motion.onclick=()=>{saved.motion=!saved.motion;el.motion.textContent="Shake "+(saved.motion?"on":"off");save();};window.addEventListener("pagehide",()=>{if(mode==="playing")snapshot();if(arcadeAccount)flushCloud(true);});window.addEventListener("online",()=>{if(arcadeAccount&&cloudDirty)flushCloud();});document.addEventListener("visibilitychange",()=>{if(document.hidden&&mode==="playing"&&!duelLive)pause();});
 window.addEventListener("blur",()=>{pointerPads.clear();heldKeys.clear();syncTouchVisuals();if(mode==="playing"&&!duelLive)pause();});window.addEventListener("resize",()=>{updateTouchLayout();if(mode!=="playing"&&run)draw(run.offset||0);});touchQuery.addEventListener?.("change",updateTouchLayout);image.onload=()=>{if(mode!=="playing")draw(run?.offset||0);};
 
+
+/* Persistent, bounded audio cache. Only currently selected published arcade tracks
+   use this helper. No session tokens, scores or other account data are stored. */
+const AUDIO_CACHE="9lives-arcade-audio-v1", AUDIO_CACHE_LIMIT=128*1024*1024;
+const audioDownloads=new Map();
+let audioCacheQueue=Promise.resolve();
+async function storeArcadeAudio(cache,key,blob){
+ if(!blob.size||blob.size>AUDIO_CACHE_LIMIT)return;
+ const entries=[];
+ for(const request of await cache.keys()){
+  if(request.url===key)continue;
+  const hit=await cache.match(request);if(!hit)continue;
+  const size=Number(hit.headers.get("x-arcade-size")),time=Number(hit.headers.get("x-arcade-saved"));
+  if(!size||!time||Date.now()-time>30*86400000){await cache.delete(request);continue;}
+  entries.push({request,size,time});
+ }
+ entries.sort((a,b)=>a.time-b.time);
+ let total=entries.reduce((sum,x)=>sum+x.size,0);
+ while(total+blob.size>AUDIO_CACHE_LIMIT&&entries.length){const old=entries.shift();await cache.delete(old.request);total-=old.size;}
+ await cache.put(key,new Response(blob,{headers:{"Content-Type":blob.type||"audio/mpeg","x-arcade-size":String(blob.size),"x-arcade-saved":String(Date.now())}}));
+}
+async function getArcadeAudio(url,community){
+ const key=new URL(url,location.href).href;
+ if(audioDownloads.has(key))return audioDownloads.get(key);
+ const task=(async()=>{
+  let cache=null;
+  try{
+   if("caches" in window){
+    cache=await caches.open(AUDIO_CACHE);
+    const hit=await cache.match(key);
+    if(hit){
+     const age=Date.now()-Number(hit.headers.get("x-arcade-saved"));
+     if(age>=0&&age<(community?7:30)*86400000){const blob=await hit.blob();if(blob.size&&blob.size===Number(hit.headers.get("x-arcade-size")))return blob;}
+     await cache.delete(key);
+    }
+   }
+  }catch{cache=null;}
+  const cfg=window.SHATTER_CONFIG;
+  const response=await fetch(url,community?{headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key}}:undefined);
+  if(!response.ok)throw Error("Audio unavailable.");
+  const blob=await response.blob();
+  if(!blob.size)throw Error("Audio unavailable.");
+  if(cache){
+   const write=()=>storeArcadeAudio(cache,key,blob);
+   audioCacheQueue=audioCacheQueue.then(write,write).catch(()=>{});
+   // Cache failures (private browsing, quota, etc.) must never block gameplay.
+  }
+  return blob;
+ })();
+ audioDownloads.set(key,task);
+ try{return await task;}finally{audioDownloads.delete(key);}
+}
+
 async function loadCommunity(){const cfg=window.SHATTER_CONFIG;try{const orderResponse=await fetch(cfg.url+"/rest/v1/arcade_rating_order?select=ratings&id=eq.1",{cache:"no-store",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key}});if(orderResponse.ok){const orderRows=await orderResponse.json();if(Array.isArray(orderRows[0]?.ratings))communityRatingOrder=orderRows[0].ratings;}}catch(e){console.warn("Rating order unavailable",e);}const r=await fetch(cfg.url+"/rest/v1/arcade_community?select=*&published=eq.true&order=created_at.desc&limit=60",{cache:"no-store",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key}});if(!r.ok)throw Error("Community songs could not load.");const rows=await r.json(),visible=new Set(rows.map(row=>"community:"+row.id));for(const l of levels)if(l.community)l.removed=!visible.has(l.rowId);for(const row of rows){const id="community:"+row.id;if(!/^[0-9a-f-]{36}$/i.test(row.id)||row.object_path!==row.id+".mp3"||![1,2,3,4].includes(row.key_count)||!Number.isFinite(row.duration)||row.duration<8||row.duration>240||!Array.isArray(row.notes)||row.notes.length<8||row.notes.length>3000||!Array.isArray(row.kicks)||!row.kicks.length||row.notes.some(n=>!Number.isFinite(n.t)||n.t<0||n.t>=row.duration||!Number.isInteger(n.l)||n.l<0||n.l>=row.key_count)||row.kicks.some(t=>!Number.isFinite(t)||t<0||t>=row.duration))continue;const existing=levels.findIndex(l=>l.rowId===id);const speed=Number.isFinite(row.scroll_speed)?clamp(row.scroll_speed,.75,2.5):1,revision=Number.isInteger(row.chart_revision)?row.chart_revision:1,chartId=revision===1?id:id+":r"+revision;if(existing>=0){levels[existing].removed=false;levels[existing].createdAt=row.created_at;levels[existing].title=row.title;published.get(existing).name=row.title;levels[existing].difficulty=row.difficulty||"N/A";levels[existing].scrollSpeed=speed;levels[existing].revision=revision;levels[existing].creator=row.creator||"Anonymous";levels[existing].playerId=row.player_id||null;levels[existing].playCount=Math.max(levels[existing].playCount||0,Number(row.play_count)||0);const track=published.get(existing);if(track.chart.id!==chartId)track.chart={...track.chart,id:chartId,notes:row.notes.slice().sort((a,b)=>a.t-b.t||a.l-b.l),kicks:row.kicks.slice().sort((a,b)=>a-b)};continue;}const i=levels.length;levels.push({rowId:id,community:true,createdAt:row.created_at,creator:row.creator||"Anonymous",playerId:row.player_id||null,playCount:Math.max(0,Number(row.play_count)||0),title:row.title,difficulty:row.difficulty||"N/A",keyCount:row.key_count,scrollSpeed:speed,revision,bpm:176,bars:32,win:.065,pass:.80,accent:"#d9dedb",song:""});published.set(i,{community:true,name:row.title,url:cfg.url+"/storage/v1/object/authenticated/arcade-community/"+row.object_path,chart:{source:"published",id:chartId,notes:row.notes.slice().sort((a,b)=>a.t-b.t||a.l-b.l),kicks:row.kicks.slice().sort((a,b)=>a-b),duration:row.duration,beat:.5,music:[]}});}saved.unlocked=levels.length-1;}
 function wireSpeedSlider(input,output,reset){const update=()=>{output.textContent=Number(input.value).toFixed(2)+"×";input.setAttribute("aria-valuetext",output.textContent);};input.oninput=update;reset.onclick=()=>{input.value="1";update();};update();}
 function getCommunityEditCode(id){try{return localStorage.getItem("9lives-community-edit:"+id)||"";}catch{return "";}}
@@ -325,7 +378,7 @@ function openCommunitySpeedEditor(i){
  x.prev.onclick=()=>{page--;renderNotes();};x.next.onclick=()=>{page++;renderNotes();};
  x.clear.onclick=()=>{if(!busy&&confirm("Clear all notes in this draft?")){pause();notes=[];page=0;renderNotes();}};x.restore.onclick=()=>{if(!busy){pause();notes=base.map(n=>({...n}));page=0;renderNotes();}};
  x.audio.onpause=()=>{recording=false;if(!dead)renderNotes();};x.audio.onended=x.audio.onpause;
- const audioReady=(async()=>{try{const cfg=window.SHATTER_CONFIG,track=published.get(i),res=await fetch(track.url,{headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key}});if(!res.ok)throw Error("Audio unavailable.");const blob=await res.blob();if(dead)return false;audioUrl=URL.createObjectURL(blob);x.audio.src=audioUrl;return true;}catch{if(!dead)x.status.textContent="Audio could not load. You can still edit note times manually.";return false;}})();
+ const audioReady=(async()=>{try{const track=published.get(i),blob=await getArcadeAudio(track.url,true);if(dead)return false;audioUrl=URL.createObjectURL(blob);x.audio.src=audioUrl;return true;}catch{if(!dead)x.status.textContent="Audio could not load. You can still edit note times manually.";return false;}})();
  x.record.onclick=async()=>{if(busy||!await audioReady||dead)return;try{if(x.audio.ended)x.audio.currentTime=0;await x.audio.play();recording=true;renderNotes();}catch{x.status.textContent="Audio playback failed.";}};x.pause.onclick=pause;
  editorCleanup=()=>{dead=true;recording=false;x.audio.pause();window.removeEventListener("keydown",onKey);if(audioUrl)URL.revokeObjectURL(audioUrl);root.replaceChildren();};renderNotes();
  x.back.onclick=()=>{if(busy)return;if((changed()||x.name.value.trim()!==stageTitle(i)||Number(x.speed.value)!==(l.scrollSpeed||1))&&!confirm("Discard unsaved changes?"))return;editorCleanup();editorCleanup=null;menu();};
@@ -463,8 +516,8 @@ async function duelReady(m){
  await ensureAudio();const result=await duelRequest("prepare",{id:m.id}),c=result.chart;
  if(!c||!Array.isArray(c.notes)||!Array.isArray(c.kicks)||c.keys<1||c.keys>4||!Number.isFinite(c.duration))throw Error("Battle chart unavailable.");
  const cfg=window.SHATTER_CONFIG,url=cfg.url+(c.community?"/storage/v1/object/authenticated/arcade-community/":"/storage/v1/object/public/arcade-audio/")+c.object_path;
- const response=await fetch(url,c.community?{headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key}}:undefined);
- if(!response.ok)throw Error("Battle audio unavailable.");const buffer=await audio.decodeAudioData(await response.arrayBuffer());if(buffer.duration+.05<c.duration)throw Error("Audio duration mismatch.");
+ const blob=await getArcadeAudio(url,c.community);
+ const buffer=await audio.decodeAudioData(await blob.arrayBuffer());if(buffer.duration+.05<c.duration)throw Error("Audio duration mismatch.");
  duelPrepared={id:m.id,chart:{id:"duel:"+m.id,source:"published",notes:c.notes.slice().sort((a,b)=>a.t-b.t||a.l-b.l),kicks:c.kicks,duration:c.duration,beat:.5,music:[]},buffer,keys:c.keys,speed:c.speed||1,community:c.community,levelKey:m.level_key,title:m.title};
  const ready=await duelRequest("ready",{id:m.id});duelError="";await handleDuel(ready.match);
  }catch(e){duelPrepared=null;duelError=e.message||"Could not prepare the battle.";}finally{duelBusy=false;renderDuelLobby(true);}
@@ -501,13 +554,13 @@ async function duelForfeit(){if(!duelLive||!duelMatch||duelBusy)return;if(!confi
 let duelPollBusy=false;
 async function pollDuel(force=false){
  if(!arcadeAccount||!cloudToken||duelBusy||duelPollBusy||disposed)return;
- const interval=duelLive?900:duelActive(duelMatch)||battleQueued?1400:document.hidden?15000:5000;if(!force&&Date.now()-duelLastPoll<interval)return;
+ const interval=duelLive?900:duelActive(duelMatch)||battleQueued?1400:document.hidden?30000:mode==="duelLobby"?5000:15000;if(!force&&Date.now()-duelLastPoll<interval)return;
  duelPollBusy=true;duelLastPoll=Date.now();const epoch=duelEpoch;try{
  const command=duelLive&&duelFinishState?"finish":duelLive&&mode==="playing"?"progress":"poll",data=command==="poll"?{}:{id:duelLive.id,state:duelFinishState||duelState()};
  const result=await duelRequest(command,data);if(duelBusy||duelEpoch!==epoch)return;if(command==="finish"&&result.match?.my_final!=null)duelFinishState=null;duelError="";await handleDuel(result.match);
  }catch(e){if(mode==="duelLobby"){duelError=e.message||"Match connection lost. Retrying…";renderDuelLobby();}}finally{duelPollBusy=false;}
 }
-el.duelHome.onclick=()=>openDuelLobby();el.duelTop.onclick=()=>openDuelLobby();
+el.duelHome.onclick=()=>openDuelLobby();el.duelTop.onclick=()=>openDuelLobby();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&arcadeAccount)void pollDuel(true);});
 const duelTimer=setInterval(()=>{if(!section.isConnected){clearInterval(duelTimer);return;}if(!arcadeAccount){duelMatch=null;duelPrepared=null;duelAccountId="";battleOnline=null;battleQueued=null;battleNoticeKey="";duelNotice();return;}if(duelAccountId!==arcadeAccount.id){duelAccountId=arcadeAccount.id;battleOnline=null;battleQueued=null;battleNoticeKey="";duelMatch=null;duelPrepared=null;duelDismissed="";duelLocalToken="";duelLastPoll=0;}void pollDuel();},700);
 function drawDuel(t){
  const H=fitCanvas(),W=canvas.width,c=run.chart,l=levels[chosen],m=duelMatch;if(canvas.height!==H)canvas.height=H;
@@ -538,6 +591,6 @@ function drawDuel(t){
  text(Math.max(0,Math.floor(t))+" / "+Math.round(c.duration)+"s",cx,H-83,11,"#bbb","center",700);rr(pad,H-22,W-pad*2,7,3,"#383838");rr(pad,H-22,(W-pad*2)*progress,7,3,"#d9dedb");
  if(t<-.55){rr(W/2-72,H/2-36,144,72,12,"#171717ee","#ffffff24");text(Math.max(1,Math.ceil(-t)),W/2,H/2,44,"#fff","center",850);}
 }
-let communityRefreshBusy=false;const communityRefreshTimer=setInterval(async()=>{if(!section.isConnected){clearInterval(communityRefreshTimer);return;}if(mode!=="menu"||collection!=="community"||loading||communityRefreshBusy||document.hidden)return;communityRefreshBusy=true;try{await loadCommunity();if(mode==="menu"&&collection==="community"&&!loading)menu();}catch{}finally{communityRefreshBusy=false;}},30000);
+let communityRefreshBusy=false;const communityRefreshTimer=setInterval(async()=>{if(!section.isConnected){clearInterval(communityRefreshTimer);return;}if(mode!=="menu"||collection!=="community"||loading||communityRefreshBusy||document.hidden)return;communityRefreshBusy=true;try{await loadCommunity();if(mode==="menu"&&collection==="community"&&!loading)menu();}catch{}finally{communityRefreshBusy=false;}},60000);
 refresh();raf=requestAnimationFrame(tick);
 })();
