@@ -148,3 +148,6 @@ html body .workspace .sm-promo .sm-promo-campaign>div{min-width:0}
 html body .workspace .sm-promo .sm-promo-campaign>div:last-of-type{overflow-wrap:anywhere}
 html body .workspace .sm-promo .sm-promo-actions> :is(input,select,button,a){min-width:0;max-width:100%}
 @media(max-width:600px){html body .workspace .sm-promo .sm-promo-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}html body .workspace .sm-promo .sm-promo-metric{padding:12px;gap:8px}html body .workspace .sm-promo .sm-promo-metric small{font-size:11px}html body .workspace .sm-promo .sm-promo-metric strong{font-size:clamp(14px,12cqi,23px)}}
+
+/* Keep the five-item public navigation compact on narrow screens. */
+@media(max-width:380px){html body .nine-public-nav a{font-size:10px;padding-inline:5px}html body .nine-public-nav a.nine-login-link{padding-inline:6px}}
