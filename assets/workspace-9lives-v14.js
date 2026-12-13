@@ -1,4 +1,4 @@
-import {makeArcadeAdmin} from "./arcade-admin-v1.js?rev=20261212-chart-editor";
+import {makeArcadeAdmin} from "./arcade-admin-v1.js?rev=20261213-top-levels";
 import {makePromoAdmin} from "./promo-admin-v10.js";
 import {makeStaffPhoto} from "./staff-photo-v13.js";
 import {makeStats} from "./stats-stage-v3.js";
