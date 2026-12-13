@@ -1,0 +1,12 @@
+/* 9lives record-sleeve art. */
+:root{--nine-paper-art:url("./9lives-paper.svg?v=1");--nine-paper-wash:radial-gradient(ellipse at 16% 12%,#ffffffa8,transparent 40%),radial-gradient(ellipse at 88% 75%,#d9dce24d,transparent 48%)}
+html body{background-image:var(--nine-paper-art),var(--nine-paper-wash)!important;background-size:min(1440px,100vw) auto,100% 100%!important;background-repeat:repeat-y,no-repeat!important;background-position:center top!important}
+html body .portal-shell.nine-public{background-color:transparent;background-image:none!important}
+html body .portal-shell:not(.nine-public),html body .workspace .workbody,html body .workmain{background-image:var(--nine-paper-art)!important;background-size:1440px auto!important;background-repeat:repeat-y!important;background-position:center top!important}
+html body .scene{background:radial-gradient(ellipse at 76% 35%,#3b3b40 0%,#202024 32%,#111113 68%,#080808 100%)}
+html body .scene .orbit-texture{display:none}
+html body .scene .nine-hero-art .nine-spark{transform-box:fill-box;transform-origin:center;animation:nine-spark-drift 6s ease-in-out infinite alternate}
+html body .scene .nine-hero-art .nine-spark:nth-child(2n){animation-delay:-3s}
+@keyframes nine-spark-drift{from{transform:translateY(0) rotate(-5deg)}to{transform:translateY(-12px) rotate(8deg)}}
+@media(max-width:650px){html body{background-size:900px auto,100% 100%!important}}
+@media(prefers-reduced-motion:reduce){html body .scene .nine-hero-art .nine-spark{animation:none}}

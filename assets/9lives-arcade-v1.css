@@ -67,7 +67,7 @@
 #nine-arcade .na-shell{border-radius:20px;box-shadow:0 16px 45px #0002}
 #nine-arcade .na-layout{display:block}
 #nine-arcade .na-home{position:relative;isolation:isolate;min-height:480px;display:flex;align-items:center;overflow:hidden;background:radial-gradient(ellipse at 78% 48%,#383838 0%,#232323 36%,#111111 75%);padding:clamp(26px,6vw,75px)}
-#nine-arcade .na-home:before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(0deg,transparent 0 39px,#ffffff08 40px),repeating-linear-gradient(90deg,transparent 0 39px,#ffffff08 40px)}
+#nine-arcade .na-home:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:url("./9lives-night.svg?v=1") center/cover no-repeat}
 #nine-arcade .na-home-art{position:absolute;z-index:-1;width:50%;right:2%;top:8%;bottom:8%;display:grid;place-items:center;pointer-events:none}
 #nine-arcade .na-home-art img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 32px #eeeeee20);animation:na-float 4s ease-in-out infinite}
 @keyframes na-float{50%{transform:translateY(-9px)}}
@@ -302,3 +302,17 @@
 #nine-arcade .na-duel-live .na-stage canvas{aspect-ratio:4/3}
 #nine-arcade .na-top-controls{flex-wrap:wrap}
 @media(max-width:540px){#nine-arcade .na-duel-toast{left:10px;right:10px;top:86px}#nine-arcade .na-duel-alert{max-width:155px}}
+
+/* Illustrated arcade backdrops. */
+#nine-arcade .na-shell,#nine-arcade .na-shell.na-expanded{background:#121212 url("./9lives-night.svg?v=1") center/cover no-repeat}
+#nine-arcade .na-home{background:radial-gradient(ellipse at 72% 42%,#3b3d43 0%,#202124 43%,#111 78%)}
+#nine-arcade .na-home-art img{filter:drop-shadow(0 10px 32px #0008) drop-shadow(0 0 22px #e6eaf21c)}
+#nine-arcade .na-picker{background:url("./9lives-night.svg?v=1") center/cover no-repeat,linear-gradient(135deg,#171719,#242427 55%,#121212)}
+#nine-arcade .na-picker-list{background:#111111a8}
+#nine-arcade .na-picker-detail{background:radial-gradient(ellipse at 100% 0,#7b829322,transparent 60%),#19191980}
+#nine-arcade .na-options{background:transparent}
+#nine-arcade .na-stage .na-overlay{background:linear-gradient(135deg,#111111df,#18181be8),url("./9lives-night.svg?v=1") center/cover no-repeat;backdrop-filter:blur(8px)}
+#nine-arcade .na-card{background:linear-gradient(145deg,#262626ef,#171717f5);border-color:#ffffff22}
+#nine-arcade .na-picker-detail .na-card{background:none;border:0;box-shadow:none}
+#nine-arcade .na-control-settings,#nine-arcade .na-duel-scores>div{background:linear-gradient(150deg,#28282b,#1c1c1c)}
+#nine-arcade .na-level[aria-current=true]{background:linear-gradient(135deg,#38383c,#292929)}

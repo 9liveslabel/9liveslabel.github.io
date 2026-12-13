@@ -242,6 +242,23 @@ function drawArcadeMascot(g,t,l,c,kick,p,active){
  const cy=base-maxH*.53,rad=Math.min(w*.37,h*.39,136);ctx.save();ctx.translate(cx,cy);ctx.strokeStyle=l.accent+"45";for(const f of [.45,.72,1]){ctx.beginPath();ctx.arc(0,0,rad*f+p*4,0,Math.PI*2);ctx.stroke();}ctx.rotate(active?t*.12:0);ctx.setLineDash([8,14]);ctx.beginPath();ctx.arc(0,0,rad*1.12,0,Math.PI*2);ctx.stroke();ctx.restore();
  drawCat(t,upper,l,c,kick,p,active,cx,maxH);ctx.restore();
 }
+// One cached decorative layer, separate from note rendering.
+let arcadeBackdrop=null;
+function paintArcadeBackdrop(W,H){
+ if(!arcadeBackdrop||arcadeBackdrop.width!==W||arcadeBackdrop.height!==H){
+  const surface=document.createElement("canvas");surface.width=W;surface.height=H;const b=surface.getContext("2d");
+  b.scale(W/960,H/720);
+  const disc=(x,y,r)=>{b.save();b.translate(x,y);b.strokeStyle="#ffffff19";b.lineWidth=1.3;for(const f of [1,.9,.78,.55,.25,.045]){b.beginPath();b.arc(0,0,r*f,0,Math.PI*2);b.stroke();}b.restore();};
+  const star=(x,y,r)=>{b.save();b.translate(x,y);b.fillStyle="#e9edf52b";b.beginPath();b.moveTo(0,-r);b.quadraticCurveTo(r*.13,-r*.13,r,0);b.quadraticCurveTo(r*.13,r*.13,0,r);b.quadraticCurveTo(-r*.13,r*.13,-r,0);b.quadraticCurveTo(-r*.13,-r*.13,0,-r);b.fill();b.restore();};
+  const cat=(x,y,s)=>{b.save();b.translate(x,y);b.rotate(-.18);b.scale(s,s);b.strokeStyle="#ffffff17";b.lineWidth=1.5;b.lineJoin="round";b.beginPath();b.moveTo(8,4);b.lineTo(21,13);b.lineTo(27,13);b.lineTo(40,4);b.lineTo(39,28);b.lineTo(31,38);b.lineTo(17,38);b.lineTo(9,28);b.closePath();b.stroke();for(const q of [[4,25,15,28],[4,32,15,31],[44,25,33,28],[44,32,33,31]]){b.beginPath();b.moveTo(q[0],q[1]);b.lineTo(q[2],q[3]);b.stroke();}b.restore();};
+  b.lineCap="round";b.strokeStyle="#b8c6dc0d";b.lineWidth=35;b.beginPath();b.moveTo(-45,465);b.bezierCurveTo(170,270,265,570,535,375);b.bezierCurveTo(730,230,850,400,1000,270);b.stroke();
+  b.strokeStyle="#ffffff12";b.lineWidth=1.5;for(const y of [0,22]){b.beginPath();b.moveTo(-40,490+y);b.bezierCurveTo(170,295+y,265,595+y,535,400+y);b.bezierCurveTo(730,255+y,850,425+y,1000,295+y);b.stroke();}
+  disc(866,92,182);disc(66,680,168);for(const a of [[55,66,18],[103,116,8],[760,47,9],[890,375,17],[56,310,9],[793,675,12],[430,46,7],[468,681,10]])star(...a);
+  cat(105,245,1.4);cat(795,524,1.7);b.fillStyle="#e5e8ee22";for(const a of [[190,54,3],[68,180,2],[899,250,4],[720,115,2],[275,667,3],[907,616,2]]){b.beginPath();b.arc(...a,0,Math.PI*2);b.fill();}
+  arcadeBackdrop=surface;
+ }
+ ctx.drawImage(arcadeBackdrop,0,0,W,H);
+}
 function draw(t){
  if(duelLive&&run){drawDuel(t);return;}
  const l=levels[chosen],c=run?.chart||chart(chosen),active=mode==="playing",H=fitCanvas(),W=canvas.width;if(canvas.height!==H)canvas.height=H;
@@ -250,7 +267,7 @@ function draw(t){
  const kick=pulseAt(c.kicks,t),p=active?Math.exp(-Math.max(0,kick.delta)*12):0,shake=active&&saved.motion&&!matchMedia("(prefers-reduced-motion: reduce)").matches?p*Math.sin(kick.delta*24):0;
  ctx.save();ctx.translate(shake*5*(kick.i%2?1:-1),shake*4);ctx.scale(1+p*.003,1+p*.003);
  const gr=ctx.createRadialGradient(g.cat.x+g.cat.w/2,g.cat.y+g.cat.h/2,10,W/2,H/2,Math.max(W,H)*.7);gr.addColorStop(0,"#303030");gr.addColorStop(.55,"#202020");gr.addColorStop(1,"#101010");ctx.fillStyle=gr;ctx.fillRect(-15,-15,W+30,H+30);
- ctx.strokeStyle="#ffffff0b";ctx.lineWidth=1;for(let x=-80;x<W+80;x+=52){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+70,H);ctx.stroke();}for(let y=0;y<H;y+=52){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+ paintArcadeBackdrop(W,H);
  const acc=run&&(run.resolved||run.offbeat)?accuracy(run,run.resolved):1,below=belowTarget(run,l.pass),progress=clamp(t/c.duration,0,1);
  drawArcadeHud(g.hud,l,c,t,acc,below,progress);drawArcadeMascot(g.cat,t,l,c,kick,p,active);
  rr(f.x-3,f.y-3,f.w+6,f.h+6,12,"#101010","#ffffff30");
@@ -450,6 +467,7 @@ const duelTimer=setInterval(()=>{if(!section.isConnected){clearInterval(duelTime
 function drawDuel(t){
  const H=fitCanvas(),W=canvas.width,c=run.chart,l=levels[chosen],m=duelMatch;if(canvas.height!==H)canvas.height=H;
  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);ctx.fillStyle="#141414";ctx.fillRect(0,0,W,H);
+ paintArcadeBackdrop(W,H);
  const mid=120,gap=12,pad=12,fieldW=(W-mid-2*gap-2*pad)/2,top=104,bottom=H-38,hit=bottom-62,look=1.55/(l.scrollSpeed||1),speed=(hit-top)/look;
  const localAcc=run.resolved||run.offbeat?accuracy(run,run.resolved):1,other=m?.other_state||{},otherAcc=other.resolved===0&&Number(other.accuracy)===0?1:Number(other.accuracy??1),progress=clamp(t/c.duration,0,1);
  const drawSide=(x,name,acc,remote,done,color)=>{
