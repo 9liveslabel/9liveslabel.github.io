@@ -344,3 +344,21 @@
 #nine-arcade .na-battle-roster.na-battle-ffa{grid-template-columns:repeat(3,minmax(0,1fr))}
 #nine-arcade .na-battle-ffa .na-battle-team:nth-child(3){border-color:#81778e}
 @media(max-width:540px){#nine-arcade .na-battle-modes button{font-size:15px!important;padding:7px 4px}#nine-arcade .na-battle-roster.na-battle-ffa{grid-template-columns:1fr}}
+
+/* Searchable battle songs — shared by challenges, parties and rematches. */
+#nine-arcade .na-battle-song-picker{grid-column:1/-1;min-width:0;display:grid;gap:8px;padding:12px;background:#171717;border:1px solid #414141;border-radius:12px}
+#nine-arcade .na-battle-song-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#nine-arcade .na-battle-song-head label{font-size:13px;font-weight:750;color:#eee}
+#nine-arcade .na-battle-song-head small{color:#bcbcbc;font-size:11px}
+#nine-arcade .na-battle-song-picker input[type=search]{width:100%;min-width:0;box-sizing:border-box;background:#272727;color:#fff;border:1px solid #525252;border-radius:8px;padding:10px 12px;min-height:40px;font-size:14px}
+#nine-arcade .na-battle-song-list{display:grid;gap:5px;max-height:222px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#666 #171717;padding:2px}
+#nine-arcade .na-battle-song-list .na-battle-song-row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0;width:100%;text-align:left;padding:9px 12px;min-height:47px;background:#252525;border:1px solid #3e3e3e;border-radius:8px}
+#nine-arcade .na-battle-song-list .na-battle-song-row[aria-pressed=true]{border-color:#dedede;background:#383838;color:#fff}
+#nine-arcade .na-battle-song-info{min-width:0;display:grid;gap:4px}
+#nine-arcade .na-battle-song-info b{font-size:13px;overflow-wrap:anywhere}
+#nine-arcade .na-battle-song-info small{font-size:11px;color:#bdbdbd}
+#nine-arcade .na-battle-song-check{visibility:hidden;flex-shrink:0;color:#eee;font-size:16px}
+#nine-arcade .na-battle-song-row[aria-pressed=true] .na-battle-song-check{visibility:visible}
+#nine-arcade .na-battle-song-current{color:#d7d7d7;font-size:11px;overflow-wrap:anywhere}
+#nine-arcade .na-battle-song-empty{margin:8px;color:#bdbdbd;font-size:12px}
+@media(max-width:540px){#nine-arcade .na-battle-song-picker{padding:9px}#nine-arcade .na-battle-song-list{max-height:178px}#nine-arcade .na-battle-song-picker input[type=search]{font-size:16px}}
