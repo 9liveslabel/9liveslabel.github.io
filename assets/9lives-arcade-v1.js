@@ -55,7 +55,7 @@ el.sync.value=syncOffset;el.syncValue.textContent=syncOffset+" ms";el.sync.oninp
 function savePrefs(){try{localStorage.setItem("9lives-player-controls",JSON.stringify({bindings:saved.bindings,scrollDirection:saved.scrollDirection,verticalPlacement:saved.verticalPlacement,horizontalPlacement:saved.horizontalPlacement,noteShape:saved.noteShape,noteSize:saved.noteSize}));}catch{}}
 function updateSizeUI(){const scale=saved.noteSize/100;el.noteSize.value=String(saved.noteSize);el.sizeValue.textContent=saved.noteSize+"%";el.noteSize.setAttribute("aria-valuetext",saved.noteSize+" percent");for(const [node,target] of [[el.sizePreview,false],[el.sizePreviewTarget,true]]){node.style.width=(target?40:32)*scale+"px";node.style.height=(target?40:32)*scale+"px";node.style.borderRadius=saved.noteShape==="circle"?"50%":"6px";}}
 function updateBindingUI(){updateSizeUI();keyLabels=saved.bindings.map(keyName);keys.forEach((b,i)=>{b.querySelector("kbd").textContent=keyLabels[i];b.setAttribute("aria-label","Lane "+(i+1)+": "+keyLabels[i]);});el.chord.querySelector("small").textContent=keyLabels.slice(0,levels[chosen].keyCount).join(" + ");el.chord.setAttribute("aria-label","Press all active lanes together");canvas.setAttribute("aria-label","Rhythm game. Active keys: "+keyLabels.slice(0,levels[chosen].keyCount).join(", "));bindButtons.forEach((b,i)=>{b.textContent=captureLane===i?"Press key…":keyLabels[i];b.setAttribute("aria-label","Lane "+(i+1)+" key: "+keyLabels[i]);b.setAttribute("aria-pressed",String(captureLane===i));});section.querySelectorAll("[data-shape]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.shape===saved.noteShape)));section.querySelectorAll("[data-direction]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.direction===saved.scrollDirection)));const vertical=["up","down"].includes(saved.scrollDirection),prop=vertical?"verticalPlacement":"horizontalPlacement",positions=vertical?["left","center","right"]:["top","center","bottom"];el.placement.replaceChildren();for(const pos of positions){const b=document.createElement("button");b.type="button";b.textContent=pos==="center"?"Center":pos[0].toUpperCase()+pos.slice(1);b.setAttribute("aria-pressed",String(saved[prop]===pos));b.onclick=()=>{saved[prop]=pos;updateBindingUI();savePrefs();};el.placement.append(b);}}
-let battleOnline=null,battleQueued=null,battleQueue1=0,battleQueue2=0,battleFormat=2,battleDraft=["","",""],battleSong="",battleNoticeKey="";
+let battleOnline=null,battleQueued=null,battleQueue1=0,battleQueue2=0,battleQueue3=0,battleFormat=2,battleDraft=["","",""],battleSong="",battleNoticeKey="";
 let duelMatch=null,duelPrepared=null,duelLive=null,duelBusy=false,duelClockOffset=0,duelLastPoll=0,duelDismissed="",duelLobbyKey="",duelError="",duelFinishState=null,duelLocalToken="",duelAccountId="",duelEpoch=0;
 let arcadeAccount=null,cloudToken="",cloudTimer=0,cloudInFlight=null,cloudDirty=false,cloudResumeDirty=false,cloudResumeSignature="",accountBusy=false;
 try{cloudToken=localStorage.getItem("9lives-account-session")||"";}catch{}
@@ -356,15 +356,16 @@ async function duelRequest(command,data={}){
  const start=Date.now(),token=cloudToken;
  const result=await accountApi({action:"battle",token,command,data});
  if(token!==cloudToken)throw Error("Account changed.");
- battleOnline=Number.isFinite(result.online)?result.online:null;battleQueued=result.queued??null;battleQueue1=result.queue1||0;battleQueue2=result.queue2||0;
+ battleOnline=Number.isFinite(result.online)?result.online:null;battleQueued=result.queued??null;battleQueue1=result.queue1||0;battleQueue2=result.queue2||0;battleQueue3=result.queue3||0;if(battleQueued)battleFormat=battleQueued;
  if(battleQueued&&!duelActive(result.match))result.match=null;
  updateBattleCounts();
  if(result.server_now){const ms=Date.parse(result.server_now);if(Number.isFinite(ms))duelClockOffset=ms-(start+Date.now())/2;}
  return result;
 }
+const battleFormatLabel=n=>n===4?"2v2":n===3?"1v1v1":"1v1";
 function updateBattleCounts(){
  const node=el.editor.querySelector("[data-battle-online]");if(node)node.textContent=battleOnline===null?"Checking online players…":battleOnline+" player"+(battleOnline===1?"":"s")+" online";
- const q=el.editor.querySelector("[data-battle-queue]");if(q)q.textContent=battleQueued?(battleQueued===2?battleQueue1:battleQueue2)+" / "+battleQueued+" players searching":"1v1: "+battleQueue1+" searching  ·  2v2: "+battleQueue2+" searching";
+ const q=el.editor.querySelector("[data-battle-queue]");if(q)q.textContent=battleQueued?(battleQueued===2?battleQueue1:battleQueued===3?battleQueue3:battleQueue2)+" / "+battleQueued+" players searching":"1v1: "+battleQueue1+" · 1v1v1: "+battleQueue3+" · 2v2: "+battleQueue2+" searching";
 }
 function duelNotice(){
  const m=duelMatch,invited=m?.status==="pending"&&m.incoming,ready=m?.status==="ready"&&!m.my_ready;
@@ -374,7 +375,7 @@ function duelNotice(){
  const key=invited?m.id+":invite":ready?m.id+":ready":"";
  if(key&&key!==battleNoticeKey&&mode!=="duelLobby"){
   battleNoticeKey=key;const banner=document.createElement("div");banner.className="na-duel-toast";banner.setAttribute("role","status");
-  const label=document.createElement("span");label.textContent=invited?"You have a "+(m.format===4?"2v2":"1v1")+" invitation":"Battle found! Load the song and ready up.";
+  const label=document.createElement("span");label.textContent=invited?"You have a "+battleFormatLabel(m.format)+" invitation":"Battle found! Load the song and ready up.";
   const b=document.createElement("button");b.type="button";b.textContent="Open battle";b.onclick=()=>{banner.remove();openDuelLobby();};banner.append(label,b);shell.querySelector(".na-duel-toast")?.remove();shell.append(banner);setTimeout(()=>banner.remove(),18000);
  }
  if(!key)shell.querySelector(".na-duel-toast")?.remove();updateBattleCounts();
@@ -400,25 +401,25 @@ function renderDuelLobby(force=false,preselect=chosen){
  const songSelect=(preferred)=>{const lab=make("label","Battle song"),select=make("select");select.dataset.d="level";
   for(const {l,i} of duelOptions()){const o=make("option",stageTitle(i)+" · "+stageDifficulty(i)+" · "+l.keyCount+"K");o.value=duelKey(i);select.append(o);}
   if([...select.options].some(o=>o.value===preferred))select.value=preferred;select.onchange=()=>battleSong=select.value;lab.append(select);return {lab,select};};
- const roster=()=>{const row=make("div",undefined,"na-battle-roster");for(const team of [1,2]){const panel=make("div",undefined,"na-battle-team");panel.append(make("small",team===m.my_team?"YOUR TEAM":"RIVAL TEAM"));for(const player of m.players||[]){if(player.team!==team)continue;const line=make("div",undefined,"na-battle-player");line.append(make("b","@"+player.username+(player.me?" (you)":"")));let status=m.status==="finished"?duelAccuracy(player.final):m.status==="pending"?player.accepted?"Accepted":"Invited":m.status==="lobby"?"In party":player.final!=null?duelAccuracy(player.final):player.ready?"Ready":"Not ready";line.append(make("span",status));panel.append(line);}
- if(m.status==="finished"){const teamPlayers=(m.players||[]).filter(x=>x.team===team);if(teamPlayers.every(x=>x.final!=null))panel.append(make("strong",duelAccuracy(teamPlayers.reduce((a,x)=>a+Number(x.final),0)/teamPlayers.length),"na-battle-final"));}
+ const roster=()=>{const row=make("div",undefined,"na-battle-roster"+(m.format===3?" na-battle-ffa":""));for(const team of (m.format===3?[1,2,3]:[1,2])){const panel=make("div",undefined,"na-battle-team");panel.append(make("small",m.format===3?(team===m.my_team?"YOU":"OPPONENT"):team===m.my_team?"YOUR TEAM":"RIVAL TEAM"));for(const player of m.players||[]){if(player.team!==team)continue;const line=make("div",undefined,"na-battle-player");line.append(make("b","@"+player.username+(player.me?" (you)":"")));let status=m.status==="finished"?player.state?.forfeited?"Forfeited":duelAccuracy(player.final):m.status==="pending"?player.accepted?"Accepted":"Invited":m.status==="lobby"?"In party":player.final!=null?duelAccuracy(player.final):player.ready?"Ready":"Not ready";line.append(make("span",status));panel.append(line);}
+ if(m.status==="finished"&&m.format!==3){const teamPlayers=(m.players||[]).filter(x=>x.team===team);if(teamPlayers.every(x=>x.final!=null))panel.append(make("strong",duelAccuracy(teamPlayers.reduce((a,x)=>a+Number(x.final),0)/teamPlayers.length),"na-battle-final"));}
  row.append(panel);}root.append(row);};
  if(!m){
   h.textContent="Battle";p.textContent="Challenge friends, create a reusable party, or find opponents online.";
-  const modes=make("div",undefined,"na-battle-modes");for(const n of [2,4]){const x=button(n===2?"1v1":"2v2",()=>{battleFormat=n;renderDuelLobby(true);},false,modes);x.setAttribute("aria-pressed",String(battleFormat===n));x.disabled=duelBusy||!!battleQueued;}root.append(modes);
+  const modes=make("div",undefined,"na-battle-modes");for(const n of [2,3,4]){const x=button(battleFormatLabel(n),()=>{battleFormat=n;renderDuelLobby(true);},false,modes);x.setAttribute("aria-pressed",String(battleFormat===n));x.disabled=duelBusy||!!battleQueued;}root.append(modes);
   const queue=make("div",undefined,"na-battle-queue"),queueText=make("div");queueText.dataset.battleQueue="";queue.append(make("b",battleQueued?"Searching for a battle…":"Matchmaking"),queueText);
-  if(battleQueued){button("Cancel matchmaking",()=>duelCommand("unqueue",{}),false,queue);}else button("Find "+(battleFormat===2?"1v1":"2v2")+" match",()=>duelCommand("queue",{format:battleFormat}),true,queue);
+  if(battleQueued){button("Cancel matchmaking",()=>duelCommand("unqueue",{}),false,queue);}else button("Find "+battleFormatLabel(battleFormat)+" match",()=>duelCommand("queue",{format:battleFormat}),true,queue);
   root.append(queue);
   if(!battleQueued){
    const fields=make("div",undefined,"na-create-fields na-battle-fields");
-   for(let i=0;i<battleFormat-1;i++){const title=battleFormat===2?"Opponent username":i===0?"Teammate username":"Opponent "+i+" username",lab=make("label",title),input=make("input");input.type="text";input.placeholder="username";input.maxLength=21;input.autocomplete="off";input.spellcheck=false;input.value=battleDraft[i]||"";input.oninput=()=>battleDraft[i]=input.value;lab.append(input);fields.append(lab);}
+   for(let i=0;i<battleFormat-1;i++){const title=battleFormat===2?"Opponent username":battleFormat===3?"Opponent "+(i+1)+" username":i===0?"Teammate username":"Opponent "+i+" username",lab=make("label",title),input=make("input");input.type="text";input.placeholder="username";input.maxLength=21;input.autocomplete="off";input.spellcheck=false;input.value=battleDraft[i]||"";input.oninput=()=>battleDraft[i]=input.value;lab.append(input);fields.append(lab);}
    const selected=songSelect(battleSong||duelKey(preselect));fields.append(selected.lab);root.append(fields);
    const send=(kind)=>{const names=battleDraft.slice(0,battleFormat-1).map(x=>x.trim().toLowerCase().replace(/^@/,""));if(names.some(x=>!(/^[a-z0-9_]{3,20}$/).test(x))||new Set(names).size!==names.length||!selected.select.value){duelError="Enter distinct valid usernames and choose a song.";renderDuelLobby(true);return;}void duelCommand(kind,{format:battleFormat,usernames:names,level_key:selected.select.value});};
    button("Send challenge",()=>send("challenge"),true);button("Create party",()=>send("party"));
   }
   button("Back to arcade",home);
  }else if(m.status==="pending"){
-  h.textContent=m.incoming?"Battle invitation":"Waiting for players";p.textContent=(m.format===4?"2v2":"1v1")+" · "+m.title+" · Invitations expire after two minutes.";roster();
+  h.textContent=m.incoming?"Battle invitation":"Waiting for players";p.textContent=battleFormatLabel(m.format)+" · "+m.title+" · Invitations expire after two minutes.";roster();
   if(m.incoming){button("Accept",()=>duelCommand("accept",{id:m.id}),true);button("Decline",()=>duelCommand("decline",{id:m.id}));}else button("Cancel",()=>duelCommand("cancel",{id:m.id}));
  }else if(m.status==="lobby"){
   h.textContent="Party ready";p.textContent="Your group stays together between rounds. "+(m.leader?"Choose a song to start.":"Waiting for the party leader.");roster();
@@ -426,7 +427,7 @@ function renderDuelLobby(force=false,preselect=chosen){
   button("Leave party",()=>duelCommand("cancel",{id:m.id}));
  }else if(m.status==="ready"||m.status==="playing"){
   h.textContent=m.my_final!=null?"Waiting for results":m.status==="ready"?"Match found · Ready up":"Battle in progress";
-  p.textContent=(m.format===4?"2v2":"1v1")+" · "+m.title+" · "+(m.format===4?"Highest average team accuracy wins.":"Highest accuracy wins.");roster();
+  p.textContent=battleFormatLabel(m.format)+" · "+m.title+" · "+(m.format===4?"Highest average team accuracy wins.":"Highest accuracy wins.");roster();
   if(m.my_final!=null)p.textContent="Your final accuracy: "+duelAccuracy(m.my_final)+". Waiting for the remaining players.";
   else if(duelFinishState){p.textContent="Submitting final accuracy…";button("Retry result submission",()=>pollDuel(true));}
   else if(m.status==="ready"&&(!m.my_ready||!duelPrepared))button("Load song & ready",()=>duelReady(m),true);
@@ -445,7 +446,7 @@ function renderDuelLobby(force=false,preselect=chosen){
 }
 async function duelCommand(command,data){
  if(duelBusy)return;duelEpoch++;duelBusy=true;duelError="";renderDuelLobby(true);
- try{const result=await duelRequest(command,data);await handleDuel(result.match);}catch(e){duelError=e.message||"Could not complete the action.";}finally{duelBusy=false;renderDuelLobby(true);duelNotice();}
+ try{const result=await duelRequest(command,data);if(command==="forfeit"&&result.match?.format===3&&duelLive){clearDuelRuntime();mode="duelLobby";refresh();}await handleDuel(result.match);}catch(e){duelError=e.message||"Could not complete the action.";}finally{duelBusy=false;renderDuelLobby(true);duelNotice();}
 }
 async function duelReady(m){
  if(duelBusy)return;duelEpoch++;duelBusy=true;duelError="Loading battle audio…";renderDuelLobby(true);
@@ -487,7 +488,7 @@ async function launchDuel(m){
 }
 function duelState(){return {resolved:run.resolved,points:run.points,offbeat:run.offbeat,done:run.done.slice()};}
 function duelEnd(){if(!duelLive||!run)return;stopAudio();duelFinishState=duelState();mode="duelLobby";duelError="";refresh();renderDuelLobby(true);void pollDuel(true);}
-async function duelForfeit(){if(!duelLive||!duelMatch||duelBusy)return;if(!confirm("Leave this battle? The rival team will win."))return;await duelCommand("forfeit",{id:duelLive.id});}
+async function duelForfeit(){if(!duelLive||!duelMatch||duelBusy)return;if(!confirm(duelMatch.format===3?"Leave this battle? Your score will be zero; the other players can continue.":"Leave this battle? The rival team will win."))return;await duelCommand("forfeit",{id:duelLive.id});}
 let duelPollBusy=false;
 async function pollDuel(force=false){
  if(!arcadeAccount||!cloudToken||duelBusy||duelPollBusy||disposed)return;
@@ -503,7 +504,7 @@ function drawDuel(t){
  const H=fitCanvas(),W=canvas.width,c=run.chart,l=levels[chosen],m=duelMatch;if(canvas.height!==H)canvas.height=H;
  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);ctx.fillStyle="#141414";ctx.fillRect(0,0,W,H);
  paintArcadeBackdrop(W,H);
- const teamMode=m?.format===4,mid=teamMode?0:120,gap=12,pad=12,fieldW=teamMode?(W-2*pad-3*gap)/4:(W-mid-2*gap-2*pad)/2,top=104,bottom=H-38,hit=bottom-62,look=1.55/(l.scrollSpeed||1),speed=(hit-top)/look;
+ const teamMode=m?.format>=3,mid=teamMode?0:120,gap=12,pad=12,fieldW=teamMode?(W-2*pad-(m.format-1)*gap)/m.format:(W-mid-2*gap-2*pad)/2,top=104,bottom=H-38,hit=bottom-62,look=1.55/(l.scrollSpeed||1),speed=(hit-top)/look;
  const localAcc=run.resolved||run.offbeat?accuracy(run,run.resolved):1,other=m?.other_state||{},otherAcc=other.resolved===0&&Number(other.accuracy)===0?1:Number(other.accuracy??1),progress=clamp(t/c.duration,0,1);
  const drawSide=(x,name,acc,remote,done,color,role=remote?"OPPONENT":"YOU")=>{
   rr(x,12,fieldW,80,12,"#202020","#ffffff24");text(name.length>(teamMode?17:24)?name.slice(0,teamMode?15:22)+"…":name,x+14,33,teamMode?13:16,color,"left",800);text((100*acc).toFixed(2)+"%",x+14,65,teamMode?26:32,"#fff","left",850);text(role,x+fieldW-12,65,teamMode?10:11,"#b4b4b4","right",750);
@@ -518,7 +519,7 @@ function drawDuel(t){
  };
  if(teamMode){
   const players=m.players||[];
-  players.forEach((player,i)=>{const isMe=player.me,ally=player.team===m.my_team,state=player.state||{},acc=isMe?localAcc:player.final!=null?Number(player.final):Number(state.accuracy??1);drawSide(pad+i*(fieldW+gap),"@"+player.username,acc,!isMe,isMe?run.done:state.done,ally?"#d9dedb":"#bacce1",isMe?"YOU":ally?"ALLY":"RIVAL");});
+  players.forEach((player,i)=>{const isMe=player.me,ally=player.team===m.my_team,state=player.state||{},acc=isMe?localAcc:player.final!=null?Number(player.final):Number(state.accuracy??1);drawSide(pad+i*(fieldW+gap),"@"+player.username,acc,!isMe,isMe?run.done:state.done,ally?"#d9dedb":m.format===3&&player.team===3?"#cec5df":"#bacce1",isMe?"YOU":ally?"ALLY":"RIVAL");});
   rr(pad,H-22,W-pad*2,7,3,"#383838");rr(pad,H-22,(W-pad*2)*progress,7,3,"#d9dedb");
   if(t<-.55){rr(W/2-72,H/2-36,144,72,12,"#171717ee","#ffffff24");text(Math.max(1,Math.ceil(-t)),W/2,H/2,44,"#fff","center",850);}return;
  }
