@@ -338,3 +338,9 @@
 #nine-arcade .na-battle-player span{font-size:11px;color:#bdbdbd}
 #nine-arcade .na-battle-final{font-size:24px;font-variant-numeric:tabular-nums}
 @media(max-width:540px){#nine-arcade .na-battle-queue{grid-template-columns:1fr}#nine-arcade .na-battle-queue button{grid-column:1;grid-row:auto}#nine-arcade .na-battle-team{padding:9px}#nine-arcade .na-battle-player{display:grid}}
+
+/* Three-player free-for-all */
+#nine-arcade .na-battle-modes{grid-template-columns:repeat(3,minmax(0,1fr))}
+#nine-arcade .na-battle-roster.na-battle-ffa{grid-template-columns:repeat(3,minmax(0,1fr))}
+#nine-arcade .na-battle-ffa .na-battle-team:nth-child(3){border-color:#81778e}
+@media(max-width:540px){#nine-arcade .na-battle-modes button{font-size:15px!important;padding:7px 4px}#nine-arcade .na-battle-roster.na-battle-ffa{grid-template-columns:1fr}}
