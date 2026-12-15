@@ -86,7 +86,7 @@ html body #home h2,html body #root .nine-public :is(h1,h2),html body #hero h1.he
 @media(max-width:760px){#hero .hero-copy{padding:6vw 0 9vw 5%}}
 
 /* Keep uploaded cover art and user-defined difficulty badges monochrome. */
-html body .shell .records,html body #root .nine-public .stats-grid,html body .arcade-page #nine-arcade .na-picker,html body .arcade-page #nine-arcade .na-options,html body .arcade-page .na-battle-song-picker,html body main .list{filter:grayscale(1)}
+html body .shell .records,html body .arcade-page #nine-arcade .na-picker,html body .arcade-page #nine-arcade .na-options,html body .arcade-page .na-battle-song-picker,html body main .list{filter:grayscale(1)}
 html body .nine-public :is(button,input,textarea,select),html body .arcade-page{accent-color:#777}
 html body :is(.shell .navlinks button,.nine-public .nine-public-nav a).active{text-decoration:underline;text-underline-offset:5px}
 html body #root .nine-public .login-art,html body #root .nine-public .formpanel,html body .arcade-page .na-card{filter:grayscale(1)}
