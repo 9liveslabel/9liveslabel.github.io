@@ -14,7 +14,7 @@ const $=s=>document.querySelector(s);document.addEventListener('click',e=>{const
   const submit = hero.querySelector('.primary');
   const actions = document.createElement('div');
   actions.className = 'hero-actions';
-  actions.innerHTML = '<p>9lives is an independent record label. Send us your next track or play our releases in the arcade.</p><button class="primary" data-route="/arcade/">Play arcade →</button>';
+  actions.innerHTML = '<button class="primary" data-route="/arcade/">Play arcade →</button>';
   submit.replaceWith(actions);
   actions.append(submit);
   hero.append(actions);
