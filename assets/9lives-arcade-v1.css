@@ -417,3 +417,17 @@ html body .arcade-nav-links a:hover{color:#4d4d4d;background:none}
 #nine-arcade .na-picker .na-level[aria-current=true]{background:#272727;border-color:white;box-shadow:inset 4px 0 white}
 #nine-arcade .na-picker .na-level:hover{background:#333}
 #nine-arcade .na-shell.na-expanded{background:#080808}
+#nine-arcade .na-home{container-type:inline-size}
+#nine-arcade .na-home-content{display:grid;width:100%;max-width:none;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);column-gap:6%;align-items:center;padding-block:25px}
+#nine-arcade .na-home .na-kicker{grid-area:1/1;align-self:end}
+#nine-arcade .na-home h3{grid-area:2/1;font-size:11.5cqw;align-self:start;margin:18px 0 0}
+#nine-arcade .na-home-actions{grid-area:1/2/3/3;width:100%;max-width:none;margin:0;gap:12px}
+#nine-arcade .na-home-actions button{padding:14px 22px;min-height:48px}
+#nine-arcade .na-home-content::before{left:30%;top:24%;height:69%;width:12%}
+@media(max-width:650px){
+ #nine-arcade .na-home-content{display:block;padding-block:20px}
+ #nine-arcade .na-home h3{font-size:19cqw;margin:14px 0 34px;text-align:center}
+ #nine-arcade .na-home .na-kicker{text-align:center}
+ #nine-arcade .na-home-content::before{left:47%;top:54px;width:17%;height:30%;max-height:33cqw}
+ #nine-arcade .na-home-actions button{min-height:40px;padding:10px 18px}
+}

@@ -1,7 +1,7 @@
 
 (()=>{"use strict";
-const mascot=document.getElementById("mascot"), releases=document.getElementById("records"), arcadeMount=document.getElementById("arcade-mount");
-if(!mascot||(!arcadeMount&&!releases)||document.getElementById("nine-arcade"))return;
+const releases=document.getElementById("records"), arcadeMount=document.getElementById("arcade-mount");
+if((!arcadeMount&&!releases)||document.getElementById("nine-arcade"))return;
 const levels=[
 {title:"Soundcheck",tag:"One button · warm-up",bpm:100,bars:16,win:.17,pass:.80,accent:"#dcdcdc",hint:"Hit F or Space when a note reaches the ring. Start with the kick.",song:"4iEgZ1P6TOgaduxIn8uWk7"},
 {title:"Night Shift",tag:"Two buttons · switch",bpm:116,bars:20,win:.145,pass:.80,accent:"#cecece",hint:"F is the first lane. J is the second lane. Alternate with the groove.",song:"1oQ78IwONgrQuiVW15tAQD"},
@@ -46,7 +46,7 @@ function read(){try{const p=JSON.parse(localStorage.getItem(KEY));if(p&&p.versio
 function normalizeNoteSize(value){return Number.isFinite(value)?Math.max(50,Math.min(200,Math.round(value/5)*5)):100;}
 let syncOffset=0;try{syncOffset=clamp(Number(localStorage.getItem("9lives-sync-offset"))||0,-200,200);}catch{}let saved=read();try{const prefs=JSON.parse(localStorage.getItem("9lives-player-controls")||"{}");saved.bindings=validBindings(prefs.bindings);saved.scrollDirection=["left","right","up","down"].includes(prefs.scrollDirection)?prefs.scrollDirection:"left";saved.verticalPlacement=["left","center","right"].includes(prefs.verticalPlacement)?prefs.verticalPlacement:"center";saved.horizontalPlacement=["top","center","bottom"].includes(prefs.horizontalPlacement)?prefs.horizontalPlacement:"bottom";saved.noteShape=prefs.noteShape==="circle"?"circle":"rectangle";saved.noteSize=normalizeNoteSize(prefs.noteSize);}catch{saved.bindings=defaultBindings.slice();saved.scrollDirection="left";saved.verticalPlacement="center";saved.horizontalPlacement="bottom";saved.noteShape="rectangle";saved.noteSize=100;}keyLabels=saved.bindings.map(keyName);for(const b of Object.values(saved.best)){if(Number.isFinite(b.acc)){b.clear=b.acc>=.80;b.rank=rank(b.acc,b.clear);}}let chosen=Math.min(saved.selected,saved.unlocked),audio=null,output=null,source=null,clock=0,interval=0,raf=0,mode="home",run=null,published=new Map(),loading=false,fx=[],judgement={text:"",until:0,lane:0},lastDraw=0,disposed=false;
 const section=document.createElement("section");section.id="nine-arcade";
-section.innerHTML="<div class=\"na-heading\"><div><div class=\"na-kicker\">WITH YOUR FAVORITE PHONKS</div><h2>9lives Arcade</h2></div><span class=\"na-save\" data-el=\"save\">Sign in to save progress online</span></div><div class=\"na-shell\"><div class=\"na-top\"><div class=\"na-brand\">9LIVES / ARCADE</div><div class=\"na-top-controls\"><button data-el=\"duelTop\" type=\"button\">Battle</button><button data-el=\"account\" type=\"button\">Sign in / Register</button><button data-el=\"home\" type=\"button\">Main menu</button><button data-el=\"pause\" type=\"button\" hidden>Pause</button><button data-el=\"restart\" type=\"button\" hidden>Restart</button></div></div><div class=\"na-home\" data-el=\"homeScreen\"><div class=\"na-home-art\" aria-hidden=\"true\"></div><div class=\"na-home-content\"><div class=\"na-kicker\">RHYTHM GAME</div><h3>9lives<span>Arcade</span></h3><div class=\"na-home-actions\"><button data-el=\"play\" class=\"na-primary\" type=\"button\">PLAY <span>→</span></button><button data-el=\"continueRun\" type=\"button\" hidden>Continue saved run</button><button data-el=\"community\" type=\"button\">COMMUNITY <span>→</span></button><button data-el=\"duelHome\" type=\"button\">BATTLE <span>→</span></button><button data-el=\"settings\" type=\"button\">Settings</button></div></div></div><div class=\"na-picker\" data-el=\"picker\" hidden><div class=\"na-picker-list\"><div class=\"na-side-head\"><span data-el=\"pickerTitle\">SELECT A STAGE</span><span data-el=\"cleared\"></span></div><div class=\"na-community-tools\" data-el=\"communityTools\" hidden><div style=\"display:grid;grid-template-columns:1fr 1fr;gap:6px\"><button data-el=\"createChart\" type=\"button\">+ Create a song</button><button data-el=\"editChart\" type=\"button\" hidden>Manage level</button></div><button data-el=\"myLevels\" type=\"button\" aria-pressed=\"false\">My levels</button><input data-el=\"communitySearch\" type=\"search\" placeholder=\"Search community songs\" aria-label=\"Search community songs\"><div class=\"na-community-filter-row\"><label>Difficulty order<select data-el=\"difficultySort\" aria-label=\"Sort community levels by difficulty\"><option value=\"newest\">Newest first</option><option value=\"easy\">Easiest first</option><option value=\"hard\">Hardest first</option></select></label></div><div class=\"na-difficulty-filters\" data-el=\"difficultyFilters\" role=\"group\" aria-label=\"Filter community levels by difficulty\"></div></div><div class=\"na-levels\" data-el=\"levels\" aria-label=\"Stage list\"></div></div><div class=\"na-picker-detail\"><div data-el=\"detail\"></div><div class=\"na-track\"><p data-el=\"track\"></p><a data-el=\"spotify\" href=\"#\" target=\"_blank\" rel=\"noopener noreferrer\">Requested song ↗</a></div></div></div><div class=\"na-options na-community-editor\" data-el=\"editor\" hidden></div><div class=\"na-options\" data-el=\"options\" hidden><div class=\"na-kicker\">PERSONALIZE YOUR GAME</div><h3>Settings</h3><label class=\"na-settings\">Volume <input data-el=\"volume\" aria-label=\"Game volume\" type=\"range\" min=\"0\" max=\"1\" step=\".05\"></label><button data-el=\"motion\" type=\"button\">Shake on</button><label class=\"na-settings\">Timing offset <input data-el=\"sync\" type=\"range\" min=\"-200\" max=\"200\" step=\"10\" aria-label=\"Timing offset in milliseconds\"><span data-el=\"syncValue\"></span></label><p>Positive = notes arrive later. Adjust for wireless audio if needed.</p><div class=\"na-control-settings\"><b>Scroll direction</b><div class=\"na-scroll-choice\" role=\"group\" aria-label=\"Scroll direction\"><button data-direction=\"left\" type=\"button\">← Left</button><button data-direction=\"right\" type=\"button\">Right →</button><button data-direction=\"up\" type=\"button\">↑ Up</button><button data-direction=\"down\" type=\"button\">↓ Down</button></div><b>Playfield position</b><div class=\"na-scroll-choice\" data-el=\"placement\" role=\"group\" aria-label=\"Playfield position\"></div><small>Choose the direction notes travel and where the lanes sit.</small><b>Note shape</b><div class=\"na-scroll-choice\" role=\"group\" aria-label=\"Note shape\"><button data-shape=\"rectangle\" type=\"button\">▰ Rectangle</button><button data-shape=\"circle\" type=\"button\">● Circle</button></div><small>Changes the notes and hit targets in every scroll direction.</small><div class=\"na-size-row\"><label for=\"na-note-size\"><b>Note size</b></label><output data-el=\"sizeValue\" for=\"na-note-size\">100%</output></div><input id=\"na-note-size\" data-el=\"noteSize\" type=\"range\" min=\"50\" max=\"200\" step=\"5\" value=\"100\" aria-label=\"Note size percentage\"><div class=\"na-size-preview\" aria-hidden=\"true\"><span data-el=\"sizePreview\"></span><span data-el=\"sizePreviewTarget\"></span></div><small>50–200% · Travel speed scales proportionally with note size, and lanes expand to prevent overlap. Hit windows and scoring never change.</small><button data-el=\"resetSize\" type=\"button\">Reset size</button><b>Keyboard bindings</b><div class=\"na-bindings\"><button data-bind=\"0\" type=\"button\">F</button><button data-bind=\"1\" type=\"button\">J</button><button data-bind=\"2\" type=\"button\">K</button><button data-bind=\"3\" type=\"button\">L</button></div><button data-el=\"resetBindings\" type=\"button\">Reset keys</button><small data-el=\"bindStatus\" role=\"status\">Select a lane, then press a key.</small></div><div class=\"na-rules\"><b>HOW TO PLAY</b><p>Press your assigned keys as notes reach their rings. Perfect = 100%, Great = 75%, Good = 50%. Misses score zero. Off-beat taps deduct half a note from your accuracy. Finish at 80% or higher to clear.</p></div><button data-el=\"backSettings\" type=\"button\">Back to main menu</button></div><div class=\"na-layout\" data-el=\"gameScreen\" hidden><div class=\"na-main\"><div class=\"na-stage\"><canvas data-el=\"canvas\" width=\"960\" height=\"520\" tabindex=\"0\" aria-label=\"Rhythm game. Press the assigned keys on the active note lanes.\"></canvas><div class=\"na-overlay\" data-el=\"overlay\"><div class=\"na-card\" data-el=\"card\"></div></div></div><div class=\"na-keys\"><button class=\"na-key\" data-lane=\"0\" type=\"button\"><kbd>F</kbd></button><button class=\"na-key\" data-lane=\"1\" type=\"button\"><kbd>J</kbd></button><button class=\"na-key\" data-lane=\"2\" type=\"button\" hidden><kbd>K</kbd></button><button class=\"na-key\" data-lane=\"3\" type=\"button\" hidden><kbd>L</kbd></button><button class=\"na-key na-chord\" data-el=\"chord\" type=\"button\" hidden aria-label=\"Press all active lanes together\"><kbd>ALL</kbd><small>F + J + K + L</small></button></div></div></div><div data-el=\"status\" class=\"na-status\" role=\"status\"></div></div>";
+section.innerHTML="<div class=\"na-heading\"><div><div class=\"na-kicker\">WITH YOUR FAVORITE PHONKS</div><h2>9lives Arcade</h2></div><span class=\"na-save\" data-el=\"save\">Sign in to save progress online</span></div><div class=\"na-shell\"><div class=\"na-top\"><div class=\"na-brand\">9LIVES / ARCADE</div><div class=\"na-top-controls\"><button data-el=\"duelTop\" type=\"button\">Battle</button><button data-el=\"account\" type=\"button\">Sign in / Register</button><button data-el=\"home\" type=\"button\">Main menu</button><button data-el=\"pause\" type=\"button\" hidden>Pause</button><button data-el=\"restart\" type=\"button\" hidden>Restart</button></div></div><div class=\"na-home\" data-el=\"homeScreen\"><div class=\"na-home-content\"><div class=\"na-kicker\">RHYTHM GAME</div><h3>9lives<span>Arcade</span></h3><div class=\"na-home-actions\"><button data-el=\"play\" class=\"na-primary\" type=\"button\">PLAY <span>→</span></button><button data-el=\"continueRun\" type=\"button\" hidden>Continue saved run</button><button data-el=\"community\" type=\"button\">COMMUNITY <span>→</span></button><button data-el=\"duelHome\" type=\"button\">BATTLE <span>→</span></button><button data-el=\"settings\" type=\"button\">Settings</button></div></div></div><div class=\"na-picker\" data-el=\"picker\" hidden><div class=\"na-picker-list\"><div class=\"na-side-head\"><span data-el=\"pickerTitle\">SELECT A STAGE</span><span data-el=\"cleared\"></span></div><div class=\"na-community-tools\" data-el=\"communityTools\" hidden><div style=\"display:grid;grid-template-columns:1fr 1fr;gap:6px\"><button data-el=\"createChart\" type=\"button\">+ Create a song</button><button data-el=\"editChart\" type=\"button\" hidden>Manage level</button></div><button data-el=\"myLevels\" type=\"button\" aria-pressed=\"false\">My levels</button><input data-el=\"communitySearch\" type=\"search\" placeholder=\"Search community songs\" aria-label=\"Search community songs\"><div class=\"na-community-filter-row\"><label>Difficulty order<select data-el=\"difficultySort\" aria-label=\"Sort community levels by difficulty\"><option value=\"newest\">Newest first</option><option value=\"easy\">Easiest first</option><option value=\"hard\">Hardest first</option></select></label></div><div class=\"na-difficulty-filters\" data-el=\"difficultyFilters\" role=\"group\" aria-label=\"Filter community levels by difficulty\"></div></div><div class=\"na-levels\" data-el=\"levels\" aria-label=\"Stage list\"></div></div><div class=\"na-picker-detail\"><div data-el=\"detail\"></div><div class=\"na-track\"><p data-el=\"track\"></p><a data-el=\"spotify\" href=\"#\" target=\"_blank\" rel=\"noopener noreferrer\">Requested song ↗</a></div></div></div><div class=\"na-options na-community-editor\" data-el=\"editor\" hidden></div><div class=\"na-options\" data-el=\"options\" hidden><div class=\"na-kicker\">PERSONALIZE YOUR GAME</div><h3>Settings</h3><label class=\"na-settings\">Volume <input data-el=\"volume\" aria-label=\"Game volume\" type=\"range\" min=\"0\" max=\"1\" step=\".05\"></label><button data-el=\"motion\" type=\"button\">Shake on</button><label class=\"na-settings\">Timing offset <input data-el=\"sync\" type=\"range\" min=\"-200\" max=\"200\" step=\"10\" aria-label=\"Timing offset in milliseconds\"><span data-el=\"syncValue\"></span></label><p>Positive = notes arrive later. Adjust for wireless audio if needed.</p><div class=\"na-control-settings\"><b>Scroll direction</b><div class=\"na-scroll-choice\" role=\"group\" aria-label=\"Scroll direction\"><button data-direction=\"left\" type=\"button\">← Left</button><button data-direction=\"right\" type=\"button\">Right →</button><button data-direction=\"up\" type=\"button\">↑ Up</button><button data-direction=\"down\" type=\"button\">↓ Down</button></div><b>Playfield position</b><div class=\"na-scroll-choice\" data-el=\"placement\" role=\"group\" aria-label=\"Playfield position\"></div><small>Choose the direction notes travel and where the lanes sit.</small><b>Note shape</b><div class=\"na-scroll-choice\" role=\"group\" aria-label=\"Note shape\"><button data-shape=\"rectangle\" type=\"button\">▰ Rectangle</button><button data-shape=\"circle\" type=\"button\">● Circle</button></div><small>Changes the notes and hit targets in every scroll direction.</small><div class=\"na-size-row\"><label for=\"na-note-size\"><b>Note size</b></label><output data-el=\"sizeValue\" for=\"na-note-size\">100%</output></div><input id=\"na-note-size\" data-el=\"noteSize\" type=\"range\" min=\"50\" max=\"200\" step=\"5\" value=\"100\" aria-label=\"Note size percentage\"><div class=\"na-size-preview\" aria-hidden=\"true\"><span data-el=\"sizePreview\"></span><span data-el=\"sizePreviewTarget\"></span></div><small>50–200% · Travel speed scales proportionally with note size, and lanes expand to prevent overlap. Hit windows and scoring never change.</small><button data-el=\"resetSize\" type=\"button\">Reset size</button><b>Keyboard bindings</b><div class=\"na-bindings\"><button data-bind=\"0\" type=\"button\">F</button><button data-bind=\"1\" type=\"button\">J</button><button data-bind=\"2\" type=\"button\">K</button><button data-bind=\"3\" type=\"button\">L</button></div><button data-el=\"resetBindings\" type=\"button\">Reset keys</button><small data-el=\"bindStatus\" role=\"status\">Select a lane, then press a key.</small></div><div class=\"na-rules\"><b>HOW TO PLAY</b><p>Press your assigned keys as notes reach their rings. Perfect = 100%, Great = 75%, Good = 50%. Misses score zero. Off-beat taps deduct half a note from your accuracy. Finish at 80% or higher to clear.</p></div><button data-el=\"backSettings\" type=\"button\">Back to main menu</button></div><div class=\"na-layout\" data-el=\"gameScreen\" hidden><div class=\"na-main\"><div class=\"na-stage\"><canvas data-el=\"canvas\" width=\"960\" height=\"520\" tabindex=\"0\" aria-label=\"Rhythm game. Press the assigned keys on the active note lanes.\"></canvas><div class=\"na-overlay\" data-el=\"overlay\"><div class=\"na-card\" data-el=\"card\"></div></div></div><div class=\"na-keys\"><button class=\"na-key\" data-lane=\"0\" type=\"button\"><kbd>F</kbd></button><button class=\"na-key\" data-lane=\"1\" type=\"button\"><kbd>J</kbd></button><button class=\"na-key\" data-lane=\"2\" type=\"button\" hidden><kbd>K</kbd></button><button class=\"na-key\" data-lane=\"3\" type=\"button\" hidden><kbd>L</kbd></button><button class=\"na-key na-chord\" data-el=\"chord\" type=\"button\" hidden aria-label=\"Press all active lanes together\"><kbd>ALL</kbd><small>F + J + K + L</small></button></div></div></div><div data-el=\"status\" class=\"na-status\" role=\"status\"></div></div>";
 if(arcadeMount)arcadeMount.append(section);else{const anchor=releases.closest("section");if(anchor)anchor.after(section);else releases.after(section);}
 const el={};section.querySelectorAll("[data-el]").forEach(n=>el[n.dataset.el]=n);const canvas=el.canvas,ctx=canvas.getContext("2d"),keys=[...section.querySelectorAll("[data-lane]")];if(!ctx)return;
 const shell=section.querySelector(".na-shell");const topLevelsFooter=document.createElement("div");topLevelsFooter.style.cssText="text-align:center;padding:12px 16px 16px";const topLevelsLink=document.createElement("a");topLevelsLink.href=arcadeMount?"../top-levels/":"./top-levels/";topLevelsLink.textContent="Top Levels List ↗";topLevelsLink.style.cssText="color:inherit;font-size:13px;font-weight:650;text-decoration:underline;text-underline-offset:4px";topLevelsFooter.append(topLevelsLink);shell.append(topLevelsFooter);const touchQuery=matchMedia("(any-pointer: coarse)");const touchDevice=()=>touchQuery.matches&&navigator.maxTouchPoints>0;const pointerPads=new Map(),heldKeys=new Map();let captureLane=-1;const bindButtons=[...section.querySelectorAll("[data-bind]")];
@@ -54,7 +54,7 @@ function lanePitch(size){return Math.max(96,Math.ceil(76*size+12));}
 function fitCanvas(){if(duelLive){const H=720,W=960;if(canvas.width!==W)canvas.width=W;shell.style.setProperty("--na-canvas-ratio",String(W/H));shell.style.setProperty("--na-canvas-h",String(H));canvas.style.aspectRatio=W+" / "+H;return H;}const mobile=window.innerWidth<520;const H=["up","down"].includes(saved.scrollDirection)?(mobile?790:720):(mobile?740:650)+Math.max(0,levels[chosen].keyCount-2)*96+Math.max(0,lanePitch(saved.noteSize/100)-96)*Math.max(1,levels[chosen].keyCount-1)+Math.max(0,saved.noteSize/100-1)*72;const W=960;if(canvas.width!==W)canvas.width=W;shell.style.setProperty("--na-canvas-ratio",String(W/H));shell.style.setProperty("--na-canvas-h",String(H));canvas.style.aspectRatio=W+" / "+H;return H;}
 function fitOnScreen(){fitCanvas();const box=shell.getBoundingClientRect();if(box.top<8||box.bottom>window.innerHeight-8)shell.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});}
 function updateTouchLayout(){const touch=touchDevice();shell.classList.toggle("na-touch",touch);shell.dataset.keys=String(levels[chosen].keyCount);el.chord.hidden=!touch||levels[chosen].keyCount<3;fitCanvas();}
-const image=new Image();image.src=mascot.currentSrc||mascot.src;const homeCat=document.createElement("img");homeCat.src=image.src;homeCat.alt="";section.querySelector(".na-home-art").append(homeCat);
+
 el.sync.value=syncOffset;el.syncValue.textContent=syncOffset+" ms";el.sync.oninput=()=>{syncOffset=+el.sync.value;el.syncValue.textContent=syncOffset+" ms";try{localStorage.setItem("9lives-sync-offset",String(syncOffset));}catch{}};el.volume.value=saved.volume;el.motion.textContent="Shake "+(saved.motion?"on":"off");
 function savePrefs(){try{localStorage.setItem("9lives-player-controls",JSON.stringify({bindings:saved.bindings,scrollDirection:saved.scrollDirection,verticalPlacement:saved.verticalPlacement,horizontalPlacement:saved.horizontalPlacement,noteShape:saved.noteShape,noteSize:saved.noteSize}));}catch{}}
 function updateSizeUI(){const scale=saved.noteSize/100;el.noteSize.value=String(saved.noteSize);el.sizeValue.textContent=saved.noteSize+"%";el.noteSize.setAttribute("aria-valuetext",saved.noteSize+" percent");for(const [node,target] of [[el.sizePreview,false],[el.sizePreviewTarget,true]]){node.style.width=(target?40:32)*scale+"px";node.style.height=(target?40:32)*scale+"px";node.style.borderRadius=saved.noteShape==="circle"?"50%":"6px";}}
@@ -167,23 +167,6 @@ function end(){if(mode!=="playing"||!run)return;if(duelLive){duelEnd();return;}s
 function text(s,x,y,size=15,color="#fff",align="left",weight=600){ctx.font=weight+" "+size+"px "+(size>=30&&String(s).endsWith("%")?"Syne, Arial":weight<700?"Plex, monospace":"Arial, sans-serif");ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillText(String(s),x,y,size>=30&&String(s).endsWith("%")?size*4.15:canvas.width);}
 function rr(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}}
 function pulseAt(kicks,t){let lo=0,hi=kicks.length;while(lo<hi){const m=(lo+hi)>>1;if(kicks[m]<=t)lo=m+1;else hi=m;}return lo?{delta:t-kicks[lo-1],i:lo-1}:{delta:99,i:0};}
-function drawCat(t,upper,l,c,kick,p,active,cx=746,maxHeight=264){
- const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches,age=Math.max(0,t-(judgement.until-(judgement.text==="OFF BEAT"?.45:.55))),react=active&&judgement.until>t,fail=react&&(judgement.text==="MISS"||judgement.text==="OFF BEAT"),hitPose=react&&!fail,dir=judgement.lane===0?-1:judgement.lane>=2?0:1,combo=run?.combo||0;
- const q=react?Math.exp(-age*5):0,beatSide=kick.i%2?1:-1,bounce=active?Math.sin(Math.min(1,kick.delta/Math.max(.18,c.beat))*Math.PI):0;
- const base=upper-44,h=Math.min(maxHeight,upper-67),w=image.naturalWidth?h*image.naturalWidth/image.naturalHeight:h*.7;
- let dx=hitPose?dir*12*q:fail?(-dir*20*q):beatSide*8*p,dy=hitPose?(judgement.lane===2?-38:-15)*q:fail?10*q:-8*bounce,tilt=hitPose?dir*.095*q:fail?-.16*q:beatSide*.045*p,sx=1+(fail?.10*q:.07*p),sy=1-(fail?.14*q:.055*p)+(hitPose?.07*q:0);
- if(reduce){dx=0;dy=0;tilt=0;sx=1;sy=1;}
- ctx.save();ctx.globalAlpha=.5;ctx.fillStyle="#0a0a0a";ctx.beginPath();ctx.ellipse(cx,base+8,80,13,0,0,Math.PI*2);ctx.fill();ctx.restore();
- if(combo>=10&&active){ctx.save();ctx.strokeStyle=l.accent+"66";ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(cx,base+5,88+p*20,15+p*4,0,0,Math.PI*2);ctx.stroke();ctx.restore();}
- ctx.save();ctx.translate(cx+dx,base+dy);ctx.rotate(tilt);ctx.scale(sx,sy);ctx.shadowBlur=0;
- if(image.complete&&image.naturalWidth)ctx.drawImage(image,-w/2,-h,w,h);
- ctx.shadowBlur=0;
- ctx.restore();
- let label=fail?"OUCH!":hitPose?(judgement.text==="PERFECT"?"✦ PERFECT":judgement.text):combo>=10?"ON FIRE":"9LIVES / ON BEAT";
- let color=fail?"#b7b7b7":l.accent;
- if(active){rr(cx-85,base+20,170,23,6,"#191919",color+"60");text(label,cx,base+32,12,color,"center",800);}
- if(hitPose&&!reduce){ctx.save();ctx.globalAlpha=q*.8;ctx.strokeStyle=color;ctx.lineWidth=3;for(let j=0;j<3;j++){let x=cx+dir*(76+j*15+age*45),y=base-h*.48+j*12;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dir*(15+j*4),y-9);ctx.stroke();}ctx.restore();}
-}
 function accuracy(r,total){return clamp((r.points-(r.offbeat||0)*.5)/Math.max(1,total),0,1);}
 function belowTarget(r,pass=.80){return !!r&&(r.resolved>0||r.offbeat>0)&&accuracy(r,r.resolved)<pass;}
 function passesRound(r,pass=.80){return accuracy(r,r.chart.notes.length)>=pass;}
@@ -191,60 +174,77 @@ function accuracyText(acc){return Math.floor(acc*100+1e-9)+"%";}
 function noteGlyph(x,y,w,h,fill,stroke,shape=saved.noteShape){const scale=saved.noteSize/100;w*=scale;h*=scale;if(shape==="circle"){ctx.beginPath();ctx.arc(x,y,Math.min(w,h)/2,0,Math.PI*2);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.stroke();}}else{rr(x-w/2,y-h/2,w,h,Math.min(10,h/4),fill,stroke);}}
 function arcadeGeometry(W,H,count,size,vertical,placement){
  const pad=18,gap=14,box=(x,y,w,h)=>({x,y,w,h}),innerW=W-2*pad,innerH=H-2*pad;
+ const center=placement==="center";
  if(vertical){
-  const preferred=[0,320,410,510,590][count],minWidth=count*(80*size+10),fieldW=Math.min(innerW-200-gap,Math.max(preferred,minWidth));
-  let fieldX=pad,hud,cat;
-  const side=(innerW-fieldW)/2-gap;
-  if(placement==="center"&&side>=178){
-   fieldX=(W-fieldW)/2;hud=box(pad,pad,side,innerH);cat=box(fieldX+fieldW+gap,pad,side,innerH);
-  }else{
-   const left=placement!=="right";fieldX=left?pad:W-pad-fieldW;
-   const panelX=left?fieldX+fieldW+gap:pad,panelW=innerW-fieldW-gap;
-   if(panelW>=430){const hudW=Math.min(260,Math.round(panelW*.44));hud=box(panelX,pad,hudW,innerH);cat=box(panelX+hudW+gap,pad,panelW-hudW-gap,innerH);}
-   else{const hudH=Math.min(205,Math.round(innerH*.34));hud=box(panelX,pad,panelW,hudH);cat=box(panelX,pad+hudH+gap,panelW,innerH-hudH-gap);}
-  }
-  return {field:box(fieldX,pad,fieldW,innerH),hud,cat,laneW:fieldW/count};
+  const panel=center?Math.min(188,(innerW-count*(52*size+10))/2-gap):Math.min(264,innerW-count*(76*size+10)-gap);
+  const fieldW=innerW-(panel+gap)*(center?2:1);
+  const fieldX=placement==="left"?pad:pad+panel+gap;
+  const hud=box(placement==="left"?pad+fieldW+gap:pad,pad,panel,innerH);
+  if(center)hud.right=pad+fieldW+2*gap+panel;
+  return {field:box(fieldX,pad,fieldW,innerH),hud,laneW:fieldW/count};
  }
- const centered=placement==="center",reserve=centered?380:220,minLane=72*size+8;
- const fieldH=Math.max(count*minLane,Math.min(innerH-reserve,Math.max(count*minLane,innerH*[0,.27,.42,.53,.64][count])));
- const y=placement==="top"?pad:placement==="bottom"?H-pad-fieldH:(H-fieldH)/2;
- let band;
- if(placement==="bottom")band=box(pad,pad,innerW,y-pad-gap);
- else if(placement==="top")band=box(pad,y+fieldH+gap,innerW,H-pad-y-fieldH-gap);
- else band=box(pad,pad,innerW,y-pad-gap);
- const hudW=Math.min(340,Math.round(band.w*.42)),hud=box(band.x,band.y,hudW,band.h);
- const cat=centered?box(pad,y+fieldH+gap,innerW,H-pad-y-fieldH-gap):box(band.x+hudW+gap,band.y,band.w-hudW-gap,band.h);
- if(centered){hud.w=band.w;}
- return {field:box(pad,y,innerW,fieldH),hud,cat,laneH:fieldH/count};
+ const band=center?104:144;
+ const fieldH=innerH-(band+gap)*(center?2:1);
+ const y=placement==="top"?pad:pad+band+gap;
+ const hud=box(pad,placement==="top"?pad+fieldH+gap:pad,innerW,band);
+ if(center)hud.bottom=y+fieldH+gap;
+ return {field:box(pad,y,innerW,fieldH),hud,laneH:fieldH/count};
 }
 function drawArcadeHud(g,l,c,t,acc,below,progress){
- const {x,y,w,h}=g,short=h<215||w>400,pad=16;
- rr(x,y,w,h,13,"#090909","#ffffff25");
- const name=stageTitle(chosen).toUpperCase(),ink=below?"#a5a5a5":"#f5f5f5";
- const titleAt=(xx,yy,maxW,font=25)=>{ctx.font="850 "+font+"px Inter, Arial, sans-serif";text(name,xx,yy,Math.max(11,Math.min(font,font*maxW/Math.max(1,ctx.measureText(name).width))),"#fff","left",850);};
- if(short){
-  const wide=w>=500,mid=wide?x+w*.53:x+pad,top=y+Math.min(22,h*.15);
-  text("STAGE "+padNumber(chosen+1),x+pad,top,12,"#b4b4b4");
-  titleAt(x+pad,top+26,wide?w*.48-pad*2:w-pad*2,24);
-  if(wide){text("ACCURACY",mid,top,12,"#b4b4b4");text(accuracyText(acc),mid,top+29,32,ink,"left",850);text("TARGET "+Math.round(l.pass*100)+"%",x+w-pad,top,12,"#b4b4b4","right");text("OFF-BEAT "+(run?.offbeat||0),x+w-pad,top+28,13,"#ddd","right");}
-  else{text("ACCURACY "+accuracyText(acc),x+pad,top+55,22,ink,"left",850);text("TARGET "+Math.round(l.pass*100)+"% · OFF-BEAT "+(run?.offbeat||0),x+pad,top+81,12,"#aaa");}
-  const py=y+h-28;rr(x+pad,py,w-pad*2,5,2,"#393939");rr(x+pad,py,(w-pad*2)*progress,5,2,l.accent);text(Math.floor(Math.max(0,t))+"s / "+Math.round(c.duration)+"s",x+pad,py+15,11,"#aaa");
- }else{
-  const yy=y+Math.min(34,h*.1);text("STAGE "+padNumber(chosen+1),x+pad,yy,12,"#aaa");titleAt(x+pad,yy+28,w-2*pad,25);
-  text("ACCURACY",x+pad,yy+68,12,"#aaa");text(accuracyText(acc),x+pad,yy+104,40,ink,"left",850);
-  text("TARGET "+Math.round(l.pass*100)+"%",x+pad,yy+141,12,"#aaa");text("OFF-BEAT "+(run?.offbeat||0),x+pad,yy+163,13,"#ddd");
-  const py=Math.min(y+h-35,yy+190);rr(x+pad,py,w-2*pad,5,2,"#393939");rr(x+pad,py,(w-2*pad)*progress,5,2,l.accent);text(Math.floor(Math.max(0,t))+"s / "+Math.round(c.duration)+"s",x+pad,py+17,11,"#aaa");
-  
+ const {x,y,w,h,right,bottom}=g, pad=16, ink=below?"#aaa":"#fff";
+ const title=stageTitle(chosen).toUpperCase(),elapsed=Math.floor(Math.max(t,0))+"s / "+Math.round(c.duration)+"s";
+ const label=(s,x,y)=>text(s,x,y,15,"#aaa");
+ const target="TARGET "+Math.round(l.pass*100)+"%";
+ const bar=(x,y,width)=>{
+  rr(x,y,width,5,2,"#393939");
+  if(progress>0)rr(x,y,width*progress,5,2,l.accent);
+ };
+ const song=(x,y,width)=>{
+  label("STAGE "+padNumber(chosen+1),x,y);
+  ctx.save();ctx.font="800 32px Syne, Arial";ctx.textBaseline="middle";
+  ctx.textAlign="left";ctx.fillStyle="#fff";
+  if(width<300){
+   ctx.font="800 22px Syne, Arial";
+   const lines=[];
+   let line="";
+   for(const word of title.split(/\s+/)){
+    const next=line?line+" "+word:word;
+    if(line&&ctx.measureText(next).width>width&&lines.length<2){lines.push(line);line=word;}
+    else line=next;
+   }
+   lines.push(line);
+   lines.forEach((part,i)=>ctx.fillText(part,x,y+33+i*24,width));
+  }else ctx.fillText(title,x,y+38,width);
+  ctx.restore();
+ };
+ if(w>400){
+  song(x+24,y+28,w*.48);
+  label("ACCURACY",x+w*.54,y+28);
+  text(accuracyText(acc),x+w*.54,y+65,40,ink,"left",800);
+  label(target,x+w-155,y+28);
+  text("OFF-BEAT "+(run?.offbeat||0),x+w-155,y+64,16,"#fff");
+  if(bottom){
+   label(elapsed,x+24,bottom+28);
+   text("BEST COMBO  "+(run?.bestCombo||0),x+w-24,bottom+28,16,"#fff","right");
+   bar(x+24,bottom+63,w-48);
+  }else{
+   bar(x+24,y+h-31,w-48);
+   text(elapsed,x+24,y+h-12,13,"#aaa");
+  }
+  return;
  }
+ const rx=(right||x)+pad, width=w-2*pad;
+ song(x+pad,y+37,width);
+ label("ACCURACY",rx,y+(right?37:154));
+ text(accuracyText(acc),rx,y+(right?82:201),Math.min(50,width/4.2),ink,"left",800);
+ label(target,rx,y+(right?126:248));
+ label("BEST COMBO",rx,y+h-171);
+ text(String(run?.bestCombo||0),rx,y+h-134,35,"#fff","left",800);
+ label("OFF-BEAT  "+(run?.offbeat||0),rx,y+h-80);
+ label(elapsed,x+pad,y+h-47);
+ bar(x+pad,y+h-23,width);
 }
 function padNumber(n){return String(n).padStart(2,"0");}
-function drawArcadeMascot(g,t,l,c,kick,p,active){
- const {x,y,w,h}=g,cx=x+w/2,ratio=image.naturalWidth&&image.naturalHeight?image.naturalWidth/image.naturalHeight:.7;
- const maxH=Math.max(38,Math.min(h-118,(w-74)/Math.max(.65,ratio),285)),base=y+(h+maxH)/2-14,upper=base+44;
- rr(x,y,w,h,13,"#070707","#ffffff20");
- ctx.save();ctx.beginPath();ctx.rect(x+2,y+2,w-4,h-4);ctx.clip();
- drawCat(t,upper,l,c,kick,p,active,cx,maxH);ctx.restore();
-}
 // Blend only the lettering with the notes already painted in the lane.
 function drawStreak(x,y,width,height,t,combo){
  const recent=judgement.until>t;
@@ -276,7 +276,7 @@ function draw(t){
  const kick=pulseAt(c.kicks,t),p=active?Math.exp(-Math.max(0,kick.delta)*12):0,shake=active&&saved.motion&&!matchMedia("(prefers-reduced-motion: reduce)").matches?p*Math.sin(kick.delta*24):0;
  ctx.save();ctx.translate(shake*5*(kick.i%2?1:-1),shake*4);ctx.scale(1+p*.003,1+p*.003);
  const acc=run&&(run.resolved||run.offbeat)?accuracy(run,run.resolved):1,below=belowTarget(run,l.pass),progress=clamp(t/c.duration,0,1);
- drawArcadeHud(g.hud,l,c,t,acc,below,progress);drawArcadeMascot(g.cat,t,l,c,kick,p,active);
+ drawArcadeHud(g.hud,l,c,t,acc,below,progress);
  rr(f.x-3,f.y-3,f.w+6,f.h+6,12,"#050505","#ffffff30");
  ctx.save();ctx.beginPath();ctx.rect(f.x,f.y,f.w,f.h);ctx.clip();
  const inset=vertical?Math.max(58,26*size+20):Math.max(112,30*size+76),hit=vertical?(up?f.y+inset:f.y+f.h-inset):(right?f.x+f.w-inset:f.x+inset);
@@ -338,7 +338,7 @@ function firePad(lanes){const t=now();for(const lane of lanes)hit(lane,t);}
 for(const [i,b] of controls.entries()){const activeLanes=()=>b===el.chord?Array.from({length:levels[chosen].keyCount},(_,lane)=>lane):[i];b.addEventListener("pointerdown",e=>{if(mode!=="playing"||b.hidden||e.button!==0||pointerPads.has(e.pointerId))return;e.preventDefault();lastPointerTap.set(b,performance.now());const lanes=activeLanes();pointerPads.set(e.pointerId,{button:b,lanes});try{b.setPointerCapture(e.pointerId);}catch{}syncTouchVisuals();firePad(lanes);});for(const name of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(name,e=>{if(pointerPads.delete(e.pointerId))syncTouchVisuals();});b.addEventListener("click",e=>{if(e.detail===0&&!e.pointerType&&mode==="playing"&&!b.hidden&&performance.now()-(lastPointerTap.get(b)??-Infinity)>500)firePad(activeLanes());});b.addEventListener("contextmenu",e=>e.preventDefault());}
 window.addEventListener("pointerup",e=>{if(pointerPads.delete(e.pointerId))syncTouchVisuals();});window.addEventListener("pointercancel",e=>{if(pointerPads.delete(e.pointerId))syncTouchVisuals();});
 el.pause.onclick=pause;el.restart.onclick=()=>{if(mode!=="playing"||!run||duelLive)return;stopAudio();mode="menu";start(false);};el.volume.oninput=()=>{saved.volume=+el.volume.value;if(output)output.gain.setTargetAtTime(saved.volume*.7,audio.currentTime,.04);save();};el.motion.onclick=()=>{saved.motion=!saved.motion;el.motion.textContent="Shake "+(saved.motion?"on":"off");save();};window.addEventListener("pagehide",()=>{if(mode==="playing")snapshot();if(arcadeAccount)flushCloud(true);});window.addEventListener("online",()=>{if(arcadeAccount&&cloudDirty)flushCloud();});document.addEventListener("visibilitychange",()=>{if(document.hidden&&mode==="playing"&&!duelLive)pause();});
-window.addEventListener("blur",()=>{pointerPads.clear();heldKeys.clear();syncTouchVisuals();if(mode==="playing"&&!duelLive)pause();});window.addEventListener("resize",()=>{updateTouchLayout();if(mode!=="playing"&&run)draw(run.offset||0);});touchQuery.addEventListener?.("change",updateTouchLayout);image.onload=()=>{if(mode!=="playing")draw(run?.offset||0);};
+window.addEventListener("blur",()=>{pointerPads.clear();heldKeys.clear();syncTouchVisuals();if(mode==="playing"&&!duelLive)pause();});window.addEventListener("resize",()=>{updateTouchLayout();if(mode!=="playing"&&run)draw(run.offset||0);});touchQuery.addEventListener?.("change",updateTouchLayout);
 
 
 /* Persistent, bounded audio cache. Only currently selected published arcade tracks
@@ -606,7 +606,7 @@ function drawDuel(t){
  const H=fitCanvas(),W=canvas.width,c=run.chart,l=levels[chosen],m=duelMatch;if(canvas.height!==H)canvas.height=H;
  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);ctx.fillStyle="#030303";ctx.fillRect(0,0,W,H);
 
- const teamMode=m?.format>=3,mid=teamMode?0:120,gap=12,pad=12,fieldW=teamMode?(W-2*pad-(m.format-1)*gap)/m.format:(W-mid-2*gap-2*pad)/2,top=104,bottom=H-38,hit=bottom-62,look=1.55/(l.scrollSpeed||1),speed=(hit-top)/look;
+ const teamMode=m?.format>=3,mid=teamMode?0:100,gap=12,pad=12,fieldW=teamMode?(W-2*pad-(m.format-1)*gap)/m.format:(W-mid-2*gap-2*pad)/2,top=104,bottom=H-38,hit=bottom-62,look=1.55/(l.scrollSpeed||1),speed=(hit-top)/look;
  const localAcc=run.resolved||run.offbeat?accuracy(run,run.resolved):1,other=m?.other_state||{},otherAcc=other.resolved===0&&Number(other.accuracy)===0?1:Number(other.accuracy??1),progress=clamp(t/c.duration,0,1);
  const drawSide=(x,name,acc,remote,done,color,role=remote?"OPPONENT":"YOU")=>{
   rr(x,12,fieldW,80,12,"#202020","#ffffff24");text(name.length>(teamMode?17:24)?name.slice(0,teamMode?15:22)+"…":name,x+14,33,teamMode?13:16,color,"left",800);text((100*acc).toFixed(2)+"%",x+14,65,teamMode?26:32,"#fff","left",850);text(role,x+fieldW-12,65,teamMode?10:11,"#b4b4b4","right",750);
@@ -633,8 +633,8 @@ function drawDuel(t){
   if(t<-.55){rr(W/2-72,H/2-36,144,72,12,"#171717ee","#ffffff24");text(Math.max(1,Math.ceil(-t)),W/2,H/2,44,"#fff","center",850);}return;
  }
  drawSide(pad,"@"+(arcadeAccount?.username||"you"),localAcc,false,run.done,"#ffffff");drawSide(W-pad-fieldW,"@"+(m?.opponent||"opponent"),otherAcc,true,other.done,"#ffffff");
- const cx=W/2;rr(cx-mid/2+4,104,mid-8,bottom-top,10,"#202020","#ffffff15");text("VS",cx,136,28,"#fff","center",850);text(localAcc>otherAcc?"YOU LEAD":localAcc<otherAcc?"RIVAL LEADS":"TIED",cx,174,10,"#ffffff","center",800);
- const kick=pulseAt(c.kicks,t),p=mode==="playing"?Math.exp(-Math.max(0,kick.delta)*12):0;ctx.save();ctx.beginPath();ctx.rect(cx-mid/2+4,200,mid-8,H-260);ctx.clip();drawCat(t,H*.65,l,c,kick,p,mode==="playing",cx,105);ctx.restore();
+ const cx=W/2;text("VS",cx,H/2-20,28,"#fff","center",850);text(localAcc>otherAcc?"YOU LEAD":localAcc<otherAcc?"RIVAL LEADS":"TIED",cx,H/2+16,10,"#ffffff","center",800);
+
  text(Math.max(0,Math.floor(t))+" / "+Math.round(c.duration)+"s",cx,H-83,11,"#bbb","center",700);rr(pad,H-22,W-pad*2,7,3,"#383838");rr(pad,H-22,(W-pad*2)*progress,7,3,"#ffffff");
  if(t<-.55){rr(W/2-72,H/2-36,144,72,12,"#171717ee","#ffffff24");text(Math.max(1,Math.ceil(-t)),W/2,H/2,44,"#fff","center",850);}
 }
