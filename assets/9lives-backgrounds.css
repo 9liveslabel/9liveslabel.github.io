@@ -1,9 +1,9 @@
 @font-face{font-family:Syne;src:url(syne-800.ttf) format("truetype");font-weight:800;font-display:swap}
 @font-face{font-family:Plex;src:url(plex-mono-400.ttf) format("truetype");font-weight:400;font-display:swap}
 @font-face{font-family:Plex;src:url(plex-mono-600.ttf) format("truetype");font-weight:600;font-display:swap}
-:root{--cream:#efebe3;--hot:#ff4022;--wide:Syne,Arial,sans-serif;--code:Plex,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+:root{--cream:#f8f8f8;--hot:#bdbdbd;--wide:Syne,Arial,sans-serif;--code:Plex,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
 html body:has(#hero),html body:has(.nine-public){background:#000!important;color:var(--cream)}
-html body:has(.arcade-page){background:#f6f4ee!important}
+html body:has(.arcade-page){background:#f8f8f8!important}
 html body :is(.shell,.nine-public){--nine-ui:var(--code)!important}
 html body .shell{width:100%;max-width:none;margin:0;padding:0}
 html body :is(.shell .nav,.nine-public .nine-public-header){
@@ -22,14 +22,14 @@ html body #hero h1.hero-title span{display:inline!important;font:inherit!importa
 #hero .hero-actions{grid-area:2/2;position:relative;padding:3vw 5% 3vw 0;z-index:2}
 #hero .hero-actions:before{content:"";position:absolute;top:0;left:-100vw;width:200vw;height:clamp(7px,1.2vw,20px);background:var(--hot);z-index:-1}
 #home{overflow:clip}
-#hero .hero-actions p{font-size:clamp(15px,1.4vw,21px);line-height:1.55;max-width:52ch;color:#c6c2bb;margin:1vw 0 1.8em}
+#hero .hero-actions p{font-size:clamp(15px,1.4vw,21px);line-height:1.55;max-width:52ch;color:#c2c2c2;margin:1vw 0 1.8em}
 html body #home .primary{display:inline-flex;align-items:center;gap:10px;padding:0 24px;min-height:50px;background:var(--cream);color:black;border:1px solid var(--cream);border-radius:80px;box-shadow:none;font:800 13px var(--wide)!important;text-transform:none;letter-spacing:-.03em;margin:0 12px 10px 0}
 html body #hero .primary:last-child{background:black;color:var(--cream);border-color:#555}
 html body #home .primary:hover{background:var(--hot);color:black;border-color:var(--hot)}
 #hero .button-arrow{background:none;color:inherit;width:auto}
 #hero #mascotZone{grid-area:1/1/3/2;position:relative;inset:auto;align-self:center;width:81%;height:auto;aspect-ratio: .82;transform:none;background:var(--cream);border-radius:0 16% 16% 0;z-index:3;display:grid;place-items:center}
 #hero #mascotButton{position:absolute;inset:5%;width:90%;height:90%;transform:none;margin:0;padding:0}
-#hero #mascot{width:100%;height:100%;object-fit:contain;filter:grayscale(1) drop-shadow(0 12px 8px #0003)}
+#hero #mascot{width:100%;height:100%;object-fit:contain;filter:none}
 #home .section,#home .promo-cta,.shell .footer{width:92%;max-width:1520px;margin:4vw auto;background:none;color:var(--cream);border:0;border-top:1px solid #393939;padding:36px 0;border-radius:0;box-shadow:none}
 html body #home h2,html body #root .nine-public :is(h1,h2,.display,.art-copy h1) {font:800 clamp(24px,3.4vw,60px)/1.08 var(--wide)!important;letter-spacing:-.02em!important;text-transform:none!important}
 #home .record,#home .small-link{background:none;color:var(--cream);border:none;box-shadow:none;padding:0}
@@ -62,7 +62,7 @@ html body #root .nine-public .stats-stage .stats-count strong{font-family:var(--
 html body #root .nine-public .stats-song b{color:var(--cream)!important}
 html body #root .nine-public .art-copy h1{font-size:clamp(24px,2.8vw,48px)!important}
 html body #root .nine-public .art-copy h1 span{display:block}
-html body #root .nine-public .stats-stage .stats-count h2{font:700 13px var(--code)!important;letter-spacing:.04em!important;color:#cdc9c2}
+html body #root .nine-public .stats-stage .stats-count h2{font:700 13px var(--code)!important;letter-spacing:.04em!important;color:#c9c9c9}
 html body #root .nine-public .stats-stage .stats-count strong{letter-spacing:-.015em!important;font-size:clamp(19px,5vw,78px)!important;line-height:1.15}
 html body #root .nine-public .stats-stage .stats-count{flex-wrap:wrap;gap:12px}
 @media(max-width:760px){
@@ -70,24 +70,33 @@ html body #root .nine-public .stats-stage .stats-count{flex-wrap:wrap;gap:12px}
  html body #root .nine-public .login-art{min-height:0;height:auto;padding:24px}
  html body #root .nine-public .login-art .art-copy{margin-block:24px}
 }
-:root{--spectrum:linear-gradient(115deg,#59e7f5 5%,#bafa63 90%)}
+:root{--spectrum:linear-gradient(115deg,#fff,#bbb)}
 #hero .hero-copy{isolation:isolate;overflow:visible}
 #hero .hero-copy::before,.na-home-content::before{
  content:"";position:absolute;pointer-events:none;
- background:linear-gradient(145deg,#d9f9f6,#efebe3 55%,#d9ffad);border-radius:12% / 7%;
+ background:#f8f8f8;border-radius:12% / 7%;
  animation:tile-drift 8s ease-in-out infinite alternate}
 #hero .hero-copy::before{width:18%;height:76%;left:44%;top:13%}
-html body #hero h1.hero-title{mix-blend-mode:difference;color:#eeebe3;position:relative;letter-spacing:-.025em!important;line-height:.96!important}
+html body #hero h1.hero-title{mix-blend-mode:difference;color:#f8f8f8;position:relative;letter-spacing:-.025em!important;line-height:.96!important}
 html body #hero h1.hero-title span{color:inherit}
-#hero .hero-actions:before{background:linear-gradient(90deg,#ff4226 48%,#ff7b36 65%,#bafa63 81%,#59e7f5 100%);width:100vw;left:auto;right:0}
+#hero .hero-actions:before{background:#fff;width:100vw;left:auto;right:0}
 @keyframes tile-drift{from{transform:translateY(-11%)}to{transform:translateY(10%)}}
 @media(prefers-reduced-motion:reduce){#hero .hero-copy::before,.na-home-content::before{animation:none}}
 @media(max-width:760px){#hero .hero-copy::before{left:45%;top:-2%;height:80%}}
 @media(max-width:760px){#hero .hero-copy{padding-top:4vw}#hero .hero-copy::before{top:8%}}
 
-html body #root .nine-public .intro h1.display{font:800 clamp(26px,3.5vw,60px)/.96 var(--wide)!important;letter-spacing:-.025em!important;color:#eeebe3}
+html body #root .nine-public .intro h1.display{font:800 clamp(26px,3.5vw,60px)/.96 var(--wide)!important;letter-spacing:-.025em!important;color:#f8f8f8}
 html body #root .nine-public .intro h1.display span{color:var(--hot)}
 html body #home .hero-actions p{font:400 clamp(16px,1.3vw,18px)/1.6 var(--code)!important}
 html body #home h2,html body #root .nine-public :is(h1,h2),html body #hero h1.hero-title,html body #home .primary{font-synthesis:none}
 @media(min-width:761px){#hero .hero-copy{align-self:end;padding-block:4vw}#hero .hero-copy::before{width:16%;left:46%}}
 @media(max-width:760px){#hero .hero-copy{padding:6vw 0 9vw 5%}}
+
+/* Keep uploaded cover art and user-defined difficulty badges monochrome. */
+html body .shell .records,html body #root .nine-public .stats-grid,html body .arcade-page #nine-arcade .na-picker,html body .arcade-page #nine-arcade .na-options,html body .arcade-page .na-battle-song-picker,html body main .list{filter:grayscale(1)}
+html body .nine-public .login-art .cat-img{content:url("../art/9lives-full.svg");filter:none}
+html body .nine-public :is(button,input,textarea,select),html body .arcade-page{accent-color:#777}
+html body :is(.shell .navlinks button,.nine-public .nine-public-nav a).active{text-decoration:underline;text-underline-offset:5px}
+#hero #mascotButton{inset:10%;width:80%;height:80%}
+html body #root .nine-public .login-art .cat-stage{right:1%;width:37%}
+html body #root .nine-public .login-art,html body #root .nine-public .formpanel,html body .arcade-page .na-card{filter:grayscale(1)}

@@ -5,7 +5,7 @@
 #nine-arcade .na-heading h2{font-family:ShatterDisplay,"Arial Black",sans-serif!important;font-style:italic;font-weight:900;letter-spacing:-.065em;text-transform:uppercase;font-size:clamp(38px,6vw,72px);line-height:.9;margin:6px 0 0}
 #nine-arcade .na-kicker{font-size:11px;letter-spacing:.12em;font-weight:700;text-transform:uppercase;color:#666}
 #nine-arcade .na-save{font-size:12px;color:#555;white-space:nowrap}
-#nine-arcade .na-shell{background:#111;color:#f5f5f2;border:1px solid #080808;border-radius:15px;overflow:hidden;box-shadow:0 5px 0 #b7b7b4}
+#nine-arcade .na-shell{background:#111;color:#f5f5f5;border:1px solid #080808;border-radius:15px;overflow:hidden;box-shadow:0 5px 0 #b7b7b7}
 #nine-arcade .na-top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid #3a3a3a;background:#191919}
 #nine-arcade .na-brand{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:800;letter-spacing:-.04em}
 #nine-arcade .na-brand svg{width:24px;height:24px}
@@ -14,8 +14,8 @@
 #nine-arcade button:hover,#nine-arcade .na-import:hover{background:#3b3b3b;border-color:#888}
 #nine-arcade button:focus-visible,#nine-arcade input:focus-visible,#nine-arcade a:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #nine-arcade button:disabled{cursor:not-allowed;opacity:.43}
-#nine-arcade .na-primary{background:#f5f5f2;color:#151515;border-color:#f5f5f2;font-weight:800!important}
-#nine-arcade .na-primary:hover{background:#d5d5d2}
+#nine-arcade .na-primary{background:#f5f5f5;color:#151515;border-color:#f5f5f5;font-weight:800!important}
+#nine-arcade .na-primary:hover{background:#d5d5d5}
 #nine-arcade .na-layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;min-width:0}
 #nine-arcade .na-main{min-width:0;position:relative;background:#101010}
 #nine-arcade canvas{display:block;width:100%;height:auto;aspect-ratio:960/520;touch-action:manipulation;outline:none}
@@ -29,25 +29,25 @@
 #nine-arcade .na-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #nine-arcade .na-keys{display:flex;gap:9px;padding:12px 16px;background:#181818;border-top:1px solid #333;align-items:center}
 #nine-arcade .na-key{flex:1;display:flex;align-items:center;justify-content:center;gap:9px;min-height:49px!important;touch-action:manipulation;user-select:none}
-#nine-arcade .na-key kbd{font:800 14px Inter,Arial,sans-serif!important;background:#e4e4e0;color:#111;border-radius:5px;min-width:28px;padding:6px;text-align:center}
+#nine-arcade .na-key kbd{font:800 14px Inter,Arial,sans-serif!important;background:#e4e4e4;color:#111;border-radius:5px;min-width:28px;padding:6px;text-align:center}
 #nine-arcade .na-key.na-pressed{background:#454545;transform:translateY(2px)}
 #nine-arcade .na-key[disabled]{opacity:.4}
 #nine-arcade .na-sidebar{border-left:1px solid #333;background:#181818;padding:16px;min-width:0;display:flex;flex-direction:column;gap:12px}
 #nine-arcade .na-side-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:#ccc}
 #nine-arcade .na-levels{display:grid;gap:7px}
 #nine-arcade .na-level{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;text-align:left;align-items:center;padding:9px!important;min-height:55px!important;width:100%;border-color:#333;background:#202020}
-#nine-arcade .na-level[aria-current=true]{border-color:#f2f2ef;background:#353535}
-#nine-arcade .na-num{font-size:19px;font-weight:800;color:#a3a3a0;letter-spacing:-.05em}
+#nine-arcade .na-level[aria-current=true]{border-color:#f2f2f2;background:#353535}
+#nine-arcade .na-num{font-size:19px;font-weight:800;color:#a3a3a3;letter-spacing:-.05em}
 #nine-arcade .na-level b{display:block;font-size:12px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #nine-arcade .na-level small{display:block;font-size:10px;color:#aaa;margin-top:3px}
-#nine-arcade .na-rank{font-size:11px;color:#c3c3bd;font-weight:700}
-#nine-arcade .na-track{padding-top:12px;border-top:1px solid #393939;font-size:11px;line-height:1.5;color:#b5b5b0}
-#nine-arcade .na-track p{margin:0 0 8px;font-size:11px;color:#b5b5b0}
+#nine-arcade .na-rank{font-size:11px;color:#c2c2c2;font-weight:700}
+#nine-arcade .na-track{padding-top:12px;border-top:1px solid #393939;font-size:11px;line-height:1.5;color:#b4b4b4}
+#nine-arcade .na-track p{margin:0 0 8px;font-size:11px;color:#b4b4b4}
 #nine-arcade .na-track a{color:#eee;text-decoration:underline;text-underline-offset:3px}
 #nine-arcade .na-import{display:block;width:100%;text-align:center;position:relative;overflow:hidden;margin-top:8px}
 #nine-arcade .na-import input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
-#nine-arcade .na-note{font-size:12px;line-height:1.5;color:#62625e;margin:11px 0 0}
-#nine-arcade .na-status{font-size:11px;line-height:1.5;color:#d3d3ce;min-height:17px;overflow-wrap:anywhere}
+#nine-arcade .na-note{font-size:12px;line-height:1.5;color:#626262;margin:11px 0 0}
+#nine-arcade .na-status{font-size:11px;line-height:1.5;color:#d2d2d2;min-height:17px;overflow-wrap:anywhere}
 #nine-arcade .na-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:14px 0}
 #nine-arcade .na-stats div{background:#252525;padding:10px;border-radius:7px;min-width:0}
 #nine-arcade .na-stats b{font-size:20px;display:block;color:white}
@@ -274,9 +274,9 @@
 
 #nine-arcade .na-picker .na-level:has(.na-play-count){min-height:66px!important}#nine-arcade .na-level .na-play-count{color:#bcbcbc;font-size:11px;font-weight:600;line-height:1.2;margin-top:4px;font-variant-numeric:tabular-nums}
 
-#nine-arcade [data-el="editChart"][hidden]{display:none!important}#nine-arcade [data-el="myLevels"]{background:#2d2d2d;color:#e2e2e2;border:1px solid #595959}#nine-arcade [data-el="myLevels"][aria-pressed="true"]{background:#e2e2e2;color:#171717}#nine-arcade .na-delete-level{color:#ffaaaa!important;border-color:#884747!important;background:#351e21!important}#nine-arcade .na-delete-level:hover{background:#5b292d!important}
+#nine-arcade [data-el="editChart"][hidden]{display:none!important}#nine-arcade [data-el="myLevels"]{background:#2d2d2d;color:#e2e2e2;border:1px solid #595959}#nine-arcade [data-el="myLevels"][aria-pressed="true"]{background:#e2e2e2;color:#171717}#nine-arcade .na-delete-level{color:#c3c3c3!important;border-color:#5a5a5a!important;background:#252525!important}#nine-arcade .na-delete-level:hover{background:#383838!important}
 
-#nine-arcade [data-a="usernameHint"],#nine-arcade [data-a="passwordHint"]{display:block;margin-top:6px;font-size:12px;line-height:1.45;color:#aaa}#nine-arcade [data-a="fields"] input[aria-invalid="true"]{border:2px solid #ff9e9e!important;outline:0;box-shadow:0 0 0 3px #ff777722}#nine-arcade [data-a="status"]{font-weight:600;line-height:1.45}
+#nine-arcade [data-a="usernameHint"],#nine-arcade [data-a="passwordHint"]{display:block;margin-top:6px;font-size:12px;line-height:1.45;color:#aaa}#nine-arcade [data-a="fields"] input[aria-invalid="true"]{border:2px solid #bbbbbb!important;outline:0;box-shadow:0 0 0 3px #a0a0a022}#nine-arcade [data-a="status"]{font-weight:600;line-height:1.45}
 
 /* Community difficulty toolbar: only ratings on published levels appear. */
 #nine-arcade .na-community-filter-row label{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#c6c6c6;font-size:11px;font-weight:650}
@@ -305,34 +305,34 @@
 
 /* Illustrated arcade backdrops. */
 #nine-arcade .na-shell,#nine-arcade .na-shell.na-expanded{background:#121212 url("./9lives-night.svg?v=1") center/cover no-repeat}
-#nine-arcade .na-home{background:radial-gradient(ellipse at 72% 42%,#3b3d43 0%,#202124 43%,#111 78%)}
-#nine-arcade .na-home-art img{filter:drop-shadow(0 10px 32px #0008) drop-shadow(0 0 22px #e6eaf21c)}
-#nine-arcade .na-picker{background:url("./9lives-night.svg?v=1") center/cover no-repeat,linear-gradient(135deg,#171719,#242427 55%,#121212)}
+#nine-arcade .na-home{background:radial-gradient(ellipse at 72% 42%,#3d3d3d 0%,#212121 43%,#111 78%)}
+#nine-arcade .na-home-art img{filter:drop-shadow(0 10px 32px #0008) drop-shadow(0 0 22px #eaeaea1c)}
+#nine-arcade .na-picker{background:url("./9lives-night.svg?v=1") center/cover no-repeat,linear-gradient(135deg,#171717,#242424 55%,#121212)}
 #nine-arcade .na-picker-list{background:#111111a8}
-#nine-arcade .na-picker-detail{background:radial-gradient(ellipse at 100% 0,#7b829322,transparent 60%),#19191980}
+#nine-arcade .na-picker-detail{background:radial-gradient(ellipse at 100% 0,#82828222,transparent 60%),#19191980}
 #nine-arcade .na-options{background:transparent}
-#nine-arcade .na-stage .na-overlay{background:linear-gradient(135deg,#111111df,#18181be8),url("./9lives-night.svg?v=1") center/cover no-repeat;backdrop-filter:blur(8px)}
+#nine-arcade .na-stage .na-overlay{background:linear-gradient(135deg,#111111df,#181818e8),url("./9lives-night.svg?v=1") center/cover no-repeat;backdrop-filter:blur(8px)}
 #nine-arcade .na-card{background:linear-gradient(145deg,#262626ef,#171717f5);border-color:#ffffff22}
 #nine-arcade .na-picker-detail .na-card{background:none;border:0;box-shadow:none}
-#nine-arcade .na-control-settings,#nine-arcade .na-duel-scores>div{background:linear-gradient(150deg,#28282b,#1c1c1c)}
-#nine-arcade .na-level[aria-current=true]{background:linear-gradient(135deg,#38383c,#292929)}
+#nine-arcade .na-control-settings,#nine-arcade .na-duel-scores>div{background:linear-gradient(150deg,#282828,#1c1c1c)}
+#nine-arcade .na-level[aria-current=true]{background:linear-gradient(135deg,#383838,#292929)}
 
 /* Battle mode: clear online presence, matchmaking and team rosters. */
 #nine-arcade .na-battle-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-#nine-arcade .na-battle-online{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:#d7e4d9}
-#nine-arcade .na-battle-online:before{content:"";width:7px;height:7px;background:#a4c8ad;border-radius:50%;box-shadow:0 0 8px #a4c8ad40}
+#nine-arcade .na-battle-online{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:#dfdfdf}
+#nine-arcade .na-battle-online:before{content:"";width:7px;height:7px;background:#bababa;border-radius:50%;box-shadow:0 0 8px #bababa40}
 #nine-arcade .na-battle-modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}
 #nine-arcade .na-battle-modes button{min-height:44px;font-size:18px!important;letter-spacing:-.035em}
 #nine-arcade .na-battle-modes button[aria-pressed=true]{background:#ededed;border-color:#ededed;color:#111}
-#nine-arcade .na-battle-queue{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 12px;padding:14px;margin:12px 0 18px;background:linear-gradient(130deg,#2d3034,#202020);border:1px solid #4a4a4a;border-radius:12px}
+#nine-arcade .na-battle-queue{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 12px;padding:14px;margin:12px 0 18px;background:linear-gradient(130deg,#303030,#202020);border:1px solid #4a4a4a;border-radius:12px}
 #nine-arcade .na-battle-queue b{font-size:15px}
 #nine-arcade .na-battle-queue [data-battle-queue]{font-size:12px;color:#c3c3c3;grid-column:1}
 #nine-arcade .na-battle-queue button{grid-column:2;grid-row:1/3}
 #nine-arcade .na-battle-fields{margin:12px 0}
 #nine-arcade .na-battle-roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
 #nine-arcade .na-battle-team{min-width:0;background:#202020;border:1px solid #4c4c4c;border-radius:10px;padding:12px;display:grid;gap:7px;align-content:start}
-#nine-arcade .na-battle-team:nth-child(2){border-color:#657180}
-#nine-arcade .na-battle-team small{font-size:10px;letter-spacing:.1em;font-weight:800;color:#c8d1dd}
+#nine-arcade .na-battle-team:nth-child(2){border-color:#6f6f6f}
+#nine-arcade .na-battle-team small{font-size:10px;letter-spacing:.1em;font-weight:800;color:#d0d0d0}
 #nine-arcade .na-battle-player{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px;padding:8px 0;border-bottom:1px solid #ffffff12;font-size:12px}
 #nine-arcade .na-battle-player b{overflow-wrap:anywhere;min-width:0}
 #nine-arcade .na-battle-player span{font-size:11px;color:#bdbdbd}
@@ -342,7 +342,7 @@
 /* Three-player free-for-all */
 #nine-arcade .na-battle-modes{grid-template-columns:repeat(3,minmax(0,1fr))}
 #nine-arcade .na-battle-roster.na-battle-ffa{grid-template-columns:repeat(3,minmax(0,1fr))}
-#nine-arcade .na-battle-ffa .na-battle-team:nth-child(3){border-color:#81778e}
+#nine-arcade .na-battle-ffa .na-battle-team:nth-child(3){border-color:#7d7d7d}
 @media(max-width:540px){#nine-arcade .na-battle-modes button{font-size:15px!important;padding:7px 4px}#nine-arcade .na-battle-roster.na-battle-ffa{grid-template-columns:1fr}}
 
 /* Searchable battle songs — shared by challenges, parties and rematches. */
@@ -364,7 +364,7 @@
 @media(max-width:540px){#nine-arcade .na-battle-song-picker{padding:9px}#nine-arcade .na-battle-song-list{max-height:178px}#nine-arcade .na-battle-song-picker input[type=search]{font-size:16px}}
 html body .arcade-page :is(.arcade-nav-links a,.arcade-foot),#nine-arcade,#nine-arcade :is(button,select,input,kbd){font-family:var(--code)!important}
 html body .arcade-nav-links a{background:none;border:0;padding-inline:6px}
-html body .arcade-nav-links a:hover{color:#a42b14;background:none}
+html body .arcade-nav-links a:hover{color:#4d4d4d;background:none}
 #arcade-mount #nine-arcade .na-heading h2,#arcade-mount #nine-arcade .na-home h3,#arcade-mount #nine-arcade :is(.na-options,.na-picker,.na-card) :is(h3,h4){
  font-family:var(--wide)!important;font-weight:800;font-style:normal;letter-spacing:-.035em;line-height:1.04;text-transform:none}
 #nine-arcade .na-heading h2{font-size:clamp(23px,3.6vw,48px)}
@@ -375,17 +375,17 @@ html body .arcade-nav-links a:hover{color:#a42b14;background:none}
 #nine-arcade .na-home:before{background:linear-gradient(90deg,#ffffff0e 1px,transparent 1px) 0 0/25% 100%}
 #nine-arcade .na-home-art{right:4%;width:40%;inset-block:10%;display:flex;justify-content:center;align-items:center}
 #nine-arcade .na-home-art img{display:block;max-width:100%;height:100%;width:auto;filter:none}
-#nine-arcade .na-home-art:before{content:"";position:absolute;top:60%;height:3px;background:#56e5f3;width:140%;z-index:-1}
+#nine-arcade .na-home-art:before{content:"";position:absolute;top:60%;height:3px;background:#bcbcbc;width:140%;z-index:-1}
 #nine-arcade .na-home h3{font-size:clamp(36px,5.8vw,72px);color:var(--cream)}
-#nine-arcade .na-home h3 span{color:#5ce7f2;font-size:.72em;margin:0}
+#nine-arcade .na-home h3 span{color:#ffffff;font-size:.72em;margin:0}
 #nine-arcade .na-home-actions{max-width:340px;gap:8px}
 #nine-arcade .na-home-actions button{background:#080808;border:1px solid #393939;border-radius:40px;box-shadow:none;padding-inline:20px;color:var(--cream);font-size:13px!important;text-transform:uppercase}
 #nine-arcade .na-home-actions .na-primary{background:var(--cream);color:#000}
-#nine-arcade .na-home-actions button:is(:hover,:focus-visible){background:#5ce7f2;color:black}
+#nine-arcade .na-home-actions button:is(:hover,:focus-visible){background:#ffffff;color:black}
 #nine-arcade :is(.na-picker,.na-options,.na-layout,.na-stage,.na-main){background:#040404}
 #nine-arcade .na-level{border-radius:8px;box-shadow:none}
 #nine-arcade .na-key{box-shadow:none;border-radius:10px}
-#nine-arcade .na-key.na-pressed{background:#5ce7f2;color:#000}
+#nine-arcade .na-key.na-pressed{background:#ffffff;color:#000}
 @media(max-width:650px){
  #nine-arcade .na-home-content{width:100%}
  #nine-arcade .na-home-art{width:35%;height:36%;right:3%;top:3%;opacity:1}
@@ -404,13 +404,16 @@ html body .arcade-nav-links a:hover{color:#a42b14;background:none}
 }
 #nine-arcade .na-picker-detail{background:#080808}
 #nine-arcade .na-picker .na-level{background:#111;border:1px solid #252525}
-#nine-arcade .na-picker .na-level:is([aria-current=true],:hover){background:#102225;border-color:#5ce7f2;color:#fff}
+#nine-arcade .na-picker .na-level:is([aria-current=true],:hover){background:#1d1d1d;border-color:#ffffff;color:#fff}
 #nine-arcade .na-picker .na-card h3{font-size:clamp(22px,3vw,40px);letter-spacing:-.01em}
 #nine-arcade .na-picker-detail .na-primary{background:var(--cream);border-radius:40px;color:black}
-#nine-arcade .na-home h3{font-size:clamp(32px,5.1vw,70px);letter-spacing:-.025em!important;position:relative;mix-blend-mode:difference;color:#faf7f0}
+#nine-arcade .na-home h3{font-size:clamp(32px,5.1vw,70px);letter-spacing:-.025em!important;position:relative;mix-blend-mode:difference;color:#f8f8f8}
 #nine-arcade .na-home h3 span{background:var(--spectrum);background-clip:text;color:transparent;font-size:.81em}
 #nine-arcade .na-home-art:before{background:var(--spectrum)}
 #nine-arcade .na-home-content{isolation:isolate}
 #nine-arcade .na-home-content::before{width:1.1em;font-size:clamp(32px,5.1vw,70px);height:1.35em;left:2.55em;top:.6em}
 #nine-arcade .na-home-actions{position:relative}
 @media(max-width:650px){#nine-arcade .na-home h3,#nine-arcade .na-home-content::before{font-size:8.1vw}}
+#nine-arcade .na-picker .na-level[aria-current=true]{background:#272727;border-color:white;box-shadow:inset 4px 0 white}
+#nine-arcade .na-picker .na-level:hover{background:#333}
+#nine-arcade .na-shell.na-expanded{background:#080808}
