@@ -164,14 +164,14 @@ function hit(lane,t=now()){if(mode!=="playing"||!run||!output||!Number.isFinite(
 function miss(i,t){run.done[i]=2;run.resolved++;run.miss++;run.combo=0;judgement={text:"MISS",until:t+.55,lane:run.chart.notes[i].l};}
 function pause(){if(mode!=="playing"||!run)return;if(duelLive){void duelForfeit();return;}const t=clamp(now(),run.startOffset,run.chart.duration);run.offset=t;snapshot();stopAudio();mode="paused";refresh();setCard("Stage "+pad(chosen+1)+" / paused","Take a break.","Your run is saved. Resume with a short count-in.",[["Resume",()=>start(true),true],["Restart",()=>start(false),false],["Stage select",()=>{run=null;menu();},false]]);draw(t);}
 function end(){if(mode!=="playing"||!run)return;if(duelLive){duelEnd();return;}stopAudio();const indices=collectionIndices(),next=indices[indices.indexOf(chosen)+1],c=run.chart,acc=accuracy(run,c.notes.length),clear=passesRound(run,levels[chosen].pass),grade=rank(acc,clear),key=stateKey(chosen,c),best=saved.best[key];if(!best||clear&&!best.clear||clear===best.clear&&(acc>best.acc||acc===best.acc&&run.score>best.score))saved.best[key]={score:run.score,acc,rank:grade,clear,combo:run.bestCombo};saved.resume=null;save();mode="result";refresh();setCard(clear?"Stage cleared · rank "+grade:"Stage failed",clear?(levels[chosen].community?"Community song cleared.":next===undefined?"Nine lives. All yours.":"Stage clear."): "Run it back.",clear?(levels[chosen].community?"Replay to improve your score.":next===undefined?"You beat the final stage. Chase a full combo or an S rank.":"All stages are open. Replay this one to improve your score."):"Song finished. You need at least 80% final accuracy to clear. Retry whenever you like.",[...(clear&&next!==undefined?[["Next stage",()=>{chosen=next;saved.selected=chosen;saved.selectedId=levels[chosen].rowId??chosen;save();run=null;menu();},true]]:[]),["Retry",()=>start(false),!clear],["Stage select",()=>{run=null;menu();},false]],[["Accuracy",accuracyText(acc)],["Perfect",run.perfect+" / "+c.notes.length],["Off-beat",run.offbeat]]);draw(c.duration);}
-function text(s,x,y,size=15,color="#fff",align="left",weight=600){ctx.font=weight+" "+size+"px "+(size>=30&&String(s).endsWith("%")?"Unbounded, Arial":weight<700?"monospace":"Arial, sans-serif");ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillText(String(s),x,y,size>=30&&String(s).endsWith("%")?size*4.15:canvas.width);}
+function text(s,x,y,size=15,color="#fff",align="left",weight=600){ctx.font=weight+" "+size+"px "+(size>=30&&String(s).endsWith("%")?"Syne, Arial":weight<700?"monospace":"Arial, sans-serif");ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillText(String(s),x,y,size>=30&&String(s).endsWith("%")?size*4.15:canvas.width);}
 function rr(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}}
 function pulseAt(kicks,t){let lo=0,hi=kicks.length;while(lo<hi){const m=(lo+hi)>>1;if(kicks[m]<=t)lo=m+1;else hi=m;}return lo?{delta:t-kicks[lo-1],i:lo-1}:{delta:99,i:0};}
 function drawCat(t,upper,l,c,kick,p,active,cx=746,maxHeight=264){
  const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches,age=Math.max(0,t-(judgement.until-(judgement.text==="OFF BEAT"?.45:.55))),react=active&&judgement.until>t,fail=react&&(judgement.text==="MISS"||judgement.text==="OFF BEAT"),hitPose=react&&!fail,dir=judgement.lane===0?-1:judgement.lane>=2?0:1,combo=run?.combo||0;
  const q=react?Math.exp(-age*5):0,beatSide=kick.i%2?1:-1,bounce=active?Math.sin(Math.min(1,kick.delta/Math.max(.18,c.beat))*Math.PI):0;
  const base=upper-44,h=Math.min(maxHeight,upper-67),w=image.naturalWidth?h*image.naturalWidth/image.naturalHeight:h*.7;
- let dx=hitPose?dir*38*q:fail?(-dir*20*q):beatSide*8*p,dy=hitPose?(judgement.lane===2?-38:-15)*q:fail?10*q:-8*bounce,tilt=hitPose?dir*.21*q:fail?-.16*q:beatSide*.045*p,sx=1+(fail?.10*q:.07*p),sy=1-(fail?.14*q:.055*p)+(hitPose?.07*q:0);
+ let dx=hitPose?dir*12*q:fail?(-dir*20*q):beatSide*8*p,dy=hitPose?(judgement.lane===2?-38:-15)*q:fail?10*q:-8*bounce,tilt=hitPose?dir*.095*q:fail?-.16*q:beatSide*.045*p,sx=1+(fail?.10*q:.07*p),sy=1-(fail?.14*q:.055*p)+(hitPose?.07*q:0);
  if(reduce){dx=0;dy=0;tilt=0;sx=1;sy=1;}
  ctx.save();ctx.globalAlpha=.5;ctx.fillStyle="#0a0a0a";ctx.beginPath();ctx.ellipse(cx,base+8,80,13,0,0,Math.PI*2);ctx.fill();ctx.restore();
  if(combo>=10&&active){ctx.save();ctx.strokeStyle=l.accent+"66";ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(cx,base+5,88+p*20,15+p*4,0,0,Math.PI*2);ctx.stroke();ctx.restore();}
@@ -236,16 +236,43 @@ function drawArcadeHud(g,l,c,t,acc,below,progress){
   text("ACCURACY",x+pad,yy+68,12,"#aaa");text(accuracyText(acc),x+pad,yy+104,40,ink,"left",850);
   text("TARGET "+Math.round(l.pass*100)+"%",x+pad,yy+141,12,"#aaa");text("OFF-BEAT "+(run?.offbeat||0),x+pad,yy+163,13,"#ddd");
   const py=Math.min(y+h-35,yy+190);rr(x+pad,py,w-2*pad,5,2,"#393939");rr(x+pad,py,(w-2*pad)*progress,5,2,l.accent);text(Math.floor(Math.max(0,t))+"s / "+Math.round(c.duration)+"s",x+pad,py+17,11,"#aaa");
-  if(h>340){const cy=y+h-52;rr(x+pad,cy-34,w-2*pad,68,9,"#252525","#ffffff16");text("KEEP THE BEAT",x+w/2,cy-9,Math.min(14,w/13),l.accent,"center",800);text((run?.combo||0)+" COMBO",x+w/2,cy+14,15,"#fff","center",750);}
+  
  }
 }
 function padNumber(n){return String(n).padStart(2,"0");}
 function drawArcadeMascot(g,t,l,c,kick,p,active){
  const {x,y,w,h}=g,cx=x+w/2,ratio=image.naturalWidth&&image.naturalHeight?image.naturalWidth/image.naturalHeight:.7;
- const maxH=Math.max(38,Math.min(h-64,(w-74)/Math.max(.65,ratio),285)),base=y+(h+maxH)/2-14,upper=base+44;
+ const maxH=Math.max(38,Math.min(h-118,(w-74)/Math.max(.65,ratio),285)),base=y+(h+maxH)/2-14,upper=base+44;
  rr(x,y,w,h,13,"#070707","#ffffff20");
  ctx.save();ctx.beginPath();ctx.rect(x+2,y+2,w-4,h-4);ctx.clip();
  drawCat(t,upper,l,c,kick,p,active,cx,maxH);ctx.restore();
+}
+// Blend only the lettering with the notes already painted in the lane.
+function drawStreak(x,y,width,height,t,combo){
+ const recent=judgement.until>t;
+ const label=recent?judgement.text:"COMBO";
+ const failed=label==="MISS"||label==="OFF BEAT";
+ const size=Math.min(70,width*.19,height*.22);
+ ctx.save();
+ ctx.translate(x,y);
+ ctx.textAlign="center";
+ ctx.textBaseline="middle";
+ ctx.font="900 "+size+"px Syne, Arial, sans-serif";
+ ctx.globalCompositeOperation="difference";
+ ctx.fillStyle="#efebe3";
+ ctx.fillText(String(combo),0,0,width*.78);
+ const span=Math.min(width*.68,size*3.5);
+ const blend=ctx.createLinearGradient(-span/2,0,span/2,0);
+ blend.addColorStop(0,failed?"#ff674f":"#5ce7f2");
+ blend.addColorStop(1,failed?"#ffc290":"#b7f55a");
+ ctx.fillStyle=blend;
+ ctx.font="900 "+(size*.42)+"px Syne, Arial, sans-serif";
+ ctx.fillText(label,0,size*.68,span);
+ ctx.restore();
+}
+function laneSpectrum(x,y,w,h){
+ const g=ctx.createLinearGradient(x,y,x+w,y+h);
+ g.addColorStop(0,"#5ce7f2");g.addColorStop(1,"#b7f55a");return g;
 }
 function draw(t){
  if(duelLive&&run){drawDuel(t);return;}
@@ -259,6 +286,7 @@ function draw(t){
  rr(f.x-3,f.y-3,f.w+6,f.h+6,12,"#050505","#ffffff30");
  ctx.save();ctx.beginPath();ctx.rect(f.x,f.y,f.w,f.h);ctx.clip();
  const inset=vertical?Math.max(58,26*size+20):Math.max(112,30*size+76),hit=vertical?(up?f.y+inset:f.y+f.h-inset):(right?f.x+f.w-inset:f.x+inset);
+ const spectrum=laneSpectrum(f.x,f.y,vertical?f.w:0,vertical?0:f.h);
  const laneCenter=i=>vertical?f.x+g.laneW*(i+.5):f.y+g.laneH*(i+.5);
  const distance=vertical?f.h-inset:f.w-inset,speed=distance*size/look;
  const coords=(lane,delta)=>vertical?[laneCenter(lane),hit+(up?1:-1)*delta*speed]:[hit+(right?-1:1)*delta*speed,laneCenter(lane)];
@@ -266,12 +294,12 @@ function draw(t){
   const center=laneCenter(lane),pressed=keys[lane].classList.contains("na-pressed"),x=vertical?f.x+g.laneW*lane:f.x,y=vertical?f.y:f.y+g.laneH*lane,w=vertical?g.laneW:f.w,h=vertical?f.h:g.laneH;
   ctx.fillStyle=pressed?l.accent+"24":"#030303";ctx.fillRect(x,y,w,h);
   ctx.strokeStyle="#ffffff19";ctx.strokeRect(x+.5,y+.5,w-1,h-1);
-  ctx.fillStyle=l.accent;
+  ctx.fillStyle=spectrum;
   if(vertical)ctx.fillRect(x,hit-1.5,w,3);
   else ctx.fillRect(hit-1.5,y,3,h);
   const across=vertical?Math.min(136,(w-10)/size):Math.min(68,(h-10)/size);
   const [tx,ty]=coords(lane,0);
-  noteGlyph(tx,ty,vertical?across:50,vertical?50:across,pressed?l.accent:l.accent+"15",l.accent);
+  noteGlyph(tx,ty,vertical?across:50,vertical?50:across,pressed?spectrum:l.accent+"15",spectrum);
  }
  if(run){
   const ns=c.notes;
@@ -281,7 +309,7 @@ function draw(t){
    if(run.done[i]||delta<-.25)continue;
    const [x,y]=coords(n.l,delta);
    const across=vertical?Math.min(128,(g.laneW-16)/size):Math.min(62,(g.laneH-16)/size);
-   const ink=Math.abs(delta)<.045?l.accent:"#efebe3";
+   const ink=Math.abs(delta)<.045?spectrum:"#efebe3";
    noteGlyph(x,y,vertical?across:42,vertical?42:across,ink,"#080808");
    if(!vertical)text(keyLabels[n.l],x,y,(keyLabels[n.l].length>3?11:15)*size,"#101010","center",900);
   }
@@ -296,7 +324,11 @@ function draw(t){
   }
   ctx.globalAlpha=1;}
  for(let i=0;i<l.keyCount;i++){const center=laneCenter(i),label=keyLabels[i];if(vertical){const yy=up?f.y+18:f.y+f.h-18;rr(center-27,yy-13,54,26,7,"#070707");text(label,center,yy,label.length>3?12:17,"#fff","center",800);}else{const xx=right?f.x+f.w-39:f.x+39;rr(xx-27,center-22,54,44,10,"#f1f1ee");text(label,xx,center,label.length>3?12:21,"#151515","center",900);}}
- if(active&&judgement.until>t){const color=judgement.text==="MISS"||judgement.text==="OFF BEAT"?"#e8a1a4":l.accent;let x=vertical?f.x+f.w/2:clamp(hit+(right?-100:100),f.x+70,f.x+f.w-70),y=vertical?clamp(hit+(up?100:-100)*Math.max(1,size),f.y+24,f.y+f.h-24):f.y+19;rr(x-65,y-15,130,30,8,"#191919ed");text(judgement.text,x,y,16,color,"center",850);}
+ if(active&&t>=run.startOffset){
+  const sx=f.x+f.w*(vertical ? .5 : right ? .24 : .76);
+  const sy=f.y+f.h*(vertical ? (up ? .78 : .17) : .45);
+  drawStreak(sx,sy,vertical?f.w:f.w*.41,f.h,t,run.combo);
+ }
  ctx.restore();
  if(active&&t<run.startOffset-.55){const n=Math.max(1,Math.ceil(run.startOffset-t));text(n===1?"READY":"GET READY",f.x+f.w/2,f.y+f.h/2,36,"#fff","center",800);}
  ctx.restore();
@@ -597,6 +629,7 @@ function drawDuel(t){
   }
   for(let i=0;i<l.keyCount;i++)text(remote?String(i+1):keyLabels[i],center(i),bottom-19,15,"#fff","center",800);
   if(!remote&&judgement.until>t){rr(x+fieldW/2-65,hit-100,130,30,7,"#171717de");text(judgement.text,x+fieldW/2,hit-85,16,judgement.text==="MISS"||judgement.text==="OFF BEAT"?"#e8a1a4":color,"center",850);}
+  if(!remote&&t>=0)drawStreak(x+fieldW/2,top+85,fieldW,bottom-top,t,run.combo);
   ctx.restore();
  };
  if(teamMode){
