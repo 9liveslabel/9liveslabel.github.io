@@ -151,3 +151,9 @@ html body .workspace .sm-promo .sm-promo-actions> :is(input,select,button,a){min
 
 /* Keep the five-item public navigation compact on narrow screens. */
 @media(max-width:380px){html body .nine-public-nav a{font-size:10px;padding-inline:5px}html body .nine-public-nav a.nine-login-link{padding-inline:6px}}
+
+/* Minimal A&R login artwork: flat background, no decorative grid or glow. */
+html body #root .login-art{background:#050505!important;background-image:none!important}
+html body #root .login-art::before,html body #root .login-art::after{content:none!important;display:none!important;animation:none!important}
+html body #root .login-art .art-bottom{justify-content:flex-end}
+html body #root .login-art .art-kicker span:only-child{color:#aaa}
