@@ -6,4 +6,17 @@
 #arcade-mount #nine-arcade :is(.na-card,.na-picker,.na-battle-song-picker){filter:none}
 #arcade-mount #nine-arcade .na-stage .na-overlay{background:transparent;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 #arcade-mount #nine-arcade .na-overlay .na-card{background:#030303}
+#arcade-mount #nine-arcade .na-keys{background:#030303;border-color:#202020}
+#arcade-mount #nine-arcade .na-key{
+ background:#080808;color:#f8f8f8;border:1px solid #505050;border-radius:9px;
+ box-shadow:none;transform:none;transition:background-color 110ms,color 110ms,border-color 110ms
+}
+#arcade-mount #nine-arcade .na-key kbd{
+ background:none;color:inherit;padding:0;min-width:0;
+ font:800 22px/1 var(--wide)!important;letter-spacing:-.025em
+}
+#arcade-mount #nine-arcade .na-key:is(.na-chord,[aria-label$="Space"],[aria-label*="Num "]) kbd{font-size:clamp(10px,2.5vw,15px)!important}
+#arcade-mount #nine-arcade .na-key small{font-family:var(--code)!important;color:inherit}
+@media(hover:hover){#arcade-mount #nine-arcade .na-key:hover{border-color:#eee}}
+#arcade-mount #nine-arcade .na-key:is(.na-pressed,:active){background:#f8f8f8;border-color:#f8f8f8;color:#030303;transition:none}
 </style><link rel="stylesheet" href="/assets/9lives-studio.css?v=1"></head><body><div class="arcade-page"><header class="arcade-nav"><a class="arcade-brand" href="../9lives.html"><img src="../mark.svg" alt="">9lives</a><nav class="arcade-nav-links" aria-label="Arcade navigation"><a href="../9lives.html">← Home</a><a href="../top-levels/">Top Levels List</a></nav></header><main id="arcade-mount"></main><footer class="arcade-foot">© 9lives LTD.</footer></div><script src="../config.js"></script><script defer src="../assets/9lives-arcade-v1.js?v=accuracy-1"></script></body></html>
