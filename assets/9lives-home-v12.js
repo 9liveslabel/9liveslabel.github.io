@@ -4,3 +4,18 @@ const $=s=>document.querySelector(s);document.addEventListener('click',e=>{const
 {const style=document.createElement('style');style.textContent='.records .record .cover img,.cover img,.audio-bar img{filter:none!important}';document.head.append(style);}
 
 {const link=document.createElement("link");link.rel="stylesheet";link.href=(window.NINE_BASE||"")+"/assets/9lives-type-v12.css";document.head.append(link);}
+
+{
+  const title = hero.querySelector('h1');
+  const brand = document.querySelector('.nav .brand');
+  brand.querySelector('span').replaceWith(title.querySelector('svg'));
+  title.removeAttribute('aria-label');
+  title.innerHTML = 'Brazilian<br>phonk<span>.</span>';
+  const submit = hero.querySelector('.primary');
+  const actions = document.createElement('div');
+  actions.className = 'hero-actions';
+  actions.innerHTML = '<p>9lives is an independent record label. Send us your next track or play our releases in the arcade.</p><button class="primary" data-route="/arcade/">Play arcade →</button>';
+  submit.replaceWith(actions);
+  actions.append(submit);
+  hero.append(actions);
+}
