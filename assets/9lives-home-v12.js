@@ -10,7 +10,7 @@ const $=s=>document.querySelector(s);document.addEventListener('click',e=>{const
   const brand = document.querySelector('.nav .brand');
   brand.querySelector('span').replaceWith(title.querySelector('svg'));
   title.removeAttribute('aria-label');
-  title.innerHTML = 'Brazilian<br>phonk<span>.</span>';
+  title.textContent = '9lives';
   const submit = hero.querySelector('.primary');
   const actions = document.createElement('div');
   actions.className = 'hero-actions';

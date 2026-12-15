@@ -164,7 +164,7 @@ function hit(lane,t=now()){if(mode!=="playing"||!run||!output||!Number.isFinite(
 function miss(i,t){run.done[i]=2;run.resolved++;run.miss++;run.combo=0;judgement={text:"MISS",until:t+.55,lane:run.chart.notes[i].l};}
 function pause(){if(mode!=="playing"||!run)return;if(duelLive){void duelForfeit();return;}const t=clamp(now(),run.startOffset,run.chart.duration);run.offset=t;snapshot();stopAudio();mode="paused";refresh();setCard("Stage "+pad(chosen+1)+" / paused","Take a break.","Your run is saved. Resume with a short count-in.",[["Resume",()=>start(true),true],["Restart",()=>start(false),false],["Stage select",()=>{run=null;menu();},false]]);draw(t);}
 function end(){if(mode!=="playing"||!run)return;if(duelLive){duelEnd();return;}stopAudio();const indices=collectionIndices(),next=indices[indices.indexOf(chosen)+1],c=run.chart,acc=accuracy(run,c.notes.length),clear=passesRound(run,levels[chosen].pass),grade=rank(acc,clear),key=stateKey(chosen,c),best=saved.best[key];if(!best||clear&&!best.clear||clear===best.clear&&(acc>best.acc||acc===best.acc&&run.score>best.score))saved.best[key]={score:run.score,acc,rank:grade,clear,combo:run.bestCombo};saved.resume=null;save();mode="result";refresh();setCard(clear?"Stage cleared · rank "+grade:"Stage failed",clear?(levels[chosen].community?"Community song cleared.":next===undefined?"Nine lives. All yours.":"Stage clear."): "Run it back.",clear?(levels[chosen].community?"Replay to improve your score.":next===undefined?"You beat the final stage. Chase a full combo or an S rank.":"All stages are open. Replay this one to improve your score."):"Song finished. You need at least 80% final accuracy to clear. Retry whenever you like.",[...(clear&&next!==undefined?[["Next stage",()=>{chosen=next;saved.selected=chosen;saved.selectedId=levels[chosen].rowId??chosen;save();run=null;menu();},true]]:[]),["Retry",()=>start(false),!clear],["Stage select",()=>{run=null;menu();},false]],[["Accuracy",accuracyText(acc)],["Perfect",run.perfect+" / "+c.notes.length],["Off-beat",run.offbeat]]);draw(c.duration);}
-function text(s,x,y,size=15,color="#fff",align="left",weight=600){ctx.font=weight+" "+size+"px "+(size>=30&&String(s).endsWith("%")?"Syne, Arial":weight<700?"monospace":"Arial, sans-serif");ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillText(String(s),x,y,size>=30&&String(s).endsWith("%")?size*4.15:canvas.width);}
+function text(s,x,y,size=15,color="#fff",align="left",weight=600){ctx.font=weight+" "+size+"px "+(size>=30&&String(s).endsWith("%")?"Syne, Arial":weight<700?"Plex, monospace":"Arial, sans-serif");ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillText(String(s),x,y,size>=30&&String(s).endsWith("%")?size*4.15:canvas.width);}
 function rr(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}}
 function pulseAt(kicks,t){let lo=0,hi=kicks.length;while(lo<hi){const m=(lo+hi)>>1;if(kicks[m]<=t)lo=m+1;else hi=m;}return lo?{delta:t-kicks[lo-1],i:lo-1}:{delta:99,i:0};}
 function drawCat(t,upper,l,c,kick,p,active,cx=746,maxHeight=264){
@@ -257,7 +257,7 @@ function drawStreak(x,y,width,height,t,combo){
  ctx.translate(x,y);
  ctx.textAlign="center";
  ctx.textBaseline="middle";
- ctx.font="900 "+size+"px Syne, Arial, sans-serif";
+ ctx.font="800 "+size+"px Syne, Arial, sans-serif";
  ctx.globalCompositeOperation="difference";
  ctx.fillStyle="#efebe3";
  ctx.fillText(String(combo),0,0,width*.78);
@@ -266,7 +266,7 @@ function drawStreak(x,y,width,height,t,combo){
  blend.addColorStop(0,failed?"#ff674f":"#5ce7f2");
  blend.addColorStop(1,failed?"#ffc290":"#b7f55a");
  ctx.fillStyle=blend;
- ctx.font="900 "+(size*.42)+"px Syne, Arial, sans-serif";
+ ctx.font="800 "+(size*.42)+"px Syne, Arial, sans-serif";
  ctx.fillText(label,0,size*.68,span);
  ctx.restore();
 }
