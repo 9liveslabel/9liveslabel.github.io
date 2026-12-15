@@ -1,7 +1,5 @@
 @font-face{font-family:Syne;src:url(syne-800.ttf) format("truetype");font-weight:800;font-display:swap}
-@font-face{font-family:Plex;src:url(plex-mono-400.ttf) format("truetype");font-weight:400;font-display:swap}
-@font-face{font-family:Plex;src:url(plex-mono-600.ttf) format("truetype");font-weight:600;font-display:swap}
-:root{--cream:#f8f8f8;--hot:#bdbdbd;--wide:Syne,Arial,sans-serif;--code:Plex,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+:root{--cream:#f8f8f8;--hot:#bdbdbd;--wide:Syne,Arial,sans-serif;--code:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Arial,sans-serif;--mono:var(--code)!important}
 html body:has(#hero),html body:has(.nine-public){background:#000!important;color:var(--cream)}
 html body:has(.arcade-page){background:#f8f8f8!important}
 html body :is(.shell,.nine-public){--nine-ui:var(--code)!important}
@@ -113,3 +111,15 @@ html body #root .nine-public .login-art .art-copy h1 em{display:block}
  #hero .hero-actions{padding:32px 4% 12px;gap:8px}
  html body #root .nine-public .login-art .art-copy h1{font-size:8vw!important}
 }
+
+/* Use the device's regular sans serif for labels and secondary text. */
+html body #root :is(.eyebrow,.mono,.sidegroup,.rolelabel,.work-search-form kbd,.login-art .art-bottom),
+html body .shell :is(.navlinks button,.small-link,.record-info small,.footer),
+html body #promo-report :is(small,p,button,.sm-promo-status),
+#arcade-mount #nine-arcade :is(.na-kicker,.na-save,label,output,small,textarea){
+ font-family:var(--code)!important;font-style:normal;letter-spacing:normal
+}
+#arcade-mount #nine-arcade .na-kicker{font-weight:500;letter-spacing:.065em}
+#arcade-mount #nine-arcade :is(.na-save,.na-settings,.na-create-fields label,output,.na-options p,.na-card p){font-weight:400}
+#arcade-mount #nine-arcade .na-create-fields label{font-size:13px}
+#arcade-mount #nine-arcade output{font-variant-numeric:tabular-nums}
