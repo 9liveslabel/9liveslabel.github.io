@@ -67,7 +67,7 @@ function makeStats(React, getClient) {
         )) : h("p",null,"Releases will appear here soon.")));
   }
   function Form({ data }) {
-    const [songs, set] = useState(() => Array.from({ length: 4 }, (_, i) => ({ ...blank(), ...data.songs[i] })));
+    const [songs, set] = useState(() => Array.from({ length: Math.max(4,data.songs.length) }, (_, i) => ({ ...blank(), ...data.songs[i] })));
     const [busy, lock] = useState(false), [message, notify] = useState("");
     const change = (i, key, value) => set((rows) => rows.map((r, n) => n === i ? { ...r, [key]: value } : r));
     async function save(event) {
@@ -99,7 +99,7 @@ function makeStats(React, getClient) {
         }
         const result = await db.from("label_stats").update({ start_count: Number(f.get("base")), per_second: min, max_per_second: min === max ? null : max, songs: records }).eq("id", 1).select("id").single();
         if (result.error) throw result.error;
-        set(Array.from({ length: 4 }, (_, i) => ({ ...blank(), ...records[i] })));
+        set(Array.from({ length: Math.max(4,records.length) }, (_, i) => ({ ...blank(), ...records[i] })));
         event.target.querySelectorAll("input[type=file]").forEach((el) => el.value = "");
         notify("Stats published.");
       } catch (e) {
@@ -111,11 +111,88 @@ function makeStats(React, getClient) {
     return /* @__PURE__ */ React.createElement("form", { className: "stats-editor", onSubmit: save }, /* @__PURE__ */ React.createElement("fieldset", { disabled: busy }, /* @__PURE__ */ React.createElement("h2", null, "Recent songs"), songs.map((s, i) => /* @__PURE__ */ React.createElement("section", { key: i, className: "panel" }, /* @__PURE__ */ React.createElement("h3", null, "Song ", i + 1), /* @__PURE__ */ React.createElement("label", null, "Title", /* @__PURE__ */ React.createElement("input", { maxLength: "140", value: s.title, onChange: (e) => change(i, "title", e.target.value) })), /* @__PURE__ */ React.createElement("label", null, "Spotify track link", /* @__PURE__ */ React.createElement("input", { type: "url", value: s.spotify, onChange: (e) => change(i, "spotify", e.target.value) })), s.cover && /* @__PURE__ */ React.createElement("img", { className: "stats-thumb", src: s.cover, alt: "Current cover" }), /* @__PURE__ */ React.createElement("label", null, "Cover art", /* @__PURE__ */ React.createElement("input", { type: "file", name: "art" + i, accept: "image/jpeg,image/png,image/webp" })), /* @__PURE__ */ React.createElement("button", { type: "button", className: "textlink", onClick: (e) => {
       set((rows) => rows.map((r, n) => n === i ? blank() : r));
       e.currentTarget.closest("section").querySelector("input[type=file]").value = "";
-    } }, "Clear song"))), /* @__PURE__ */ React.createElement("h2", null, "Total streams"), /* @__PURE__ */ React.createElement("label", null, "Starting count", /* @__PURE__ */ React.createElement("input", { name: "base", type: "number", min: "0", max: "999999999999", step: "1", required: true, defaultValue: data.start_count })), /* @__PURE__ */ React.createElement("label", null, "Minimum streams per second", /* @__PURE__ */ React.createElement("input", { name: "rate", type: "number", min: "0", max: "1000000", step: ".01", required: true, defaultValue: data.per_second })), /* @__PURE__ */ React.createElement("label", null, "Maximum streams per second", /* @__PURE__ */ React.createElement("input", { name: "maxRate", type: "number", min: "0", max: "1000000", step: ".01", required: true, defaultValue: data.max_per_second ?? data.per_second })), /* @__PURE__ */ React.createElement("p", null, "For a random increase of 1\u20135 streams each second, enter 1 and 5. Use matching values for a fixed rate."), /* @__PURE__ */ React.createElement("p", null, "Each page reload restarts the simulated count."), /* @__PURE__ */ React.createElement("button", { className: "btn light" }, busy ? "Saving\u2026" : "Publish stats")), /* @__PURE__ */ React.createElement("p", { role: "status" }, message));
+    } }, "Clear song"))),
+      React.createElement("button",{className:"btn",type:"button",disabled:songs.length>=12,onClick:()=>set([...songs,blank()])},"Add song"), /* @__PURE__ */ React.createElement("h2", null, "Total streams"), /* @__PURE__ */ React.createElement("label", null, "Starting count", /* @__PURE__ */ React.createElement("input", { name: "base", type: "number", min: "0", max: "999999999999", step: "1", required: true, defaultValue: data.start_count })), /* @__PURE__ */ React.createElement("label", null, "Minimum streams per second", /* @__PURE__ */ React.createElement("input", { name: "rate", type: "number", min: "0", max: "1000000", step: ".01", required: true, defaultValue: data.per_second })), /* @__PURE__ */ React.createElement("label", null, "Maximum streams per second", /* @__PURE__ */ React.createElement("input", { name: "maxRate", type: "number", min: "0", max: "1000000", step: ".01", required: true, defaultValue: data.max_per_second ?? data.per_second })), /* @__PURE__ */ React.createElement("p", null, "For a random increase of 1\u20135 streams each second, enter 1 and 5. Use matching values for a fixed rate."), /* @__PURE__ */ React.createElement("p", null, "Each page reload restarts the simulated count."), /* @__PURE__ */ React.createElement("button", { className: "btn light" }, busy ? "Saving\u2026" : "Publish stats")), /* @__PURE__ */ React.createElement("p", { role: "status" }, message));
+  }
+  function Roster({data}) {
+    const h=React.createElement;
+    const entry=a=>({id:crypto.randomUUID(),name:a?.name||"",listeners:a?.listeners??"",photo:a?.photo||"",file:null});
+    const initial=list=>Array.from({length:Math.max(4,list.length)},(_,i)=>entry(list[i]));
+    const [rows,setRows]=useState(()=>initial(data.roster||[]));
+    const [busy,setBusy]=useState(false), [message,notify]=useState("");
+    function change(i,patch){
+      notify("");
+      setRows(prev=>prev.map((a,n)=>i===n?{...a,...patch}:a));
+    }
+    function move(i,delta){
+      const next=rows.slice();
+      next.splice(i+delta,0,...next.splice(i,1));
+      setRows(next);notify("");
+    }
+    async function publish(event){
+      event.preventDefault();
+      setBusy(true);notify("");
+      try {
+        const chosen=rows.filter(a=>a.name.trim()||a.photo||a.file||a.listeners!=="");
+        for(const a of chosen){
+          if(!a.name.trim()||(!a.file&&!image(a.photo))||a.listeners===""||!Number.isSafeInteger(+a.listeners)||+a.listeners<0)
+            throw Error("Complete the name, photo and listener count for artist "+(rows.indexOf(a)+1)+" or remove the entry.");
+          if(a.file&&(a.file.size>5242880||!["image/png","image/jpeg","image/webp"].includes(a.file.type)))
+            throw Error("Choose a JPG, PNG or WebP up to 5 MB.");
+        }
+        const client=getClient(), roster=[];
+        for(const a of chosen){
+          let photo=a.photo;
+          if(a.file){
+            const bucket=client.storage.from("label-art"),path="stats/roster/"+crypto.randomUUID()+"."+a.file.type.split("/")[1];
+            const upload=await bucket.upload(path,a.file);
+            if(upload.error)throw upload.error;
+            photo=bucket.getPublicUrl(path).data.publicUrl;
+          }
+          roster.push({name:a.name.trim(),listeners:+a.listeners,photo});
+        }
+        const result=await client.from("label_stats").update({roster}).eq("id",1).select("id").single();
+        if(result.error)throw result.error;
+        setRows(initial(roster));notify(roster.length?"Roster published.":"Roster hidden.");
+      }catch(e){notify(e.message||"Could not publish roster.");}
+      finally{setBusy(false);}
+    }
+    return h("form",{id:"roster-editor",className:"stats-editor",onSubmit:publish},
+      h("fieldset",{disabled:busy,style:{minWidth:0}},
+        h("h2",null,"Meet our roster"),
+        h("p",null,"Four artists appear at a time. The lineup rotates every five seconds. Enter monthly listeners manually. Leave unused slots blank."),
+        rows.map((a,i)=>h("section",{key:a.id,className:"panel"},
+          h("h3",null,"Artist "+(i+1)),
+          h("label",null,"Artist name",h("input",{maxLength:80,value:a.name,onChange:e=>change(i,{name:e.target.value})})),
+          h("label",null,"Monthly listeners",h("input",{type:"number",min:0,max:9999999999,step:1,inputMode:"numeric",value:a.listeners,onChange:e=>change(i,{listeners:e.target.value})})),
+          h(Portrait,{row:a}),
+          h("label",null,"Profile photo · JPG, PNG or WebP up to 5 MB",h("input",{type:"file",accept:"image/jpeg,image/png,image/webp",onChange:e=>change(i,{file:e.target.files[0]||null})})),
+          h("div",{style:{display:"flex",gap:8,flexWrap:"wrap"}},
+            h("button",{className:"btn",type:"button",disabled:!i,onClick:()=>move(i,-1)},"Move up"),
+            h("button",{className:"btn",type:"button",disabled:i===rows.length-1,onClick:()=>move(i,1)},"Move down"),
+            h("button",{className:"btn",type:"button",onClick:()=>{setRows(rows.filter(r=>r.id!==a.id));notify("");}},"Remove")))),
+        h("button",{className:"btn",type:"button",disabled:rows.length>=24,onClick:()=>{setRows([...rows,entry()]);notify("");}},"Add artist"),
+        " ",h("button",{className:"btn light",type:"submit"},busy?"Publishing…":"Publish roster")),
+      h("p",{role:"status"},message));
+  }
+  function Portrait({row}){
+    const [preview,setPreview]=useState("");
+    useEffect(()=>{
+      if(!row.file){setPreview("");return;}
+      const url=URL.createObjectURL(row.file);setPreview(url);
+      return ()=>URL.revokeObjectURL(url);
+    },[row.file]);
+    return preview||row.photo?React.createElement("img",{src:preview||row.photo,alt:"Profile preview",width:80,height:80,style:{borderRadius:"50%",objectFit:"cover"}}):null;
   }
   function Admin() {
+    const [tab,select]=useState("songs");
+    const h=React.createElement;
     const [data, error] = useSettings();
-    return data ? /* @__PURE__ */ React.createElement(Form, { data }) : /* @__PURE__ */ React.createElement("p", { role: "status" }, error || "Loading\u2026");
+    return data ? h(React.Fragment,null,
+      h("div",{className:"stats-tabs",style:{marginBottom:24,display:"flex",flexWrap:"wrap",gap:8}},
+        ...[["songs","Releases & streams"],["artists","Roster"]].map(([id,title])=>h("button",{key:id,type:"button",className:tab===id?"btn light active":"btn","aria-pressed":tab===id,onClick:()=>select(id)},title))),
+      h("div",{hidden:tab!=="songs"},h(Form,{data})),
+      h("div",{hidden:tab!=="artists"},h(Roster,{data}))) : /* @__PURE__ */ React.createElement("p", { role: "status" }, error || "Loading\u2026");
   }
   return { Public, Admin };
 }
