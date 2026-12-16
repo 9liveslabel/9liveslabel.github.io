@@ -288,16 +288,55 @@ function drawSpecial(t,coords,done,vertical,across,remote=false){
   if(done?.[i]||(n.end??n.t)<t-.15)continue;
   const head=pos(n.l,n.t);
   if(n.end){
-   const steps=[n,...(n.path||[])],last=steps.at(-1);
-   ctx.save();ctx.lineWidth=Math.max(5,width*.32);ctx.lineJoin="round";ctx.strokeStyle="#aaa";ctx.beginPath();ctx.moveTo(...head);
-   for(let j=1;j<steps.length;j++){
-    const p=steps[j];ctx.lineTo(...pos(steps[j-1].l,p.t-.12));ctx.lineTo(...pos(p.l,p.t));
+   const steps=[n,...(n.path||[])],last=steps.at(-1),held=!remote&&a.pending.get(i);
+   const band=Math.max(13,Math.min(64,across*.89)),cap=Math.min(26,band*.55);
+   ctx.save();
+   // Work in lane/time coordinates so the same ribbon also fits sidescroll.
+   if(!vertical)ctx.transform(0,1,1,0,0,0);
+   const xy=(lane,time)=>{const p=pos(lane,time);return vertical?p:[p[1],p[0]]};
+   const [sx,sy]=xy(n.l,n.t),[ex,ey]=xy(last.l,n.end);
+   const lineY=xy(0,t)[1],sign=Math.sign(ey-sy)||1;
+   ctx.save();
+   if(held||remote&&d<0){
+    ctx.beginPath();ctx.rect(-5000,lineY,10000,sign*10000);ctx.clip();
    }
-   ctx.lineTo(...pos(last.l,n.end));ctx.stroke();ctx.restore();
-   badge(pos(last.l,n.end),n.kind==="release"?"↑":"■",true);
-   for(let j=1;j<steps.length;j++)badge(pos(steps[j].l,steps[j].t),"◆",true);
-   const hold=!remote&&a.pending.get(i);
-   if(hold)badge(coords(hold.l,0),"•");else if(d>-.15)badge(head,n.kind==="slide"?"S":n.kind==="release"?"↑":"H");
+   ctx.beginPath();ctx.moveTo(sx,sy);
+   for(let j=1;j<steps.length;j++){
+    const p=steps[j];
+    ctx.lineTo(...xy(steps[j-1].l,p.t-.12));ctx.lineTo(...xy(p.l,p.t));
+   }
+   ctx.lineTo(ex,ey);ctx.lineJoin="bevel";ctx.lineCap="butt";
+   ctx.lineWidth=band;ctx.strokeStyle=held?"#fff":"#c8c8c8";ctx.stroke();
+   ctx.lineWidth=band-Math.min(4,band*.1);ctx.strokeStyle=held?"#999":"#555";ctx.stroke();
+   ctx.restore();
+   function plate(x,y,symbol){
+    ctx.save();ctx.translate(x,y);
+    const h=symbol==="end"?Math.max(5,cap*.34):cap;
+    ctx.beginPath();ctx.roundRect(-band/2,-h/2,band,h,Math.min(4,h*.22));ctx.fillStyle="#fff";ctx.fill();
+    const u=cap*.23;
+    ctx.strokeStyle="#080808";ctx.lineWidth=Math.max(1.5,cap*.115);ctx.lineJoin="miter";
+    ctx.beginPath();
+    if(symbol==="lift"){
+     if(!vertical)ctx.transform(0,1,1,0,0,0);
+     ctx.moveTo(0,u);ctx.lineTo(0,-u);ctx.moveTo(-u,0);ctx.lineTo(0,-u);ctx.lineTo(u,0);
+    }else if(symbol==="hold"){
+     for(const dx of [-.48,.48]){ctx.moveTo(dx*u,-u);ctx.lineTo(dx*u,u)}
+    }else if(symbol!=="end"){
+     ctx.scale(symbol,1);
+     for(const dx of [-.6,.6]){ctx.moveTo((dx-.52)*u,-u);ctx.lineTo((dx+.52)*u,0);ctx.lineTo((dx-.52)*u,u)}
+    }
+    ctx.stroke();ctx.restore();
+   }
+   plate(ex,ey,n.kind==="release"?"lift":"end");
+   for(let j=1;j<steps.length;j++){
+    const p=steps[j];
+    if(p.t>=t)plate(...xy(p.l,p.t),Math.sign(p.l-steps[j-1].l));
+   }
+   const current=held?held.step:0;
+   const mark=steps[current+1]?Math.sign(steps[current+1].l-steps[current].l):"hold";
+   if(held)plate(xy(held.l,t)[0],lineY,mark);
+   else if(d>-.15)plate(sx,sy,n.kind==="release"?"lift":mark);
+   ctx.restore();
   }else if(n.kind==="mine")badge(head,"×",true);
   else{
    if(n.kind==="hidden")ctx.globalAlpha=clamp((d-.09)/.22,0,1);
@@ -435,7 +474,7 @@ function arrangeDraft(source,markers,lanes,duration,from,to,style,spacing,baseSp
 }
 function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const tools=document.createElement("section"),typeNames=["tap","hold","slide","release","mine","hidden"];
- const hints=["Press once on the beat.","Hold a key, then lift to set its length.","Hold one key, press the next before lifting the first. Release the final key to finish.","Hold and lift exactly on the beat. Both ends are judged.","Place an × where players must avoid pressing.","Place a ? tap that fades before the hit line."];
+ const hints=["Press once on the beat.","Hold a key, then lift to set its length.","Hold one key, press the next before lifting the first. Release the final key to finish.","Hold and lift at the second ↑. Both ends are judged.","Place an × where players must avoid pressing.","Place a ? tap that fades before the hit line."];
  let tool="tap",events=[],pending=new Map(),slide=null,index=0;
  const setEvents=ns=>{events=structuredClone(ns.find(n=>n.events)?.events||[])};
  setEvents(initial);
@@ -842,7 +881,7 @@ async function shareCommunityLevel(i,event){
  try{await navigator.clipboard.writeText(url.href);if(button?.isConnected){button.textContent="Link copied!";setTimeout(()=>{if(button.isConnected)button.textContent="Share level";},1800);}}
  catch{window.prompt("Copy this level link:",url.href);}
 }
-function menu(){mode="menu";const indices=collectionIndices();if(!indices.length){showList(true);setCard("COMMUNITY",difficultyFilter||el.communitySearch.value.trim()?"No matching levels.":myLevelsOnly?"No levels yet.":"Be the first to create a song.",difficultyFilter||el.communitySearch.value.trim()?"Try another difficulty or search term.":"Upload your own licensed audio and record a chart. New songs begin unrated (N/A).",[["Create a song",openCreator,true],...(difficultyFilter||el.communitySearch.value.trim()?[["Clear filters",()=>{difficultyFilter="";difficultySort="plays";el.levels.scrollTop=0;el.communitySearch.value="";menu();},false]]:[]),...(myLevelsOnly?[["All community levels",()=>{myLevelsOnly=false;menu();},false]]:[])],null);refresh();return;}if(!indices.includes(chosen))chosen=indices[0];const c=chart(chosen),l=levels[chosen],canResume=resumeFor(chosen),best=saved.best[stateKey(chosen,c)];setCard(l.verified_by?"Verified by: "+l.verified_by:"",stageTitle(chosen),c.notes.some(n=>n.kind)?"H Hold · S Transfer at ◆ · ↑ Lift on the end ring · × Avoid · ? Fades before impact":"",[...(canResume?[["Resume saved run",()=>start(true),true]]:[]),[canResume?"Restart stage":"Play stage",()=>start(false),!canResume],...(c.source==="published"?[["Challenge a player",()=>openDuelLobby(chosen),false]]:[]),...(l.community?[["Share level",event=>shareCommunityLevel(chosen,event),false]]:[]),...(ownsLevel(l)?[["Manage level",()=>openCommunitySpeedEditor(chosen),false]]:l.community&&!l.playerId&&arcadeAccount?[["Link older level",()=>claimOlderLevel(chosen),false]]:[])],best?[["Best accuracy",accuracyText(best.acc),accuracyInk(best.acc)],["Rank",best.rank],["Status",best.clear?"Cleared":"Not cleared"]]:null);refresh();}
+function menu(){mode="menu";const indices=collectionIndices();if(!indices.length){showList(true);setCard("COMMUNITY",difficultyFilter||el.communitySearch.value.trim()?"No matching levels.":myLevelsOnly?"No levels yet.":"Be the first to create a song.",difficultyFilter||el.communitySearch.value.trim()?"Try another difficulty or search term.":"Upload your own licensed audio and record a chart. New songs begin unrated (N/A).",[["Create a song",openCreator,true],...(difficultyFilter||el.communitySearch.value.trim()?[["Clear filters",()=>{difficultyFilter="";difficultySort="plays";el.levels.scrollTop=0;el.communitySearch.value="";menu();},false]]:[]),...(myLevelsOnly?[["All community levels",()=>{myLevelsOnly=false;menu();},false]]:[])],null);refresh();return;}if(!indices.includes(chosen))chosen=indices[0];const c=chart(chosen),l=levels[chosen],canResume=resumeFor(chosen),best=saved.best[stateKey(chosen,c)];setCard(l.verified_by?"Verified by: "+l.verified_by:"",stageTitle(chosen),c.notes.some(n=>n.kind)?"Ⅱ Hold · Follow the chevrons to switch lanes · ↑ Lift at the end · × Avoid · ? Fades before impact":"",[...(canResume?[["Resume saved run",()=>start(true),true]]:[]),[canResume?"Restart stage":"Play stage",()=>start(false),!canResume],...(c.source==="published"?[["Challenge a player",()=>openDuelLobby(chosen),false]]:[]),...(l.community?[["Share level",event=>shareCommunityLevel(chosen,event),false]]:[]),...(ownsLevel(l)?[["Manage level",()=>openCommunitySpeedEditor(chosen),false]]:l.community&&!l.playerId&&arcadeAccount?[["Link older level",()=>claimOlderLevel(chosen),false]]:[])],best?[["Best accuracy",accuracyText(best.acc),accuracyInk(best.acc)],["Rank",best.rank],["Status",best.clear?"Cleared":"Not cleared"]]:null);refresh();}
 el.home.onclick=()=>{if(!accountBusy)home();};el.play.onclick=()=>{collection="official";run=null;showList(true);menu();const current=el.levels.querySelector('[aria-current="true"]');if(current&&!compactPicker.matches){const a=current.getBoundingClientRect(),b=el.levels.getBoundingClientRect();if(a.top<b.top)el.levels.scrollTop+=a.top-b.top;else if(a.bottom>b.bottom)el.levels.scrollTop+=a.bottom-b.bottom;}fitOnScreen();};el.community.onclick=async()=>{collection="community";difficultySort="plays";showList(true);myLevelsOnly=false;difficultyFilter="";el.communitySearch.value="";run=null;loading=true;refresh();try{await loadCommunity();}catch(e){el.status.textContent=e.message;}finally{loading=false;menu();fitOnScreen();}};el.communitySearch.oninput=()=>{showList(true);menu();};el.difficultySort.onchange=()=>{difficultySort=el.difficultySort.value;showList(true);menu();};el.createChart.onclick=openCreator;el.editChart.onclick=()=>openCommunitySpeedEditor(chosen);el.myLevels.onclick=()=>{if(!accountRequired())return;myLevelsOnly=!myLevelsOnly;showList(true);menu();};el.settings.onclick=el.settingsTop.onclick=()=>{
  if(loading||duelLive||accountBusy)return;
  if(mode==="playing")pause();
