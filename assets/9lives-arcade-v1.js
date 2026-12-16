@@ -171,7 +171,32 @@ el.track.hidden=emptyList||l.community;
 el.track.parentElement.hidden=el.track.hidden&&el.spotify.hidden;
 el.track.textContent=el.track.hidden?"":c.source==="published"?"Official chart • "+published.get(chosen).name:"Original arcade mix • "+l.bpm+" BPM";
 keys.forEach((b,i)=>{b.hidden=i>=l.keyCount;b.disabled=i>=l.keyCount;b.classList.remove("na-pressed");});el.homeScreen.hidden=mode!=="home";el.picker.hidden=mode!=="menu";el.options.hidden=mode!=="settings";el.gameScreen.hidden=!["playing","paused","result"].includes(mode);el.home.hidden=mode==="home";el.home.disabled=loading;el.play.disabled=loading;el.settings.disabled=loading;el.community.disabled=loading;el.createChart.disabled=loading;el.editChart.disabled=loading||!ownsLevel(l);el.editChart.hidden=!indices.length||!ownsLevel(l);el.myLevels.textContent=myLevelsOnly?"All community levels":"My levels";el.myLevels.setAttribute("aria-pressed",String(myLevelsOnly));el.myLevels.disabled=loading;el.continueRun.hidden=!levels.some((_,i)=>resumeFor(i));el.continueRun.disabled=loading;el.pause.hidden=mode!=="playing"||!!duelLive;el.restart.hidden=mode!=="playing"||!!duelLive;el.pause.disabled=mode!=="playing";el.restart.disabled=mode!=="playing"||loading;el.sync.disabled=mode==="playing";el.pause.textContent="Pause";showPerformance();pointerPads.clear();heldKeys.clear();el.chord.classList.remove("na-pressed");updateBindingUI();updateTouchLayout();}
-function setCard(k,title,desc,buttons,stats){el.overlay.hidden=false;const target=mode==="menu"?el.detail:el.overlay;if(el.card.parentElement!==target)target.append(el.card);el.card.replaceChildren();let a=document.createElement("div");a.className="na-kicker";a.textContent=k;let h=document.createElement("h3");h.textContent=title;let p=document.createElement("p");p.textContent=desc;if(k)el.card.append(a);el.card.append(h);if(desc)el.card.append(p);if(stats){let d=document.createElement("div");d.className="na-stats";for(const [name,v,ink] of stats){let item=document.createElement("div"),b=document.createElement("b"),s=document.createElement("small");b.textContent=v;if(ink)b.style.color=ink;s.textContent=name;item.append(b,s);d.append(item);}el.card.append(d);}let d=document.createElement("div");d.className="na-actions";for(const [label,fn,primary] of buttons){let b=document.createElement("button");b.type="button";if(primary)b.className="na-primary";b.disabled=loading;b.textContent=label;b.onclick=fn;d.append(b);}el.card.append(d);}
+// Fit the longest word to the actual picker width, preserving the normal size for short titles.
+function fitSongTitle(){
+ const h=el.detail.querySelector(".na-card h3");
+ if(!h||!h.clientWidth)return;
+ h.style.removeProperty("font-size");
+ h.style.overflowWrap="normal";
+ h.style.textWrap="balance";
+ const size=parseFloat(getComputedStyle(h).fontSize);
+ if(h.scrollWidth>h.clientWidth){
+  let px=Math.max(14,Math.floor(size*(h.clientWidth-2)/h.scrollWidth));
+  h.style.fontSize=px+"px";
+  while(px>14&&h.scrollWidth>h.clientWidth)h.style.fontSize=(--px)+"px";
+  // Balance exceptionally long, unbroken names at a readable minimum.
+  if(h.scrollWidth>h.clientWidth)h.style.overflowWrap="anywhere";
+ }
+}
+let pickerWidth=0;
+const titleObserver=new ResizeObserver(([entry])=>{
+ if(entry.contentRect.width===pickerWidth)return;
+ pickerWidth=entry.contentRect.width;
+ fitSongTitle();
+});
+titleObserver.observe(el.detail);
+document.fonts.ready.then(fitSongTitle);
+document.fonts.addEventListener("loadingdone",fitSongTitle);
+function setCard(k,title,desc,buttons,stats){if(mode==="menu")requestAnimationFrame(fitSongTitle);el.overlay.hidden=false;const target=mode==="menu"?el.detail:el.overlay;if(el.card.parentElement!==target)target.append(el.card);el.card.replaceChildren();let a=document.createElement("div");a.className="na-kicker";a.textContent=k;let h=document.createElement("h3");h.textContent=title;let p=document.createElement("p");p.textContent=desc;if(k)el.card.append(a);el.card.append(h);if(desc)el.card.append(p);if(stats){let d=document.createElement("div");d.className="na-stats";for(const [name,v,ink] of stats){let item=document.createElement("div"),b=document.createElement("b"),s=document.createElement("small");b.textContent=v;if(ink)b.style.color=ink;s.textContent=name;item.append(b,s);d.append(item);}el.card.append(d);}let d=document.createElement("div");d.className="na-actions";for(const [label,fn,primary] of buttons){let b=document.createElement("button");b.type="button";if(primary)b.className="na-primary";b.disabled=loading;b.textContent=label;b.onclick=fn;d.append(b);}el.card.append(d);}
 function resumeFor(i){if(levels[i]?.removed)return false;const r=saved.resume,c=chart(i);return !!(r&&(r.levelId===undefined?r.level===i:r.levelId===levels[i].rowId)&&r.chartId===c.id&&r.offset<c.duration);}
 function home(){if(loading)return;if(duelLive&&mode==="playing"){void duelForfeit();return;}if(duelLive){duelError="Please keep this match open until both results are ready.";renderDuelLobby(true);return;}if(editorCleanup){editorCleanup();editorCleanup=null;}captureLane=-1;if(mode==="playing")pause();mode="home";run=null;refresh();}
 const sharedCommunityParam=new URLSearchParams(location.search).get("level");
