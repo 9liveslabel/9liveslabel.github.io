@@ -409,7 +409,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  <h3>Make your first level</h3>
  <ol>
  <li>Choose an MP3 or WAV you can share, 8–240 seconds long. Name the level and choose 1–4 keys.</li>
- <li>Press <b>Play &amp; record</b>. Tap your assigned keys or the on-screen pads to the beat. Hold a key to make a long note.</li>
+ <li>Press <b>Play &amp; record</b>. Tap for a beat, hold for a long note, or switch to the next key just before lifting the first to make a slide.</li>
  <li>Pause and tap a note on the timeline. Under <b>Slide to</b>, choose the key you want to end on. The editor adds the arrows and timing for you.</li>
  <li>${x.host?"Choose the difficulty and press <b>Save &amp; publish</b>.":x.save?"Press <b>Save changes</b>. Changing notes resets the rating and starts fresh scores.":"Confirm your audio rights, press <b>Publish community song</b> and complete verification."}</li>
  </ol>
@@ -417,7 +417,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  <details><summary>Notes &amp; controls</summary>
  <p>Open Recording tools or press 1–7 while recording. Your assigned lane keys take priority.</p>
  <dl>
- <dt>1 · Smart</dt><dd>Release before 0.24s for a tap. Keep pressing for at least 0.24s for a hold.</dd>
+ <dt>1 · Smart</dt><dd>Release before 0.24s for a tap. Keep pressing for at least 0.24s for a hold. To slide, hold the first key for 0.24s, press its neighbor, then lift the first within 0.18s. Hold the second for at least 0.24s. Choose Hold mode for separate overlapping holds.</dd>
  <dt>2 · Tap</dt><dd>Press once when the note meets the line. This tool always records a single tap.</dd>
  <dt>3 · Hold</dt><dd>Press at the start of the ribbon and keep holding through its end. Let go to set its length.</dd>
  <dt>4 · Slide</dt><dd>Follow the arrows. Press the adjacent key before lifting the first. Repeat for more steps, then lift the last key to finish. Leave at least 0.24s per step, including the last one.</dd>
@@ -449,12 +449,12 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const length=()=>Number.isFinite(x.audio.duration)&&x.audio.duration>0?Math.min(240,x.audio.duration):x.chartDuration||Math.min(240,Math.max(1,...getNotes().map(n=>(n.end??n.t)+.6)));
  const snapshotDraft=()=>({notes:structuredClone(getNotes()),events:structuredClone(events)});
  function remember(){
-  history.push(snapshotDraft());if(history.length>16)history.shift();future.length=0;
+  feedback("");history.push(snapshotDraft());if(history.length>16)history.shift();future.length=0;
   result.textContent="";
  }
  function restoreDraft(src,dst){
   if(!src.length||locked()||!x.audio.paused)return;
-  dst.push(snapshotDraft());
+  feedback("");dst.push(snapshotDraft());
   const state=src.pop();getNotes().splice(0,getNotes().length,...state.notes);events=state.events;
   result.textContent=src===history?"Undone.":"Redone.";refreshList();
  }
@@ -464,7 +464,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  find("[data-all]").onclick=setRange;
  rate.onchange=()=>{x.audio.playbackRate=Number(rate.value);rate.blur()};
  from.oninput=to.oninput=()=>paint();
- const clearHistory=()=>{history.length=future.length=0;result.textContent="";setRange()};
+ const clearHistory=()=>{feedback("");history.length=future.length=0;result.textContent="";setRange()};
  function paint(){
   const width=bar.width=Math.max(480,Math.round(bar.clientWidth*2)),c=bar.getContext("2d"),len=length(),X=t=>t/len*width;
   const rows=count(),h=160/rows;
@@ -491,6 +491,10 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  advanced.append(buttons,actions,timeline);
  tools.append(hint,advanced);
  manual.className="nl-manual";x.list.before(manual);manual.append(x.list);
+ const notice=document.createElement("p");
+ notice.setAttribute("role","status");notice.hidden=true;tools.append(notice);
+ function feedback(message){notice.textContent=message;notice.hidden=!message}
+ function slideFeedback(n){feedback("Slide recorded · "+[n,...n.path].map(p=>keyLabels[p.l]).join(" → "))}
  const intro=document.createElement("p");
  intro.className="nl-intro";bar.before(intro);
  const quick=document.createElement("section");quick.className="nl-quick";bar.after(quick);
@@ -504,7 +508,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  auto.parentNode.after(mini);mini.append(back,forward,rate);
  let selected=null;
  function selectNote(n){
-  selected=n;result.textContent="";
+  feedback("");selected=n;result.textContent="";
   if(n&&x.audio.readyState)x.audio.currentTime=n.t;
   render();if(!n)return;
   quick.scrollIntoView({block:"nearest"});
@@ -543,7 +547,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   const ready=getNotes().length>=8&&!playing;
   slides.hidden=auto.hidden=!ready;
   find("details").hidden=!ready;
-  intro.textContent=playing?"Tap to the beat. Pause to edit.":!getNotes().length?"Press Play & record. Tap to the beat or hold a key for a long note.":ready?"Tap a note to change it or let Add slides pick the notes for you.":"Tap a note to change it. Record eight notes to unlock automatic tools.";
+  intro.textContent=playing?(tool==="smart"&&count()>1?"For a slide, hold "+keyLabels[0]+", press "+keyLabels[1]+", then quickly lift "+keyLabels[0]+". Hold each for at least 0.24s.":"Tap to the beat. Pause to edit."):!getNotes().length?"Press Play & record. Tap to the beat or hold a key for a long note.":ready?"Tap a note to change it or let Add slides pick the notes for you.":"Tap a note to change it. Record eight notes to unlock automatic tools.";
   if(ready&&count()<2)intro.textContent="Tap a note to change it, or use Auto arrange to add variety.";
   slides.hidden=!ready||count()<2;
   quick.hidden=playing||!n;
@@ -623,6 +627,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  };
  function press(l){
   if(!active()||l<0||l>=count())return;
+  feedback("");
   const t=at();
   if(tool==="slide"&&slide){
    const prev=slide.path.at(-1)||slide;
@@ -640,14 +645,32 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   if(!n)return;
   if(n===slide)slide=null;else pending.delete(l);
   n.end=at();
-  if(n.kind==="smart"&&!cancel&&active()){
-   if(n.end-n.t<.239999){delete n.end;delete n.kind}else n.kind="hold";
-   append(n);return;
+  if(n.kind==="smart"){
+   // A transfer is committed only after both legs have lasted long enough.
+   // Keep the first hold intact if the second input turns out to be a tap.
+   const prior=n.prior;delete n.prior;
+   const long=!cancel&&active()&&n.end-n.t>=.239999;
+   if(!long){
+    if(prior)append(prior);
+    if(!cancel&&active()){delete n.end;delete n.kind;append(n)}
+    return;
+   }
+   const piece=prior?{kind:"slide",t:prior.t,l:prior.l,path:[...(prior.path||[]),{t:n.t,l}],end:n.end}:{...n,kind:"hold"};
+   const next=pending.size===1?pending.values().next().value:null;
+   if(next&&next.kind==="smart"&&!next.prior&&Math.abs(next.l-l)===1&&next.t-n.t>=.239999&&
+      n.end>=next.t&&n.end-next.t<=.18+1e-8&&(piece.path?.length||0)<32){
+    next.prior=piece;
+    feedback("Keep holding "+keyLabels[next.l]+" to finish the slide.");
+    return;
+   }
+   append(piece);
+   if(piece.path)slideFeedback(piece);
+   return;
   }
   if(cancel||!active()||n.end-(n.path?.at(-1)||n).t<.239999||n.path&&!n.path.length){hint.textContent="Incomplete note discarded. Hold each step at least 0.24s.";return}
-  append(n);choose(tool);
+  append(n);choose(tool);if(n.path)slideFeedback(n);
  }
- const reset=()=>{recorded=false;if(pending.size||slide)hint.textContent="Unfinished notes discarded.";pending.clear();slide=null};
+ const reset=()=>{if(pending.size||slide)feedback("Release the final key before pausing to finish recording.");recorded=false;if(pending.size||slide)hint.textContent="Unfinished notes discarded.";pending.clear();slide=null};
  const key=e=>{
   if(!active()||e.repeat||e.metaKey||e.altKey||e.ctrlKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
   const l=adminLane(e.code);
