@@ -78,8 +78,6 @@ function profile(artist) {
 
 {
   const title = hero.querySelector('h1');
-  const brand = document.querySelector('.nav .brand');
-  brand.querySelector('span').replaceWith(title.querySelector('svg'));
   title.removeAttribute('aria-label');
   title.textContent = '9lives';
   const submit = hero.querySelector('.primary');
