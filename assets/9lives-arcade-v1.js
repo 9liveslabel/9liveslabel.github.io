@@ -110,14 +110,14 @@ function loadArcadeTurnstile(){
  return turnstileLoad;
 }
 // Only playable objects occupy score slots. The first note carries the chart timeline.
-function chartRules(input,keys,duration){
+function chartRules(input,keys,duration,draft=false){
  const round=v=>Math.round(v*1e6)/1e6;
  const fail=(msg,t)=>{throw Error(msg+(Number.isFinite(t)?" at "+round(t)+"s.":"."))};
  const lane=l=>Number.isInteger(l)&&l>=0&&l<keys;
  const time=t=>Number.isFinite(t)&&t>=0&&round(t)<duration;
  const events=[],notes=[],slots=[],fingers=[];
  let advanced=false,steps=0;
- if(!Array.isArray(input)||input.length<8||input.length>3000)fail("Use 8–3000 notes");
+ if(!Array.isArray(input)||(!draft&&input.length<8)||input.length>3000)fail("Use 8–3000 notes");
  for(const a of input){
   if(!a||!time(a.t)||!lane(a.l))fail("Check note time and lane",a?.t);
   const t=round(a.t),n={t,l:a.l},kind=a.kind===undefined?"tap":a.kind;
@@ -148,7 +148,7 @@ function chartRules(input,keys,duration){
  }
  notes.sort((a,b)=>a.t-b.t||a.l-b.l);
  if(!advanced&&!events.length)return notes;
- if(notes.filter(n=>n.kind!=="mine").length<8)fail("Include at least eight playable notes");
+ if(!draft&&notes.filter(n=>n.kind!=="mine").length<8)fail("Include at least eight playable notes");
  events.sort((a,b)=>a.t-b.t||a.type.localeCompare(b.type));
  const last={speed:-1,lanes:-1};
  for(const e of events){
@@ -480,6 +480,18 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const [buttons,hint,actions,timeline]=tools.children;
  if(!document.querySelector("#nl-studio-css")){
   const css=document.createElement("style");css.id="nl-studio-css";css.textContent=`
+  .nl-studio .nl-quick:not([hidden]){display:grid;gap:4px;margin:10px 0;padding:9px;border:1px solid #404040;border-radius:12px;background:#101010;color:#eee;font-size:14px}
+  .nl-studio .nl-quick .nl-line{align-items:center;margin:1px 0}
+  .nl-studio .nl-quick .nl-kinds button{flex:1 0 68px}
+  .nl-studio .nl-quick b{flex:1;min-width:0;text-align:center;overflow-wrap:anywhere}
+  .nl-studio .nl-quick button,.nl-studio .nl-history button{flex:1;min-width:39px;min-height:39px;font-size:13px!important;padding:6px 9px!important}
+  .nl-studio .nl-quick .nl-line:first-child button{flex:none}
+  .nl-studio .nl-quick button[aria-pressed=true]{background:white!important;color:black!important}
+  .nl-studio .nl-history{display:flex;gap:6px;margin-top:6px}
+  .nl-studio .nl-history select{max-width:90px;width:auto;font-size:14px!important}
+  .nl-studio [data-auto],.nl-studio .nl-controls button{flex:1!important}
+  .nl-studio [hidden]{display:none!important}
+  .nl-studio summary,.nl-manual summary{cursor:pointer;font-size:14px;padding:8px 0;color:#ccc}
   .nl-summary .nl-help{display:inline-grid!important;place-items:center;min-height:32px!important;min-width:32px!important;width:32px!important;height:32px!important;background:#181818!important;border:1px solid #666!important;border-radius:50%!important;font:600 16px/1 Arial,sans-serif!important;color:white!important;padding:0!important;cursor:pointer;margin-left:7px;vertical-align:middle}
   dialog#nl-guide{position:fixed;inset:0;margin:auto;width:min(510px,92vw);max-width:92vw;max-height:86dvh;padding:0;overflow:hidden;border:1px solid #444;border-radius:19px;background:#090909;color:white;box-shadow:0 18px 72px #0009;text-align:left;font:15px/1.5 system-ui,sans-serif;letter-spacing:normal}
   #nl-guide[open]{display:flex;flex-direction:column}
@@ -527,7 +539,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const button=(parent,label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;parent.append(b);return b};
  const choose=k=>{
   if(pending.size||slide)return;
-  tool=k;hint.textContent=(k==="smart"?"Tap for a single note. Hold for 0.24s or more to record a hold.":hints[typeNames.indexOf(k)])+"  ·  Keys 1–7 switch tools.";
+  tool=k;hint.hidden=k==="smart";hint.textContent=(k==="smart"?"Tap for a single note. Hold for 0.24s or more to record a hold.":hints[typeNames.indexOf(k)])+"  ·  Keys 1–7 switch tools.";
   [...buttons.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(k===b.dataset.mode)));
  };
  typeNames.forEach(k=>button(buttons,k[0].toUpperCase()+k.slice(1),()=>choose(k)));
@@ -556,17 +568,18 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  <h3>Make your first level</h3>
  <ol>
  <li>Choose an MP3 or WAV you can share, 8–240 seconds long. Name the level and choose 1–4 keys.</li>
- <li>Select <b>Smart</b> and press <b>Play &amp; record</b>. Tap your assigned keys or the on-screen pads to the beat. Hold longer than a quarter second for a hold note.</li>
- <li>Pause after at least eight playable notes. Try <b>Auto arrange</b> to add variety, or edit individual notes below the timeline.</li>
+ <li>Press <b>Play &amp; record</b>. Tap your assigned keys or the on-screen pads to the beat. Hold a key to make a long note.</li>
+ <li>Pause and tap a note on the timeline. Under <b>Slide to</b>, choose the key you want to end on. The editor adds the arrows and timing for you.</li>
  <li>${x.host?"Choose the difficulty and press <b>Save &amp; publish</b>.":x.save?"Press <b>Save changes</b>. Changing notes resets the rating and starts fresh scores.":"Confirm your audio rights, press <b>Publish community song</b> and complete verification."}</li>
  </ol>
- <details open><summary>Notes &amp; controls</summary>
- <p>Choose a tool or press 1–7 while recording. Your assigned lane keys take priority.</p>
+ <p>Want to skip editing? Record eight notes, then choose <b>Add slides</b>. Use <b>Undo</b> to go back.</p>
+ <details><summary>Notes &amp; controls</summary>
+ <p>Open Recording tools or press 1–7 while recording. Your assigned lane keys take priority.</p>
  <dl>
  <dt>1 · Smart</dt><dd>Release before 0.24s for a tap. Keep pressing for at least 0.24s for a hold.</dd>
  <dt>2 · Tap</dt><dd>Press once when the note meets the line. This tool always records a single tap.</dd>
  <dt>3 · Hold</dt><dd>Press at the start of the ribbon and keep holding through its end. Let go to set its length.</dd>
- <dt>4 · Slide</dt><dd>Follow the chevrons. Press the adjacent key before lifting the first. Repeat for more steps, then lift the last key to finish. Leave at least 0.24s per step, including the last one.</dd>
+ <dt>4 · Slide</dt><dd>Follow the arrows. Press the adjacent key before lifting the first. Repeat for more steps, then lift the last key to finish. Leave at least 0.24s per step, including the last one.</dd>
  <dt>5 · Release ↑</dt><dd>Hold from the first arrow and lift exactly on the second. Both timings count.</dd>
  <dt>6 · Mine ×</dt><dd>Tap to place a mine. Players must keep that lane clear as it crosses the line.</dd>
  <dt>7 · Hidden ?</dt><dd>Record a tap that fades before the line. Players hit it from memory on the beat.</dd>
@@ -626,19 +639,112 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
    c.fillStyle=n.kind?"white":"#aaa";c.fillRect(X(n.t),(n.l+.5)*h-10,n.kind?8:4,20);
   }
   c.fillStyle="#ddd";for(const e of events)c.fillRect(X(e.t),0,3,16);
+  if(selected&&x.audio.paused){c.strokeStyle="#fff";c.lineWidth=3;c.strokeRect(X(selected.t)-8,(selected.l+.5)*h-15,20,30)}
   c.fillStyle="white";c.fillRect(X(x.audio.currentTime),0,3,160);
   summary.textContent=x.audio.currentTime.toFixed(1)+"s · "+getNotes().length+" notes";
  }
- bar.onclick=e=>{
-  if(locked()||!x.audio.readyState)return;
-  const t=length()*e.offsetX/bar.clientWidth;
-  x.audio.currentTime=t;paint();
-  if(x.audio.paused){
-   const order=getNotes().filter(n=>n.t<t).length;
-   index=Math.floor(order/30);render();
-   const card=x.list.querySelectorAll(".nl-entry")[order%30];
-   if(card)x.list.scrollTop=card.getBoundingClientRect().top-x.list.getBoundingClientRect().top+x.list.scrollTop;
+ // Default to recording the rhythm. Detailed controls stay available on demand.
+ const advanced=document.createElement("details"),manual=document.createElement("details");
+ advanced.innerHTML="<summary>Recording tools &amp; speed changes</summary>";
+ manual.innerHTML="<summary>Edit exact times and keys</summary>";
+ advanced.append(buttons,actions,timeline);
+ tools.append(hint,advanced);
+ manual.className="nl-manual";x.list.before(manual);manual.append(x.list);
+ const intro=document.createElement("p");
+ intro.className="nl-intro";bar.before(intro);
+ const quick=document.createElement("section");quick.className="nl-quick";bar.after(quick);
+ const slides=button(auto.parentNode,"Add slides",()=>{
+  if(count()<2){result.textContent="Slides need at least two keys. Choose a level with two or more keys.";return}
+  const pattern=find("[data-style]"),prev=pattern.value;pattern.value="slide";
+  try{auto.click()}finally{pattern.value=prev}
+ });
+ auto.after(slides);
+ const mini=document.createElement("div");mini.className="nl-history";
+ auto.parentNode.after(mini);mini.append(back,forward,rate);
+ let selected=null;
+ function selectNote(n){
+  selected=n;result.textContent="";
+  if(n&&x.audio.readyState)x.audio.currentTime=n.t;
+  render();if(!n)return;
+  quick.scrollIntoView({block:"nearest"});
+  const card=x.list.querySelectorAll(".nl-entry")[getNotes().slice().sort((a,b)=>a.t-b.t||a.l-b.l).indexOf(n)%30];
+  if(card)x.list.scrollTop=card.offsetTop-card.parentNode.offsetTop;
+ }
+ function convert(n,k,target){
+  if(locked()||!x.audio.paused||!getNotes().includes(n))return;
+  const ns=pack(),item=ns.find(p=>p.t===Math.round(n.t*1e6)/1e6&&p.l===n.l);
+  if(!item)return;
+  delete item.kind;delete item.path;delete item.end;
+  if(k!=="tap")item.kind=k;
+  const timed=["slide","hold","release"].includes(k);
+  const choices=timed?[.4,.3,.5,.25,.6,.75,.7,.28,.35,.45,.55,.65,.8]:[0];
+  let reason="";
+  for(const [step,span] of choices.flatMap(step=>k==="slide"&&Math.abs(target-n.l)>1?[.28,.5,.38,.65].map(span=>[step,span]):[[step,.28]])){
+   if(k==="slide"){
+    const dir=Math.sign(target-n.l),hops=Math.abs(target-n.l);
+    item.path=Array.from({length:hops},(_,i)=>({l:n.l+(i+1)*dir,t:item.t+step+i*span}));
+    item.end=item.t+step+(hops-1)*span+.25;
+   }else if(timed)item.end=item.t+step;
+   try{chartRules(ns,count(),length(),true)}
+   catch(e){reason=e.message;continue}
+   remember();delete n.kind;delete n.path;delete n.end;
+   if(item.kind)n.kind=item.kind;
+   if(item.end!=null)n.end=item.end;
+   if(item.path)n.path=item.path;
+   refreshList();return;
   }
+  result.textContent=reason.includes("inactive")||reason.includes("lane change")?"That key is turned off here. Try another key.":"No room here. Try a note with more space around it.";
+ }
+ function quickEditor(playing){
+  quick.replaceChildren();
+  if(!getNotes().includes(selected))selected=null;
+  const n=selected;
+  const ready=getNotes().length>=8&&!playing;
+  slides.hidden=auto.hidden=!ready;
+  find("details").hidden=!ready;
+  intro.textContent=playing?"Tap to the beat. Pause to edit.":!getNotes().length?"Press Play & record. Tap to the beat or hold a key for a long note.":ready?"Tap a note to change it or let Add slides pick the notes for you.":"Tap a note to change it. Record eight notes to unlock automatic tools.";
+  if(ready&&count()<2)intro.textContent="Tap a note to change it, or use Auto arrange to add variety.";
+  slides.hidden=!ready||count()<2;
+  quick.hidden=playing||!n;
+  if(!quick.hidden&&count()>1)intro.textContent="Pick the key to slide to. The arrows and timing are automatic.";
+  if(quick.hidden)return;
+  const order=getNotes().slice().sort((a,b)=>a.t-b.t||a.l-b.l),i=order.indexOf(n);
+  index=Math.floor(i/30);
+  const nav=line(quick);
+  button(nav,"‹",()=>selectNote(order[i-1])).disabled=i===0;
+  const label=document.createElement("b");
+  const path=[n,...(n.path||[])].map(p=>keyLabels[p.l]).join(" → ");
+  label.textContent=n.t.toFixed(2)+"s · "+path+" · "+(n.kind||"tap");nav.append(label);
+  button(nav,"›",()=>selectNote(order[i+1])).disabled=i===order.length-1;
+  nav.firstChild.setAttribute("aria-label","Previous note");nav.lastChild.setAttribute("aria-label","Next note");
+  if(count()>1){
+   const targets=line(quick);
+   targets.append("Slide to");
+   for(let l=0;l<count();l++)if(l!==n.l){
+    const b=button(targets,keyLabels[l],()=>convert(n,"slide",l));
+    b.setAttribute("aria-label","Slide to "+keyLabels[l]);b.setAttribute("aria-pressed",String(n.path?.at(-1)?.l===l));
+   }
+  }
+  const kinds=line(quick);kinds.classList.add("nl-kinds");
+  for(const k of ["tap","hold","release","mine","hidden"]){
+   const b=button(kinds,k[0].toUpperCase()+k.slice(1),()=>convert(n,k));
+   b.setAttribute("aria-pressed",String((n.kind||"tap")===k));
+  }
+  const row=line(quick);
+  button(row,"Remove",()=>{selected=null;remove(getNotes(),n)});
+  button(row,"Done",()=>selectNote(null));
+ }
+ bar.onclick=e=>{
+  if(locked())return;
+  const time=length()*e.offsetX/bar.clientWidth,lane=Math.min(count()-1,Math.floor(count()*e.offsetY/bar.clientHeight));
+  let best=null,distance=Infinity;
+  if(x.audio.paused)for(const n of getNotes()){
+   const dx=Math.abs(n.t-time)*bar.clientWidth/length();
+   const score=dx+Math.abs(n.l-lane)*13;
+   if(score<distance&&dx<24){best=n;distance=score}
+  }
+  selectNote(best);
+  if(!best&&x.audio.readyState)x.audio.currentTime=time;
  };
  x.audio.addEventListener("timeupdate",paint);x.audio.addEventListener("loadedmetadata",paint);
  auto.onclick=()=>{
@@ -722,7 +828,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   if(locked()||!x.audio.paused)return;
   const n={t:at(),l:0};if(!editType(n,tool==="smart"?"tap":tool))return;
   const order=getNotes().filter(a=>a.t<n.t||a.t===n.t&&a.l===0).length,page=Math.floor(order/30);
-  append(n);index=page;refreshList();x.list.querySelectorAll(".nl-entry")[order%30]?.scrollIntoView({block:"nearest"});
+  manual.open=true;append(n);index=page;refreshList();x.list.querySelectorAll(".nl-entry")[order%30]?.scrollIntoView({block:"nearest"});
  };
  ["speed","lanes"].forEach((type,i)=>actions.children[i+1].onclick=()=>{
   if(locked()||events.length>=128)return;
@@ -742,7 +848,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const remove=(arr,item)=>{remember();arr.splice(arr.indexOf(item),1);refreshList()};
  function render(){
   const scroll=x.list.scrollTop;
-  const playing=!x.audio.paused;
+  const playing=!x.audio.paused;quickEditor(playing);
   auto.disabled=playing||locked();back.disabled=auto.disabled||!history.length;forward.disabled=auto.disabled||!future.length;paint();
   actions.children[0].disabled=playing||locked();
   if(playing){x.list.replaceChildren();timeline.replaceChildren();return}
@@ -934,7 +1040,7 @@ async function shareCommunityLevel(i,event){
  try{await navigator.clipboard.writeText(url.href);if(button?.isConnected){button.textContent="Link copied!";setTimeout(()=>{if(button.isConnected)button.textContent="Share level";},1800);}}
  catch{window.prompt("Copy this level link:",url.href);}
 }
-function menu(){mode="menu";const indices=collectionIndices();if(!indices.length){showList(true);setCard("COMMUNITY",difficultyFilter||el.communitySearch.value.trim()?"No matching levels.":myLevelsOnly?"No levels yet.":"Be the first to create a song.",difficultyFilter||el.communitySearch.value.trim()?"Try another difficulty or search term.":"Upload your own licensed audio and record a chart. New songs begin unrated (N/A).",[["Create a song",openCreator,true],...(difficultyFilter||el.communitySearch.value.trim()?[["Clear filters",()=>{difficultyFilter="";difficultySort="plays";el.levels.scrollTop=0;el.communitySearch.value="";menu();},false]]:[]),...(myLevelsOnly?[["All community levels",()=>{myLevelsOnly=false;menu();},false]]:[])],null);refresh();return;}if(!indices.includes(chosen))chosen=indices[0];const c=chart(chosen),l=levels[chosen],canResume=resumeFor(chosen),best=saved.best[stateKey(chosen,c)];setCard(l.verified_by?"Verified by: "+l.verified_by:"",stageTitle(chosen),c.notes.some(n=>n.kind)?"Hold through ribbons · Follow the chevrons to switch lanes · ↑ Lift at the end · × Avoid · ? Fades before impact":"",[...(canResume?[["Resume saved run",()=>start(true),true]]:[]),[canResume?"Restart stage":"Play stage",()=>start(false),!canResume],...(c.source==="published"?[["Challenge a player",()=>openDuelLobby(chosen),false]]:[]),...(l.community?[["Share level",event=>shareCommunityLevel(chosen,event),false]]:[]),...(ownsLevel(l)?[["Manage level",()=>openCommunitySpeedEditor(chosen),false]]:l.community&&!l.playerId&&arcadeAccount?[["Link older level",()=>claimOlderLevel(chosen),false]]:[])],best?[["Best accuracy",accuracyText(best.acc),accuracyInk(best.acc)],["Rank",best.rank],["Status",best.clear?"Cleared":"Not cleared"]]:null);refresh();}
+function menu(){mode="menu";const indices=collectionIndices();if(!indices.length){showList(true);setCard("COMMUNITY",difficultyFilter||el.communitySearch.value.trim()?"No matching levels.":myLevelsOnly?"No levels yet.":"Be the first to create a song.",difficultyFilter||el.communitySearch.value.trim()?"Try another difficulty or search term.":"Upload your own licensed audio and record a chart. New songs begin unrated (N/A).",[["Create a song",openCreator,true],...(difficultyFilter||el.communitySearch.value.trim()?[["Clear filters",()=>{difficultyFilter="";difficultySort="plays";el.levels.scrollTop=0;el.communitySearch.value="";menu();},false]]:[]),...(myLevelsOnly?[["All community levels",()=>{myLevelsOnly=false;menu();},false]]:[])],null);refresh();return;}if(!indices.includes(chosen))chosen=indices[0];const c=chart(chosen),l=levels[chosen],canResume=resumeFor(chosen),best=saved.best[stateKey(chosen,c)];setCard(l.verified_by?"Verified by: "+l.verified_by:"",stageTitle(chosen),c.notes.some(n=>n.kind)?"Hold through ribbons · Follow the arrows to switch keys · ↑ Lift at the end · × Avoid · ? Fades before impact":"",[...(canResume?[["Resume saved run",()=>start(true),true]]:[]),[canResume?"Restart stage":"Play stage",()=>start(false),!canResume],...(c.source==="published"?[["Challenge a player",()=>openDuelLobby(chosen),false]]:[]),...(l.community?[["Share level",event=>shareCommunityLevel(chosen,event),false]]:[]),...(ownsLevel(l)?[["Manage level",()=>openCommunitySpeedEditor(chosen),false]]:l.community&&!l.playerId&&arcadeAccount?[["Link older level",()=>claimOlderLevel(chosen),false]]:[])],best?[["Best accuracy",accuracyText(best.acc),accuracyInk(best.acc)],["Rank",best.rank],["Status",best.clear?"Cleared":"Not cleared"]]:null);refresh();}
 el.home.onclick=()=>{if(!accountBusy)home();};el.play.onclick=()=>{collection="official";run=null;showList(true);menu();const current=el.levels.querySelector('[aria-current="true"]');if(current&&!compactPicker.matches){const a=current.getBoundingClientRect(),b=el.levels.getBoundingClientRect();if(a.top<b.top)el.levels.scrollTop+=a.top-b.top;else if(a.bottom>b.bottom)el.levels.scrollTop+=a.bottom-b.bottom;}fitOnScreen();};el.community.onclick=async()=>{collection="community";difficultySort="plays";showList(true);myLevelsOnly=false;difficultyFilter="";el.communitySearch.value="";run=null;loading=true;refresh();try{await loadCommunity();}catch(e){el.status.textContent=e.message;}finally{loading=false;menu();fitOnScreen();}};el.communitySearch.oninput=()=>{showList(true);menu();};el.difficultySort.onchange=()=>{difficultySort=el.difficultySort.value;showList(true);menu();};el.createChart.onclick=openCreator;el.editChart.onclick=()=>openCommunitySpeedEditor(chosen);el.myLevels.onclick=()=>{if(!accountRequired())return;myLevelsOnly=!myLevelsOnly;showList(true);menu();};el.settings.onclick=el.settingsTop.onclick=()=>{
  if(loading||duelLive||accountBusy)return;
  if(mode==="playing")pause();
@@ -1237,7 +1343,7 @@ function openCommunitySpeedEditor(i){
  if(loading||!accountRequired()||!ownsLevel(levels[i]))return;
  if(editorCleanup)editorCleanup();
  const l=levels[i],root=el.editor;mode="creator";run=null;
- root.innerHTML='<div class="na-kicker">COMMUNITY / EDIT LEVEL</div><h3 data-e="title"></h3><p>Manage your published level. Edit its name, notes or scroll speed using the original audio. Changing notes resets difficulty to N/A for admin review.</p><div class="na-create-fields"><label>Level name<input data-e="name" maxlength="100" required></label><label>Note scroll speed — <output data-e="speedValue">1.00×</output><input data-e="speed" type="range" min="0.75" max="2.5" step="0.05" value="1"></label><button data-e="reset" type="button">Reset speed to 1×</button></div><details data-e="recovery"><summary>Recovery / transfer to another device</summary><label>Creator recovery code<input data-e="code" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Paste your recovery code"></label><div class="na-create-actions"><button data-e="copy" type="button">Copy recovery code</button><button data-e="show" type="button">Show code</button></div></details><h4>Chart editor</h4><audio data-e="audio" controls preload="metadata"></audio><div class="na-create-actions"><button data-e="record" type="button">Play &amp; record</button><button data-e="pause" type="button">Pause</button><button data-e="clear" type="button">Clear notes</button><button data-e="restore" type="button">Restore saved notes</button></div><div data-e="pads" class="na-create-actions"></div><p data-e="count"></p><div class="na-create-actions"><button data-e="prev" type="button">Previous notes</button><button data-e="next" type="button">Next notes</button></div><div data-e="list" class="na-create-list"></div><div data-e="captcha" hidden></div><p data-e="status" role="status"></p><div class="na-create-actions"><button data-e="save" class="na-primary" type="button">Save changes</button><button data-e="back" type="button">Back to community</button><button data-e="delete" class="na-delete-level" type="button">Delete level</button></div>';
+ root.innerHTML='<div class="na-kicker">COMMUNITY / EDIT LEVEL</div><h3 data-e="title"></h3><p>Changing notes resets the rating for review.</p><div class="na-create-fields"><label>Level name<input data-e="name" maxlength="100" required></label><label>Note scroll speed — <output data-e="speedValue">1.00×</output><input data-e="speed" type="range" min="0.75" max="2.5" step="0.05" value="1"></label><button data-e="reset" type="button">Reset speed to 1×</button></div><details data-e="recovery"><summary>Recovery / transfer to another device</summary><label>Creator recovery code<input data-e="code" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Paste your recovery code"></label><div class="na-create-actions"><button data-e="copy" type="button">Copy recovery code</button><button data-e="show" type="button">Show code</button></div></details><h4>Chart editor</h4><audio data-e="audio" controls preload="metadata"></audio><div class="na-create-actions"><button data-e="record" type="button">Play &amp; record</button><button data-e="pause" type="button">Pause</button><button data-e="clear" type="button">Clear notes</button><button data-e="restore" type="button">Restore saved notes</button></div><div data-e="pads" class="na-create-actions"></div><p data-e="count"></p><div class="na-create-actions"><button data-e="prev" type="button">Previous notes</button><button data-e="next" type="button">Next notes</button></div><div data-e="list" class="na-create-list"></div><div data-e="captcha" hidden></div><p data-e="status" role="status"></p><div class="na-create-actions"><button data-e="save" class="na-primary" type="button">Save changes</button><button data-e="back" type="button">Back to community</button><button data-e="delete" class="na-delete-level" type="button">Delete level</button></div>';
  const x={};root.querySelectorAll("[data-e]").forEach(n=>x[n.dataset.e]=n);
  x.title.textContent=stageTitle(i);x.name.value=stageTitle(i);x.speed.value=String(l.scrollSpeed||1);x.code.value=getCommunityEditCode(l.rowId);wireSpeedSlider(x.speed,x.speedValue,x.reset);x.recovery.open=!l.playerId&&!x.code.value;x.recovery.hidden=!!l.playerId;let busy=false,dead=false,recording=false,audioUrl="",page=0;let base=structuredClone(chart(i).notes),notes=structuredClone(base);const duration=chart(i).duration;const sorted=()=>studio.pack();const changed=()=>JSON.stringify(sorted())!==JSON.stringify(base);
  x.status.textContent=l.playerId===arcadeAccount.id?"Signed in as the creator. Edit freely.":l.playerId?"Only @"+l.creator+" can edit this level.":x.code.value?"Your creator access is saved on this device. Just move the slider and save.":"This device does not have creator access. Paste your recovery code below, or ask an admin to restore access for an older level.";
@@ -1261,7 +1367,7 @@ function openCommunitySpeedEditor(i){
  x.delete.onclick=async()=>{if(busy||!ownsLevel(l))return;if(!confirm("Permanently delete "+stageTitle(i)+" and its audio? This cannot be undone."))return;pause();busy=true;loading=true;for(const b of root.querySelectorAll("button,input,select"))b.disabled=true;try{const result=await communityManage({action:"delete",id:l.rowId.slice(10)});if(!result.deleted||result.id!==l.rowId.slice(10))throw Error("Delete could not be verified.");l.removed=true;if(saved.resume?.levelId===l.rowId){saved.resume=null;save();}editorCleanup();editorCleanup=null;chosen=collectionIndices()[0]??0;loading=false;menu();showList();}catch(e){x.status.textContent=e.message||"Delete failed."; }finally{busy=false;loading=false;if(!dead){for(const b of root.querySelectorAll("button,input,select"))b.disabled=false;renderNotes();refresh();}}};
  refresh();fitOnScreen();
 }
-function openCreator(){if(loading)return;if(!accountRequired())return;if(editorCleanup)editorCleanup();mode="creator";run=null;const root=el.editor;root.innerHTML='<div class="na-kicker">COMMUNITY / CHART STUDIO</div><h3>Create your song</h3><p>Choose an MP3 or WAV you have permission to share. Choose a tool and record with your keys or pads. Pause to edit times in seconds.</p><div class="na-create-fields"><label>Song title<input data-c="title" maxlength="100" placeholder="Track name"></label><label>Creator username<input data-c="creator" readonly></label><label>Number of keys<select data-c="count"><option>1</option><option>2</option><option>3</option><option>4</option></select></label><label>Note scroll speed — <output data-c="speedValue">1.00×</output><input data-c="speed" type="range" min="0.75" max="2.5" step="0.05" value="1"><button data-c="resetSpeed" type="button">Reset speed to 1×</button></label><label>MP3 up to 6 MB or WAV up to 200 MB (8–240 seconds)<input data-c="file" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav"></label></div><audio data-c="audio" controls preload="metadata"></audio><div class="na-create-actions"><button data-c="record" type="button">Play &amp; record</button><button data-c="pause" type="button">Pause</button><button data-c="undo" type="button">Undo last tap</button><button data-c="clear" type="button">Clear chart</button></div><div data-c="pads" class="na-create-actions"></div><p data-c="stats">0 notes</p><div data-c="list" class="na-create-list"></div><label class="na-create-rights"><input data-c="rights" type="checkbox"> I own this audio or have permission to publish it publicly.</label><div data-c="captcha"></div><p data-c="status" role="status"></p><div class="na-create-actions"><button class="na-primary" data-c="upload" type="button">Publish community song</button><button data-c="back" type="button">Back to community</button></div>';const x={};root.querySelectorAll("[data-c]").forEach(n=>x[n.dataset.c]=n);x.creator.value=arcadeAccount.username;wireSpeedSlider(x.speed,x.speedValue,x.resetSpeed);let file=null,url="",notes=[],recording=false,busy=false,dead=false;const status=t=>{x.status.textContent=t;if(t&&!dead)x.status.scrollIntoView({block:"nearest",behavior:"auto"});};const count=()=>Number(x.count.value);const drawNotes=()=>{x.stats.textContent=notes.length+" / 3000 notes · "+(Number.isFinite(x.audio.duration)?x.audio.duration.toFixed(1)+" seconds":"Choose audio");studio.render()};
+function openCreator(){if(loading)return;if(!accountRequired())return;if(editorCleanup)editorCleanup();mode="creator";run=null;const root=el.editor;root.innerHTML='<div class="na-kicker">COMMUNITY / CHART STUDIO</div><h3>Create your song</h3><p>Choose an MP3 or WAV you have permission to share. Choose a song, then tap the keys or pads to the beat.</p><div class="na-create-fields"><label>Song title<input data-c="title" maxlength="100" placeholder="Track name"></label><label>Creator username<input data-c="creator" readonly></label><label>Number of keys<select data-c="count"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label><label>Note scroll speed — <output data-c="speedValue">1.00×</output><input data-c="speed" type="range" min="0.75" max="2.5" step="0.05" value="1"><button data-c="resetSpeed" type="button">Reset speed to 1×</button></label><label>MP3 up to 6 MB or WAV up to 200 MB (8–240 seconds)<input data-c="file" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav"></label></div><audio data-c="audio" controls preload="metadata"></audio><div class="na-create-actions"><button data-c="record" type="button">Play &amp; record</button><button data-c="pause" type="button">Pause</button><button data-c="undo" type="button">Undo last tap</button><button data-c="clear" type="button">Clear chart</button></div><div data-c="pads" class="na-create-actions"></div><p data-c="stats">0 notes</p><div data-c="list" class="na-create-list"></div><label class="na-create-rights"><input data-c="rights" type="checkbox"> I own this audio or have permission to publish it publicly.</label><div data-c="captcha"></div><p data-c="status" role="status"></p><div class="na-create-actions"><button class="na-primary" data-c="upload" type="button">Publish community song</button><button data-c="back" type="button">Back to community</button></div>';const x={};root.querySelectorAll("[data-c]").forEach(n=>x[n.dataset.c]=n);x.creator.value=arcadeAccount.username;wireSpeedSlider(x.speed,x.speedValue,x.resetSpeed);let file=null,url="",notes=[],recording=false,busy=false,dead=false;const status=t=>{x.status.textContent=t;if(t&&!dead)x.status.scrollIntoView({block:"nearest",behavior:"auto"});};const count=()=>Number(x.count.value);const drawNotes=()=>{x.stats.textContent=notes.length+" / 3000 notes · "+(Number.isFinite(x.audio.duration)?x.audio.duration.toFixed(1)+" seconds":"Choose audio");studio.render()};
  const studio=chartStudio(x,()=>notes,count,drawNotes,()=>busy||dead);
  const pads=studio.pads,pause=()=>{recording=false;x.audio.pause();x.count.disabled=busy;drawNotes()};
  x.file.onchange=async()=>{
