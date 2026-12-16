@@ -1720,41 +1720,78 @@ function drawDuel(t){
  const H=fitCanvas(),W=boardWidth,c=run.chart,l=levels[chosen],m=duelMatch;
  beginFrame();
 
- const teamMode=m?.format>=3,mid=teamMode?0:100,gap=12,pad=12,fieldW=teamMode?(W-2*pad-(m.format-1)*gap)/m.format:(W-mid-2*gap-2*pad)/2,top=104,bottom=H-38,hit=bottom-62,look=1.55/(l.scrollSpeed||1),speed=(hit-top)/look;
+ const teamMode=m?.format>=3,count=teamMode?m.format:2,gap=12,pad=12;
+ const dir=saved.scrollDirection,vertical=dir==="up"||dir==="down",fromEnd=dir==="down"||dir==="right";
+ const size=saved.noteSize/100,look=1.55/(l.scrollSpeed||1);
+ // Stack sideways fields so every player has room to see upcoming notes.
+ const fieldW=vertical?(W-2*pad-(count-1)*gap-(teamMode?0:112))/count:W-2*pad-224;
+ const fieldH=vertical?H-142:(H-38-pad-(count-1)*gap)/count;
+ const pitch=(vertical?fieldW:fieldH)/l.keyCount;
+ const across=Math.min(vertical?136:68,(pitch-6)/size),depth=Math.min(50,across);
+ const inset=34+depth*size/2,speed=((vertical?fieldH:fieldW)-inset)/look;
  const localAcc=run.resolved||run.offbeat?accuracy(run,run.resolved):1,other=m?.other_state||{},otherAcc=other.resolved===0&&Number(other.accuracy)===0?1:Number(other.accuracy??1),progress=clamp(t/c.duration,0,1);
  let firstVisible=0,limit=c.notes.length;
  while(firstVisible<limit){
   const mid=(firstVisible+limit)>>>1;
   if(c.notes[mid].t-t<-.18)firstVisible=mid+1;else limit=mid;
  }
- const drawSide=(x,name,acc,remote,done,color,role=remote?"OPPONENT":"YOU")=>{
-  rr(x,12,fieldW,80,12,"#202020","#ffffff24");text(name.length>(teamMode?17:24)?name.slice(0,teamMode?15:22)+"…":name,x+14,33,teamMode?13:16,color,"left",800);text((100*acc).toFixed(2)+"%",x+14,65,teamMode?26:32,accuracyInk(acc),"left",850);text(role,x+fieldW-12,65,teamMode?10:11,"#b4b4b4","right",750);
-  rr(x,top,fieldW,bottom-top,12,"#171717","#ffffff2a");ctx.save();ctx.beginPath();ctx.rect(x,top,fieldW,bottom-top);ctx.clip();
-  const laneW=fieldW/l.keyCount,center=i=>x+laneW*(i+.5);
-  for(let i=0;i<l.keyCount;i++){ctx.fillStyle=run.special&&i>=run.special.lanes(t)?"#242424":!remote&&keys[i].classList.contains("na-pressed")?color+"26":"#040404";ctx.fillRect(x+i*laneW,top,laneW,bottom-top);ctx.strokeStyle="#ffffff17";ctx.strokeRect(x+i*laneW,top,laneW,bottom-top);const w=Math.min(114,laneW-8);
-   noteGlyph(center(i),hit,w*100/saved.noteSize,46*100/saved.noteSize,color+"15",color);
+ const drawSide=(slot,name,acc,remote,done,color,role=remote?"OPPONENT":"YOU")=>{
+  const x=vertical?pad+slot*(fieldW+gap+(teamMode?0:112)):pad+224;
+  const top=vertical?104:pad+slot*(fieldH+gap);
+  const hx=vertical?x:pad,hy=vertical?12:top,hw=vertical?fieldW:212,compact=teamMode||!vertical;
+  rr(hx,hy,hw,vertical?80:fieldH,12,"#202020","#ffffff24");
+  text(name.length>(compact?17:24)?name.slice(0,compact?15:22)+"…":name,hx+14,hy+21,compact?13:16,color,"left",800);
+  text((100*acc).toFixed(2)+"%",hx+14,hy+53,compact?26:32,accuracyInk(acc),"left",850);
+  text(role,hx+hw-12,hy+53,compact?10:11,"#b4b4b4","right",750);
+  rr(x,top,fieldW,fieldH,12,"#171717","#ffffff2a");
+  ctx.save();ctx.beginPath();ctx.rect(x,top,fieldW,fieldH);ctx.clip();
+  const start=vertical?top:x,length=vertical?fieldH:fieldW;
+  const hit=start+(fromEnd?length-inset:inset),label=start+(fromEnd?length-16:16);
+  const center=i=>(vertical?x:top)+pitch*(i+.5);
+  const coords=(lane,d)=>{
+   const pos=hit+(fromEnd?-1:1)*d*speed;
+   return vertical?[center(lane),pos]:[pos,center(lane)];
+  };
+  for(let i=0;i<l.keyCount;i++){
+   const lane=vertical?[x+i*pitch,top,pitch,fieldH]:[x,top+i*pitch,fieldW,pitch];
+   ctx.fillStyle=run.special&&i>=run.special.lanes(t)?"#242424":!remote&&keys[i].classList.contains("na-pressed")?color+"26":"#040404";
+   ctx.fillRect(...lane);ctx.strokeStyle="#ffffff17";ctx.strokeRect(...lane);
+   noteGlyph(...coords(i,0),vertical?across:depth,vertical?depth:across,color+"15",color);
   }
-  ctx.fillStyle=color;ctx.fillRect(x,hit-1,fieldW,2);
-  const across=Math.min(108,(laneW-12)*100/saved.noteSize),depth=38;
-  if(run.special)drawSpecial(t,(lane,d)=>[center(lane),hit-d*speed],done,true,across,depth,remote);else for(let i=firstVisible;i<c.notes.length;i++){
+  ctx.fillStyle=color;
+  if(vertical)ctx.fillRect(x,hit-1,fieldW,2);else ctx.fillRect(hit-1,top,2,fieldH);
+  // Keep the solo 42:50 note-to-receiver ratio even when the lane caps the size.
+  const w=across*.84,h=depth*.84;
+  if(run.special)drawSpecial(t,coords,done,vertical,w,h,remote);else for(let i=firstVisible;i<c.notes.length;i++){
    const n=c.notes[i],d=n.t-t;if(d>look+.15)break;if(d<-.18||done?.[i])continue;
-   noteGlyph(center(n.l),hit-d*speed,across,depth,Math.abs(d)<.045?color:"#f8f8f8","#080808");
+   noteGlyph(...coords(n.l,d),vertical?w:h,vertical?h:w,Math.abs(d)<.045?color:"#f8f8f8","#080808");
   }
-  for(let i=0;i<l.keyCount;i++)text(remote?String(i+1):keyLabels[i],center(i),bottom-19,15,"#fff","center",800);
-  if(!remote&&judgement.until>t){rr(x+fieldW/2-65,hit-100,130,30,7,"#171717de");text(judgement.text,x+fieldW/2,hit-85,16,judgement.text==="MISS"?warningRed:judgement.text==="OFF BEAT"?"#b7b7b7":color,"center",850);}
-  if(!remote&&t>=0)drawStreak(x+fieldW/2,top+85,fieldW,bottom-top,t,run.combo);
+  for(let i=0;i<l.keyCount;i++)text(remote?String(i+1):keyLabels[i],vertical?center(i):label,vertical?label:center(i),15,"#fff","center",800);
   ctx.restore();
+  if(!remote&&t>=0){
+   if(vertical)drawStreak(x+fieldW/2,top+(fromEnd?85:fieldH-85),fieldW,fieldH,t,run.combo);
+   else drawStreak(hx+hw/2,hy+70+(fieldH-70)*.42,hw,fieldH-70,t,run.combo);
+  }
  };
+ const placement=vertical?saved.verticalPlacement:saved.horizontalPlacement;
+ const localSlot=placement==="right"||placement==="bottom"?count-1:placement==="center"?Math.floor((count-1)/2):0;
  if(teamMode){
-  const players=m.players||[];
-  players.forEach((player,i)=>{const isMe=player.me,ally=player.team===m.my_team,state=player.state||{},acc=isMe?localAcc:player.final!=null?Number(player.final):Number(state.accuracy??1);drawSide(pad+i*(fieldW+gap),"@"+player.username,acc,!isMe,isMe?run.done:state.done,ally?"#ffffff":m.format===3&&player.team===3?"#999999":"#cccccc",isMe?"YOU":ally?"ALLY":"RIVAL");});
-  rr(pad,H-22,W-pad*2,7,3,"#383838");rr(pad,H-22,(W-pad*2)*progress,7,3,"#ffffff");
-  if(t<-.55){rr(W/2-72,H/2-36,144,72,12,"#171717ee","#ffffff24");text(Math.max(1,Math.ceil(-t)),W/2,H/2,44,"#fff","center",850);}return;
+  let next=0;
+  for(const player of m.players||[]){
+   const isMe=player.me,ally=player.team===m.my_team,state=player.state||{};
+   const acc=isMe?localAcc:player.final!=null?Number(player.final):Number(state.accuracy??1);
+   if(next===localSlot)next++;
+   drawSide(isMe?localSlot:next++,"@"+player.username,acc,!isMe,isMe?run.done:state.done,ally?"#ffffff":m.format===3&&player.team===3?"#999999":"#cccccc",isMe?"YOU":ally?"ALLY":"RIVAL");
+  }
+ }else{
+  drawSide(localSlot,"@"+(arcadeAccount?.username||"you"),localAcc,false,run.done,"#ffffff");
+  drawSide(1-localSlot,"@"+(m?.opponent||"opponent"),otherAcc,true,other.done,"#ffffff");
+  const cx=vertical?W/2:pad+106,cy=vertical?H/2:pad+(1-localSlot)*(fieldH+gap)+fieldH/2;
+  text("VS",cx,cy-20,28,"#fff","center",850);
+  text(localAcc>otherAcc?"YOU LEAD":localAcc<otherAcc?"RIVAL LEADS":"TIED",cx,cy+16,10,"#ffffff","center",800);
+  text(Math.max(0,Math.floor(t))+" / "+Math.round(c.duration)+"s",cx,vertical?H-83:cy+50,11,"#bbb","center",700);
  }
- drawSide(pad,"@"+(arcadeAccount?.username||"you"),localAcc,false,run.done,"#ffffff");drawSide(W-pad-fieldW,"@"+(m?.opponent||"opponent"),otherAcc,true,other.done,"#ffffff");
- const cx=W/2;text("VS",cx,H/2-20,28,"#fff","center",850);text(localAcc>otherAcc?"YOU LEAD":localAcc<otherAcc?"RIVAL LEADS":"TIED",cx,H/2+16,10,"#ffffff","center",800);
-
- text(Math.max(0,Math.floor(t))+" / "+Math.round(c.duration)+"s",cx,H-83,11,"#bbb","center",700);rr(pad,H-22,W-pad*2,7,3,"#383838");rr(pad,H-22,(W-pad*2)*progress,7,3,"#ffffff");
+ rr(pad,H-22,W-pad*2,7,3,"#383838");rr(pad,H-22,(W-pad*2)*progress,7,3,"#ffffff");
  if(t<-.55){rr(W/2-72,H/2-36,144,72,12,"#171717ee","#ffffff24");text(Math.max(1,Math.ceil(-t)),W/2,H/2,44,"#fff","center",850);}
 }
 let communityRefreshBusy=false;const communityRefreshTimer=setInterval(async()=>{if(!section.isConnected){clearInterval(communityRefreshTimer);return;}if(mode!=="menu"||collection!=="community"||loading||communityRefreshBusy||document.hidden)return;communityRefreshBusy=true;try{await loadCommunity();if(mode==="menu"&&collection==="community"&&!loading)menu();}catch{}finally{communityRefreshBusy=false;}},60000);
