@@ -115,6 +115,7 @@ function noteWarning(notes){
   const t=Math.round(n.t*1e6), lane=lanes[n.l];
   if(t-lane[lane.length-1]<35000)return "Keep notes on one lane at least 35 ms apart near "+n.t.toFixed(2)+"s.";
   if(t-lane[lane.length-18]<1000000||t-times[times.length-36]<1000000)return "Too many notes near "+n.t.toFixed(2)+"s. Limit each second to 36 notes total and 18 per lane.";
+  if(t-times[times.length-120]<5000000||t-times[times.length-220]<10000000||t-lane[lane.length-70]<5000000)return "Sustained spam near "+n.t.toFixed(2)+"s. Allow up to 120 notes in 5 seconds, 70 per lane, and 220 total in 10 seconds.";
   lane.push(t);times.push(t);
  }
  return "";
