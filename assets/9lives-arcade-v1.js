@@ -209,12 +209,14 @@ function resolveSpecial(i,t,delta,lane){
  run.special.pending.delete(i);
  if(delta>win+1e-9)miss(i,t);else award(i,t,delta,lane,win);
 }
+// Slides judge the attack once. Transfers are required but don't lower its grade.
+const SLIDE_WINDOW=.18,SLIDE_TAIL=.20;
 function advanceSpecial(t,win){
  const a=run.special,ns=run.chart.notes;
  for(const [i,h] of a.pending){
   const n=ns[i],p=n.path?.[h.step];
   if(p){
-   if(t>p.t+win||h.lift!=null&&t-h.lift>.085)resolveSpecial(i,t,Infinity,h.l);
+   if(t>p.t+SLIDE_WINDOW+1e-9)resolveSpecial(i,t,Infinity,h.l);
   }else if(n.kind==="release"){
    if(t>n.end+win)resolveSpecial(i,t,Infinity,h.l);
   }else if(t>=n.end)resolveSpecial(i,t,h.delta,h.l);
@@ -234,16 +236,17 @@ function specialDown(lane,t,win){
  advanceSpecial(t,win);
  if(lane>=a.lanes(t)||a.pressed.has(lane))return;
  a.pressed.add(lane);
- for(const [i,h] of a.pending){
-  const p=ns[i].path?.[h.step];
-  if(p?.l===lane&&Math.abs(t-p.t)<=win+1e-9){
-   h.l=lane;h.step++;h.lift=null;h.delta=Math.max(h.delta,Math.abs(t-p.t));return;
-  }
- }
  let index=-1,d=Infinity;
  for(let i=run.head;i<ns.length&&ns[i].t<=t+win+1e-9;i++){
   const n=ns[i],err=Math.abs(n.t-t);
   if(n.l===lane&&!a.pending.has(i)&&!run.done[i]&&err<=win+1e-9&&err<d){index=i;d=err}
+ }
+ // A nearby ordinary note keeps its own hit window.
+ if(index<0)for(const [i,h] of a.pending){
+  const p=ns[i].path?.[h.step];
+  if(p?.l!==lane||Math.abs(t-p.t)>SLIDE_WINDOW+1e-9)continue;
+  h.l=lane;h.step++;h.lift=null;
+  judgement={text:"HOLD",until:t+.25,lane};return;
  }
  if(index<0){
   if(t>=run.startOffset){run.offbeat++;run.combo=0;judgement={text:"OFF BEAT",until:t+.45,lane}}
@@ -261,9 +264,30 @@ function liftLane(lane,t=now(),cancel=false){
  for(const [i,h] of a.pending){
   if(h.l!==lane)continue;
   const n=run.chart.notes[i],p=n.path?.[h.step];
-  if(!cancel&&p&&Math.abs(t-p.t)<=w){h.lift=t;continue}
+  if(!cancel&&n.kind==="slide"){
+   if(p&&t>=p.t-SLIDE_WINDOW-1e-9){h.lift=t;continue}
+   if(!p&&t>=n.end-SLIDE_TAIL-1e-9){resolveSpecial(i,t,h.delta,lane);continue}
+  }
   const err=cancel||p?Infinity:n.kind==="release"?Math.abs(n.end-t):Math.max(0,n.end-t);
   resolveSpecial(i,t,Math.max(err,h.delta),lane);
+ }
+}
+function dragSlide(e){
+ if(mode!=="playing"||!run?.special)return;
+ const pad=pointerPads.get(e.pointerId);
+ if(!pad||pad.lanes.length!==1)return;
+ const old=pad.lanes[0],t=now();
+ for(const [i,h] of run.special.pending){
+  if(h.l!==old)continue;
+  const p=run.chart.notes[i].path?.[h.step];
+  if(!p||Math.abs(p.t-t)>SLIDE_WINDOW||run.special.pressed.has(p.l))return;
+  const box=keys[p.l].getBoundingClientRect();
+  if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)return;
+  hit(p.l,t);
+  if(h.l!==p.l)return;
+  pad.lanes=[p.l];syncTouchVisuals();
+  if(!keys[old].classList.contains("na-pressed"))liftLane(old,t);
+  return;
  }
 }
 function dropPointer(e){
@@ -337,7 +361,8 @@ function drawSpecial(t,coords,done,vertical,across,depth,remote=false){
    plate(ex,ey,n.kind==="release"?"lift":"end");
    for(let j=1;j<steps.length;j++){
     const p=steps[j];
-    if(p.t>=t)plate(...xy(p.l,p.t),Math.sign(p.l-steps[j-1].l));
+    if(held&&j<=held.step)continue;
+    if(p.t>=t||held&&j===held.step+1)plate(...xy(p.l,Math.max(p.t,t)),Math.sign(p.l-steps[j-1].l));
    }
    const current=held?held.step:0;
    const mark=steps[current+1]?Math.sign(steps[current+1].l-steps[current].l):"hold";
@@ -1088,7 +1113,7 @@ el.spotify.hidden=emptyList||c.source==="published"||!l.song;
 el.track.hidden=emptyList||l.community;
 el.track.parentElement.hidden=el.track.hidden&&el.spotify.hidden;
 el.track.textContent=el.track.hidden?"":c.source==="published"?"Official chart • "+published.get(chosen).name:"Original arcade mix • "+l.bpm+" BPM";
-keys.forEach((b,i)=>{b.style.opacity="";b.hidden=i>=l.keyCount;b.disabled=i>=l.keyCount;b.classList.remove("na-pressed");});el.homeScreen.hidden=mode!=="home";el.picker.hidden=mode!=="menu";el.options.hidden=mode!=="settings";el.gameScreen.hidden=!["playing","paused","result"].includes(mode);el.home.hidden=mode==="home";el.home.disabled=loading;el.play.disabled=loading;el.settings.disabled=loading;el.community.disabled=loading;el.createChart.disabled=loading;el.editChart.disabled=loading||!ownsLevel(l);el.editChart.hidden=!indices.length||!ownsLevel(l);el.myLevels.textContent=myLevelsOnly?"All community levels":"My levels";el.myLevels.setAttribute("aria-pressed",String(myLevelsOnly));el.myLevels.disabled=loading;el.continueRun.hidden=!levels.some((_,i)=>resumeFor(i));el.continueRun.disabled=loading;el.pause.hidden=mode!=="playing"||!!duelLive;el.restart.hidden=mode!=="playing"||!!duelLive;el.pause.disabled=mode!=="playing";el.restart.disabled=mode!=="playing"||loading;el.sync.disabled=mode==="playing";el.pause.textContent="Pause";showPerformance();pointerPads.clear();heldKeys.clear();el.chord.classList.remove("na-pressed");updateBindingUI();updateTouchLayout();}
+keys.forEach((b,i)=>{b.style.opacity="";b.style.outline="";b.hidden=i>=l.keyCount;b.disabled=i>=l.keyCount;b.classList.remove("na-pressed");});el.homeScreen.hidden=mode!=="home";el.picker.hidden=mode!=="menu";el.options.hidden=mode!=="settings";el.gameScreen.hidden=!["playing","paused","result"].includes(mode);el.home.hidden=mode==="home";el.home.disabled=loading;el.play.disabled=loading;el.settings.disabled=loading;el.community.disabled=loading;el.createChart.disabled=loading;el.editChart.disabled=loading||!ownsLevel(l);el.editChart.hidden=!indices.length||!ownsLevel(l);el.myLevels.textContent=myLevelsOnly?"All community levels":"My levels";el.myLevels.setAttribute("aria-pressed",String(myLevelsOnly));el.myLevels.disabled=loading;el.continueRun.hidden=!levels.some((_,i)=>resumeFor(i));el.continueRun.disabled=loading;el.pause.hidden=mode!=="playing"||!!duelLive;el.restart.hidden=mode!=="playing"||!!duelLive;el.pause.disabled=mode!=="playing";el.restart.disabled=mode!=="playing"||loading;el.sync.disabled=mode==="playing";el.pause.textContent="Pause";showPerformance();pointerPads.clear();heldKeys.clear();el.chord.classList.remove("na-pressed");updateBindingUI();updateTouchLayout();}
 // Fit the longest word to the actual picker width, preserving the normal size for short titles.
 function fitSongTitle(){
  const h=el.detail.querySelector(".na-card h3");
@@ -1129,7 +1154,7 @@ async function shareCommunityLevel(i,event){
  try{await navigator.clipboard.writeText(url.href);if(button?.isConnected){button.textContent="Link copied!";setTimeout(()=>{if(button.isConnected)button.textContent="Share level";},1800);}}
  catch{window.prompt("Copy this level link:",url.href);}
 }
-function menu(){mode="menu";const indices=collectionIndices();if(!indices.length){showList(true);setCard("COMMUNITY",difficultyFilter||el.communitySearch.value.trim()?"No matching levels.":myLevelsOnly?"No levels yet.":"Be the first to create a song.",difficultyFilter||el.communitySearch.value.trim()?"Try another difficulty or search term.":"Upload your own licensed audio and record a chart. New songs begin unrated (N/A).",[["Create a song",openCreator,true],...(difficultyFilter||el.communitySearch.value.trim()?[["Clear filters",()=>{difficultyFilter="";difficultySort="plays";el.levels.scrollTop=0;el.communitySearch.value="";menu();},false]]:[]),...(myLevelsOnly?[["All community levels",()=>{myLevelsOnly=false;menu();},false]]:[])],null);refresh();return;}if(!indices.includes(chosen))chosen=indices[0];const c=chart(chosen),l=levels[chosen],canResume=resumeFor(chosen),best=saved.best[stateKey(chosen,c)];setCard(l.verified_by?"Verified by: "+l.verified_by:"",stageTitle(chosen),c.notes.some(n=>n.kind)?"Hold through ribbons · Follow the arrows to switch keys · ↑ Lift at the end · × Avoid · ? Fades before impact":"",[...(canResume?[["Resume saved run",()=>start(true),true]]:[]),[canResume?"Restart stage":"Play stage",()=>start(false),!canResume],...(c.source==="published"?[["Challenge a player",()=>openDuelLobby(chosen),false]]:[]),...(l.community?[["Share level",event=>shareCommunityLevel(chosen,event),false]]:[]),...(ownsLevel(l)?[["Manage level",()=>openCommunitySpeedEditor(chosen),false]]:l.community&&!l.playerId&&arcadeAccount?[["Link older level",()=>claimOlderLevel(chosen),false]]:[])],best?[["Best accuracy",accuracyText(best.acc),accuracyInk(best.acc)],["Rank",best.rank],["Status",best.clear?"Cleared":"Not cleared"]]:null);refresh();}
+function menu(){mode="menu";const indices=collectionIndices();if(!indices.length){showList(true);setCard("COMMUNITY",difficultyFilter||el.communitySearch.value.trim()?"No matching levels.":myLevelsOnly?"No levels yet.":"Be the first to create a song.",difficultyFilter||el.communitySearch.value.trim()?"Try another difficulty or search term.":"Upload your own licensed audio and record a chart. New songs begin unrated (N/A).",[["Create a song",openCreator,true],...(difficultyFilter||el.communitySearch.value.trim()?[["Clear filters",()=>{difficultyFilter="";difficultySort="plays";el.levels.scrollTop=0;el.communitySearch.value="";menu();},false]]:[]),...(myLevelsOnly?[["All community levels",()=>{myLevelsOnly=false;menu();},false]]:[])],null);refresh();return;}if(!indices.includes(chosen))chosen=indices[0];const c=chart(chosen),l=levels[chosen],canResume=resumeFor(chosen),best=saved.best[stateKey(chosen,c)];setCard(l.verified_by?"Verified by: "+l.verified_by:"",stageTitle(chosen),c.notes.some(n=>n.kind)?"Slide to the outlined key. Hold the last key until the ribbon ends. Only ↑ needs a timed lift. · × Avoid · ? Fades":"",[...(canResume?[["Resume saved run",()=>start(true),true]]:[]),[canResume?"Restart stage":"Play stage",()=>start(false),!canResume],...(c.source==="published"?[["Challenge a player",()=>openDuelLobby(chosen),false]]:[]),...(l.community?[["Share level",event=>shareCommunityLevel(chosen,event),false]]:[]),...(ownsLevel(l)?[["Manage level",()=>openCommunitySpeedEditor(chosen),false]]:l.community&&!l.playerId&&arcadeAccount?[["Link older level",()=>claimOlderLevel(chosen),false]]:[])],best?[["Best accuracy",accuracyText(best.acc),accuracyInk(best.acc)],["Rank",best.rank],["Status",best.clear?"Cleared":"Not cleared"]]:null);refresh();}
 el.home.onclick=()=>{if(!accountBusy)home();};el.play.onclick=()=>{collection="official";run=null;showList(true);menu();const current=el.levels.querySelector('[aria-current="true"]');if(current&&!compactPicker.matches){const a=current.getBoundingClientRect(),b=el.levels.getBoundingClientRect();if(a.top<b.top)el.levels.scrollTop+=a.top-b.top;else if(a.bottom>b.bottom)el.levels.scrollTop+=a.bottom-b.bottom;}fitOnScreen();};el.community.onclick=async()=>{collection="community";difficultySort="plays";showList(true);myLevelsOnly=false;difficultyFilter="";el.communitySearch.value="";run=null;loading=true;refresh();try{await loadCommunity();}catch(e){el.status.textContent=e.message;}finally{loading=false;menu();fitOnScreen();}};el.communitySearch.oninput=()=>{showList(true);menu();};el.difficultySort.onchange=()=>{difficultySort=el.difficultySort.value;showList(true);menu();};el.createChart.onclick=openCreator;el.editChart.onclick=()=>openCommunitySpeedEditor(chosen);el.myLevels.onclick=()=>{if(!accountRequired())return;myLevelsOnly=!myLevelsOnly;showList(true);menu();};el.settings.onclick=el.settingsTop.onclick=()=>{
  if(loading||duelLive||accountBusy)return;
  if(mode==="playing")pause();
@@ -1283,7 +1308,12 @@ function drawStreak(x,y,width,height,t,combo){
 function draw(t){
  if(run?.special){
   const n=run.special.lanes(t);
-  keys.forEach((b,i)=>{b.style.opacity=i<n?"1":".22"});
+  let nextLane=-1;
+  if(mode==="playing")for(const [i,h] of run.special.pending){
+   const p=run.chart.notes[i].path?.[h.step];
+   if(p&&Math.abs(p.t-t)<=SLIDE_WINDOW){nextLane=p.l;break}
+  }
+  keys.forEach((b,i)=>{b.style.opacity=i<n?"1":".22";b.style.outline=i===nextLane?"3px solid white":""});
  }
  if(duelLive&&run){drawDuel(t);return;}
  const l={...levels[chosen],accent:"#ffffff"},c=run?.chart||chart(chosen),active=mode==="playing",H=fitCanvas(),W=boardWidth;
@@ -1356,7 +1386,7 @@ window.addEventListener("keydown",keydown);window.addEventListener("keyup",keyup
 const controls=[...keys,el.chord],lastPointerTap=new WeakMap();
 function syncTouchVisuals(){for(const [i,b] of keys.entries())b.classList.toggle("na-pressed",[...heldKeys.values()].includes(i)||[...pointerPads.values()].some(v=>v.lanes.includes(i)));el.chord.classList.toggle("na-pressed",[...pointerPads.values()].some(v=>v.button===el.chord));}
 function firePad(lanes){const t=now();for(const lane of lanes)hit(lane,t);}
-for(const [i,b] of controls.entries()){const activeLanes=()=>b===el.chord?Array.from({length:levels[chosen].keyCount},(_,lane)=>lane):[i];b.addEventListener("pointerdown",e=>{if(mode!=="playing"||b.hidden||e.button!==0||pointerPads.has(e.pointerId))return;e.preventDefault();lastPointerTap.set(b,performance.now());const lanes=activeLanes();pointerPads.set(e.pointerId,{button:b,lanes});try{b.setPointerCapture(e.pointerId);}catch{}syncTouchVisuals();firePad(lanes);});for(const name of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(name,dropPointer);b.addEventListener("click",e=>{if(e.detail===0&&!e.pointerType&&mode==="playing"&&!b.hidden&&performance.now()-(lastPointerTap.get(b)??-Infinity)>500)firePad(activeLanes());});b.addEventListener("contextmenu",e=>e.preventDefault());}
+for(const [i,b] of controls.entries()){const activeLanes=()=>b===el.chord?Array.from({length:levels[chosen].keyCount},(_,lane)=>lane):[i];b.addEventListener("pointermove",dragSlide);b.addEventListener("pointerdown",e=>{if(mode!=="playing"||b.hidden||e.button!==0||pointerPads.has(e.pointerId))return;e.preventDefault();lastPointerTap.set(b,performance.now());const lanes=activeLanes();pointerPads.set(e.pointerId,{button:b,lanes});try{b.setPointerCapture(e.pointerId);}catch{}syncTouchVisuals();firePad(lanes);});for(const name of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(name,dropPointer);b.addEventListener("click",e=>{if(e.detail===0&&!e.pointerType&&mode==="playing"&&!b.hidden&&performance.now()-(lastPointerTap.get(b)??-Infinity)>500)firePad(activeLanes());});b.addEventListener("contextmenu",e=>e.preventDefault());}
 window.addEventListener("pointerup",dropPointer);window.addEventListener("pointercancel",dropPointer);
 el.pause.onclick=pause;el.restart.onclick=()=>{if(mode!=="playing"||!run||duelLive)return;stopAudio();mode="menu";start(false);};el.volume.oninput=()=>{saved.volume=+el.volume.value;if(output)output.gain.setTargetAtTime(saved.volume*.7,audio.currentTime,.04);save();};el.motion.onclick=()=>{saved.motion=!saved.motion;showPerformance();save();};window.addEventListener("pagehide",()=>{if(mode==="playing")snapshot();if(arcadeAccount)flushCloud(true);});window.addEventListener("online",()=>{if(arcadeAccount&&cloudDirty)flushCloud();});document.addEventListener("visibilitychange",()=>{if(document.hidden&&mode==="playing"&&!duelLive)pause();});
 window.addEventListener("blur",()=>{if(duelLive&&run?.special)for(const l of run.special.pressed)liftLane(l,now(),true);pointerPads.clear();heldKeys.clear();syncTouchVisuals();if(mode==="playing"&&!duelLive)pause();});window.addEventListener("resize",()=>{updateTouchLayout();if(mode!=="playing"&&run)draw(run.offset||0);});touchQuery.addEventListener?.("change",updateTouchLayout);
