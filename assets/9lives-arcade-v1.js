@@ -71,7 +71,7 @@ function beginFrame(){
  ctx.fillStyle="#030303";ctx.fillRect(0,0,boardWidth,boardHeight);
 }
 function fitOnScreen(){fitCanvas();const box=shell.getBoundingClientRect();if(box.top<8||box.bottom>window.innerHeight-8)shell.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});}
-function updateTouchLayout(){const touch=touchDevice();shell.classList.toggle("na-touch",touch);shell.dataset.keys=String(levels[chosen].keyCount);el.chord.hidden=!touch||levels[chosen].keyCount<3;fitCanvas();}
+function updateTouchLayout(){const touch=touchDevice();shell.classList.toggle("na-touch",touch);shell.dataset.keys=String(levels[chosen].keyCount);el.chord.hidden=!touch||levels[chosen].keyCount<3||!!run?.chart.notes.some(n=>n.kind||n.events);fitCanvas();}
 
 let lowLag=false;
 try{lowLag=localStorage.getItem("9lives-low-lag")==="1";}catch{}
@@ -109,6 +109,369 @@ function loadArcadeTurnstile(){
  turnstileLoad=new Promise((resolve,reject)=>{let done=false;const finish=err=>{if(done)return;done=true;clearInterval(poll);clearTimeout(timeout);if(err){turnstileLoad=null;reject(err);}else resolve(window.turnstile);};const poll=setInterval(()=>{if(window.turnstile?.render)finish();},100),timeout=setTimeout(()=>finish(Error("Cloudflare did not load. Disable any blocker for this site and retry.")),12000);let script=document.querySelector('script[src*="challenges.cloudflare.com/turnstile/v0/api.js"]');if(!script){script=document.createElement("script");script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";script.async=true;document.head.append(script);}script.addEventListener("error",()=>{script.remove();finish(Error("Cloudflare script failed to load."));},{once:true});});
  return turnstileLoad;
 }
+// Only playable objects occupy score slots. The first note carries the chart timeline.
+function chartRules(input,keys,duration){
+ const round=v=>Math.round(v*1e6)/1e6;
+ const fail=(msg,t)=>{throw Error(msg+(Number.isFinite(t)?" at "+round(t)+"s.":"."))};
+ const lane=l=>Number.isInteger(l)&&l>=0&&l<keys;
+ const time=t=>Number.isFinite(t)&&t>=0&&round(t)<duration;
+ const events=[],notes=[],slots=[],fingers=[];
+ let advanced=false,steps=0;
+ if(!Array.isArray(input)||input.length<8||input.length>3000)fail("Use 8–3000 notes");
+ for(const a of input){
+  if(!a||!time(a.t)||!lane(a.l))fail("Check note time and lane",a?.t);
+  const t=round(a.t),n={t,l:a.l},kind=a.kind===undefined?"tap":a.kind;
+  if(a.events!==undefined){
+   if(!Array.isArray(a.events)||events.length+a.events.length>128)fail("Use up to 128 timeline events");
+   for(const e of a.events){
+    if(!e||!time(e.t)||!(e.type==="lanes"?Number.isInteger(e.value)&&e.value>=1&&e.value<=keys:e.type==="speed"&&Number.isFinite(e.value)&&e.value>=.75&&e.value<=2.5))fail("Check timeline time, lane count or speed",e?.t);
+    events.push({t:round(e.t),type:e.type,value:e.value});
+   }
+  }
+  if(!["tap","hidden","hold","slide","release","mine"].includes(kind))fail("Unknown note tool",t);
+  if(kind!=="tap"){n.kind=kind;advanced=true}
+  if(["hold","slide","release"].includes(kind)){
+   if(!time(a.end)||round(a.end)-t<.24-1e-8)fail("Hold for at least 0.24s within the song",t);
+   n.end=round(a.end);
+   if(kind==="slide"){
+    if(!Array.isArray(a.path)||!a.path.length||a.path.length>32)fail("Add 1–32 slide checkpoints",t);
+    let prev=n;n.path=[];
+    for(const p of a.path){
+     if(!p||!lane(p.l)||Math.abs(p.l-prev.l)!==1||!time(p.t)||round(p.t)-prev.t<.24-1e-8||n.end-round(p.t)<.24-1e-8)fail("Slide to an adjacent lane with 0.24s between steps",t);
+     prev={t:round(p.t),l:p.l};n.path.push(prev);
+     if(++steps>3000)fail("Too many checkpoints");
+    }
+   }
+  }else if(a.end!==undefined)fail("Only sustained notes have an end",t);
+  if(kind!=="slide"&&a.path!==undefined)fail("Only slides have checkpoints",t);
+  notes.push(n);
+ }
+ notes.sort((a,b)=>a.t-b.t||a.l-b.l);
+ if(!advanced&&!events.length)return notes;
+ if(notes.filter(n=>n.kind!=="mine").length<8)fail("Include at least eight playable notes");
+ events.sort((a,b)=>a.t-b.t||a.type.localeCompare(b.type));
+ const last={speed:-1,lanes:-1};
+ for(const e of events){
+  if(e.t-last[e.type]<.5-1e-8)fail("Space changes of the same type by 0.5s",e.t);
+  last[e.type]=e.t;
+ }
+ if(events.length)notes[0].events=events;
+ for(const n of notes){
+  const mine=n.kind==="mine",end=n.end??n.t;
+  const points=[n,...(n.path||[])];
+  for(let i=0;i<points.length;i++){
+   const p=points[i],next=points[i+1];
+   const start=p.t-(mine?.16:i?.10:.07),stop=(next?.t??end)+(mine?.16:next?.10:.07);
+   slots.push({start,stop,l:p.l,t:p.t});
+   if(!mine)fingers.push([start,1],[stop,-1]);
+   let active=keys;
+   for(const e of events){
+    if(e.type!=="lanes")continue;
+    if(e.t>stop+.12)break;
+    if(e.t>0&&e.t>start-.12&&p.l>=Math.min(active,e.value))fail("Move note away from lane change",p.t);
+    if(e.t<=Math.max(0,start))active=e.value;
+   }
+   if(p.l>=active)fail("Note uses an inactive lane",p.t);
+  }
+ }
+ const free=[];
+ for(const s of slots.sort((a,b)=>a.start-b.start)){
+  if(s.start<free[s.l]-1e-8)fail("Conflicting inputs on lane "+(s.l+1),s.t);
+  free[s.l]=s.stop;
+ }
+ let down=0;
+ for(const [time,delta] of fingers.sort((a,b)=>a[0]-b[0]||a[1]-b[1])){
+  down+=delta;if(down>2)fail("Keep to two fingers, including slide transfers",time);
+ }
+ return notes;
+}
+
+function prepareMechanics(r){
+ const ns=r.chart.notes;
+ if(!ns.some(n=>n.kind||n.events))return;
+ const events=ns[0]?.events||[],count=levels[chosen].keyCount,base=levels[chosen].scrollSpeed||1;
+ const shifts=events.filter(e=>e.type==="lanes");
+ const speeds=[{t:0,value:base,pos:0}];
+ for(const e of events)if(e.type==="speed"){
+  const p=speeds.at(-1);speeds.push({...e,pos:p.pos+(e.t-p.t)*p.value});
+ }
+ r.special={pending:new Map(),pressed:new Set(),events,
+  lanes(t){return shifts.findLast(e=>e.t<=Math.max(t,0))?.value??count},
+  distance(t){const p=speeds.findLast(e=>e.t<=t)||speeds[0];return (p.pos+(t-p.t)*p.value)/base}
+ };
+ // Re-enter unfinished holds from the head after a pause, skipping resolved objects.
+ for(let i=r.head;i<ns.length&&ns[i].t<r.offset;i++){
+  if(!r.done[i]&&ns[i].end)r.startOffset=r.offset=ns[i].t;
+ }
+}
+function resolveSpecial(i,t,delta,lane){
+ const win=(duelLive?.win??levels[chosen].win)+HIT_GRACE;
+ run.special.pending.delete(i);
+ if(delta>win+1e-9)miss(i,t);else award(i,t,delta,lane,win);
+}
+function advanceSpecial(t,win){
+ const a=run.special,ns=run.chart.notes;
+ for(const [i,h] of a.pending){
+  const n=ns[i],p=n.path?.[h.step];
+  if(p){
+   if(t>p.t+win||h.lift!=null&&t-h.lift>.085)resolveSpecial(i,t,Infinity,h.l);
+  }else if(n.kind==="release"){
+   if(t>n.end+win)resolveSpecial(i,t,Infinity,h.l);
+  }else if(t>=n.end)resolveSpecial(i,t,h.delta,h.l);
+ }
+ for(let i=run.head;i<ns.length&&ns[i].t<=t+win;i++){
+  if(run.done[i]||a.pending.has(i))continue;
+  const n=ns[i];
+  if(n.kind==="mine"){
+   if(a.pressed.has(n.l))resolveSpecial(i,t,Infinity,n.l);
+   else if(t>n.t+win)resolveSpecial(i,t,0,n.l);
+  }else if(t>n.t+win)miss(i,t);
+ }
+ while(run.done[run.head])run.head++;
+}
+function specialDown(lane,t,win){
+ const a=run.special,ns=run.chart.notes;
+ advanceSpecial(t,win);
+ if(lane>=a.lanes(t)||a.pressed.has(lane))return;
+ a.pressed.add(lane);
+ for(const [i,h] of a.pending){
+  const p=ns[i].path?.[h.step];
+  if(p?.l===lane&&Math.abs(t-p.t)<=win+1e-9){
+   h.l=lane;h.step++;h.lift=null;h.delta=Math.max(h.delta,Math.abs(t-p.t));return;
+  }
+ }
+ let index=-1,d=Infinity;
+ for(let i=run.head;i<ns.length&&ns[i].t<=t+win+1e-9;i++){
+  const n=ns[i],err=Math.abs(n.t-t);
+  if(n.l===lane&&!a.pending.has(i)&&!run.done[i]&&err<=win+1e-9&&err<d){index=i;d=err}
+ }
+ if(index<0){
+  if(t>=run.startOffset){run.offbeat++;run.combo=0;judgement={text:"OFF BEAT",until:t+.45,lane}}
+  return;
+ }
+ const n=ns[index];
+ if(n.end){a.pending.set(index,{l:lane,delta:d,step:0});judgement={text:n.kind==="release"?"LIFT AT ↑":"HOLD",until:t+.35,lane}}
+ else resolveSpecial(index,t,n.kind==="mine"?Infinity:d,lane);
+}
+function liftLane(lane,t=now(),cancel=false){
+ if(mode!=="playing"||!run?.special)return;
+ const a=run.special,w=(duelLive?.win??levels[chosen].win)+HIT_GRACE;
+ if(!a.pressed.has(lane))return;
+ advanceSpecial(t,w);a.pressed.delete(lane);
+ for(const [i,h] of a.pending){
+  if(h.l!==lane)continue;
+  const n=run.chart.notes[i],p=n.path?.[h.step];
+  if(!cancel&&p&&Math.abs(t-p.t)<=w){h.lift=t;continue}
+  const err=cancel||p?Infinity:n.kind==="release"?Math.abs(n.end-t):Math.max(0,n.end-t);
+  resolveSpecial(i,t,Math.max(err,h.delta),lane);
+ }
+}
+function dropPointer(e){
+ const pad=pointerPads.get(e.pointerId);if(!pad)return;
+ pointerPads.delete(e.pointerId);syncTouchVisuals();
+ for(const l of pad.lanes)if(!keys[l].classList.contains("na-pressed"))liftLane(l,now(),e.type!=="pointerup");
+}
+function drawSpecial(t,coords,done,vertical,across,remote=false){
+ const a=run.special,ns=run.chart.notes,origin=a.distance(t);
+ const pos=(l,at)=>coords(l,a.distance(at)-origin);
+ const width=Math.max(10,Math.min(34,across*.64)),size=width/2;
+ const badge=(p,label,invert=false)=>{
+  const [x,y]=p;
+  ctx.beginPath();ctx.arc(x,y,size,0,Math.PI*2);
+  ctx.fillStyle=invert?"#080808":"white";ctx.fill();ctx.lineWidth=1.6;ctx.strokeStyle=invert?"white":"#080808";ctx.stroke();
+  if(label)text(label,x,y,Math.max(10,width*.6),invert?"white":"black","center",900);
+ };
+ ctx.save();
+ for(let i=remote?0:run.head;i<ns.length;i++){
+  const n=ns[i],d=n.t-t;
+  if(d>3.8)break;
+  if(done?.[i]||(n.end??n.t)<t-.15)continue;
+  const head=pos(n.l,n.t);
+  if(n.end){
+   const steps=[n,...(n.path||[])],last=steps.at(-1);
+   ctx.save();ctx.lineWidth=Math.max(5,width*.32);ctx.lineJoin="round";ctx.strokeStyle="#aaa";ctx.beginPath();ctx.moveTo(...head);
+   for(let j=1;j<steps.length;j++){
+    const p=steps[j];ctx.lineTo(...pos(steps[j-1].l,p.t-.12));ctx.lineTo(...pos(p.l,p.t));
+   }
+   ctx.lineTo(...pos(last.l,n.end));ctx.stroke();ctx.restore();
+   badge(pos(last.l,n.end),n.kind==="release"?"↑":"■",true);
+   for(let j=1;j<steps.length;j++)badge(pos(steps[j].l,steps[j].t),"◆",true);
+   const hold=!remote&&a.pending.get(i);
+   if(hold)badge(coords(hold.l,0),"•");else if(d>-.15)badge(head,n.kind==="slide"?"S":n.kind==="release"?"↑":"H");
+  }else if(n.kind==="mine")badge(head,"×",true);
+  else{
+   if(n.kind==="hidden")ctx.globalAlpha=clamp((d-.09)/.22,0,1);
+   if(n.kind==="hidden")badge(head,"?");else noteGlyph(...head,vertical?across:40,vertical?40:across,"#fff","#111");
+   ctx.globalAlpha=1;
+  }
+ }
+ ctx.restore();
+}
+
+function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
+ const tools=document.createElement("section"),typeNames=["tap","hold","slide","release","mine","hidden"];
+ const hints=["Press once on the beat.","Hold a key, then lift to set its length.","Hold one key, press the next before lifting the first. Release the final key to finish.","Hold and lift exactly on the beat. Both ends are judged.","Place an × where players must avoid pressing.","Place a ? tap that fades before the hit line."];
+ let tool="tap",events=[],pending=new Map(),slide=null,index=0;
+ const setEvents=ns=>{events=structuredClone(ns.find(n=>n.events)?.events||[])};
+ setEvents(initial);
+ tools.className="nl-studio";
+ tools.innerHTML='<div class="nl-tools"></div><p role="status"></p><div class="nl-tools"><button type="button">+ Note here</button><button type="button">+ Speed</button><button type="button">+ Active lanes</button></div><div class="nl-events"></div>';
+ x.audio.after(tools);
+ const [buttons,hint,actions,timeline]=tools.children;
+ if(!document.querySelector("#nl-studio-css")){
+  const css=document.createElement("style");css.id="nl-studio-css";css.textContent=`
+  #nine-arcade .nl-studio{margin:12px 0;border-block:1px solid #333;padding:12px 0}
+  #nine-arcade .nl-studio p{font-size:13px;margin:9px 0;color:#ccc;line-height:1.4}
+  #nine-arcade .nl-tools{display:flex;flex-wrap:wrap;gap:5px}
+  #nine-arcade .nl-tools button,#nine-arcade .nl-events button{padding:8px 11px;min-height:38px;font-size:13px!important}
+  #nine-arcade .nl-tools button[aria-pressed=true]{background:white!important;color:black!important}
+  #nine-arcade .nl-events{max-height:180px;overflow:auto}
+  #nine-arcade .na-create-list.nl-list{max-height: min(42vh,410px);overscroll-behavior:auto}
+  #nine-arcade .nl-entry{padding:9px;border-bottom:1px solid #393939}
+  #nine-arcade .nl-line{display:flex;flex-wrap:wrap;align-items:end;gap:6px;margin:5px 0}
+  #nine-arcade .nl-line label{font-size:11px;display:grid;gap:4px;color:#ccc;flex:1;min-width:78px}
+  #nine-arcade .nl-line :is(input,select,button){min-width:0;min-height:38px;padding:6px;font-size:14px!important}
+  #nine-arcade .nl-line :is(input,select){width:100%;font-size:16px!important}
+  #nine-arcade .nl-line button{padding-inline:10px}
+  #nine-arcade [data-e=pads] button,#nine-arcade [data-c=pads] button{touch-action:none;flex:1;min-height:48px}
+  `;document.head.append(css);
+ }
+ x.list.classList.add("nl-list");
+ const button=(parent,label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;parent.append(b);return b};
+ const choose=k=>{
+  if(pending.size||slide)return;
+  tool=k;hint.textContent=hints[typeNames.indexOf(k)];
+  [...buttons.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(k===typeNames[i])));
+ };
+ typeNames.forEach(k=>button(buttons,k[0].toUpperCase()+k.slice(1),()=>choose(k)));choose(tool);
+ const at=()=>Math.round(x.audio.currentTime*1e6)/1e6;
+ const editType=(n,k)=>{
+  if(k==="slide"&&count()<2){hint.textContent="Select at least two keys for a slide.";return false}
+  delete n.path;delete n.end;delete n.kind;
+  if(k!=="tap")n.kind=k;
+  if(["hold","slide","release"].includes(k))n.end=n.t+1;
+  if(k==="slide")n.path=[{t:n.t+.5,l:n.l===0?1:n.l-1}];
+  return true;
+ };
+ const active=()=>!locked()&&!x.audio.paused&&!x.audio.ended;
+ const append=n=>{
+  if(getNotes().length>=3000)return;
+  getNotes().push(n);refreshList();
+ };
+ function press(l){
+  if(!active()||l<0||l>=count())return;
+  const t=at();
+  if(tool==="slide"&&slide){
+   const prev=slide.path.at(-1)||slide;
+   if(Math.abs(prev.l-l)!==1||t-prev.t<.239999){hint.textContent="Use the next lane, at least 0.24s later.";return}
+   slide.path.push({t,l});hint.textContent="Slide · "+slide.path.length+" transfers";return;
+  }
+  if(getNotes().some(n=>n.l===l&&Math.abs(n.t-t)<.035))return;
+  const n={t,l};
+  if(tool==="slide"){if(count()<2){hint.textContent="Select at least two keys.";return}slide={t,l,kind:tool,path:[]}}
+  else if(tool==="hold"||tool==="release")pending.set(l,{...n,kind:tool});
+  else{if(tool!=="tap")n.kind=tool;append(n)}
+ }
+ function lift(l,cancel=false){
+  const n=slide&&(slide.path.at(-1)||slide).l===l?slide:pending.get(l);
+  if(!n)return;
+  if(n===slide)slide=null;else pending.delete(l);
+  n.end=at();
+  if(cancel||!active()||n.end-(n.path?.at(-1)||n).t<.239999||n.path&&!n.path.length){hint.textContent="Incomplete note discarded. Hold each step at least 0.24s.";return}
+  append(n);choose(tool);
+ }
+ const reset=()=>{if(pending.size||slide)hint.textContent="Unfinished notes discarded.";pending.clear();slide=null};
+ const key=e=>{
+  if(!active()||e.repeat||e.metaKey||e.altKey||e.ctrlKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  const l=bindingLane(e.code,saved.bindings);if(l>=0&&l<count()){e.preventDefault();press(l)}
+ };
+ const up=e=>lift(bindingLane(e.code,saved.bindings));
+ window.addEventListener("keydown",key);window.addEventListener("keyup",up);window.addEventListener("blur",reset);
+ x.audio.addEventListener("pause",reset);x.audio.addEventListener("seeking",reset);
+ function pads(){
+  x.pads.replaceChildren();
+  for(let i=0;i<count();i++){
+   const b=button(x.pads,keyLabels[i],()=>{});
+   b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}press(i)};
+   b.onpointerup=()=>lift(i);b.onpointercancel=()=>lift(i,true);
+  }
+ }
+ actions.children[0].onclick=()=>{
+  if(locked()||!x.audio.paused)return;
+  const n={t:at(),l:0};if(!editType(n,tool))return;
+  const order=getNotes().filter(a=>a.t<n.t||a.t===n.t&&a.l===0).length,page=Math.floor(order/30);
+  append(n);index=page;refreshList();x.list.querySelectorAll(".nl-entry")[order%30]?.scrollIntoView({block:"nearest"});
+ };
+ ["speed","lanes"].forEach((type,i)=>actions.children[i+1].onclick=()=>{
+  if(locked()||events.length>=128)return;
+  events.push({type,t:at(),value:type==="lanes"?count():1});hint.textContent=(type==="lanes"?"Lane count":"Speed")+" marker added at "+at()+"s. Pause to edit.";refreshList();
+ });
+ function line(parent){const row=document.createElement("section");row.className="nl-line";parent.append(row);return row}
+ function field(parent,title,value,change,options){
+  const label=document.createElement("label"),el=document.createElement(options?"select":"input");
+  label.textContent=title;
+  if(options)options.forEach(([v,name])=>el.add(new Option(name,String(v))));
+  else{el.type="number";el.step="any";el.min="0"}
+  el.value=options?String(value):String(Math.round(value*1e6)/1e6);
+  el.onchange=()=>{if(el.value!=="")change(options?el.value:Number(el.value));refreshList()};
+  label.append(el);parent.append(label);
+ }
+ const laneOpts=()=>Array.from({length:count()},(_,i)=>[i,keyLabels[i]]);
+ const remove=(arr,item)=>{arr.splice(arr.indexOf(item),1);refreshList()};
+ function render(){
+  const scroll=x.list.scrollTop;
+  const playing=!x.audio.paused;
+  actions.children[0].disabled=playing||locked();
+  if(playing){x.list.replaceChildren();timeline.replaceChildren();return}
+  timeline.replaceChildren();x.list.replaceChildren();
+  for(const e of events.slice().sort((a,b)=>a.t-b.t)){
+   const row=line(timeline);
+   field(row,"Time (s)",e.t,v=>e.t=v);
+   field(row,e.type==="speed"?"Speed ×":"Active lanes",e.value,v=>e.value=Number(v),e.type==="lanes"?laneOpts().map(([i])=>[i+1,i+1]):null);
+   button(row,"Remove",()=>remove(events,e));
+  }
+  const ordered=getNotes().slice().sort((a,b)=>a.t-b.t||a.l-b.l),pages=Math.ceil(ordered.length/30);
+  index=Math.max(0,Math.min(index,pages-1));
+  if(pages>1){
+   const bar=line(x.list);
+   button(bar,"Previous",()=>{index--;refreshList();x.list.scrollTop=0}).disabled=index===0;
+   bar.append(" "+(index+1)+" / "+pages+" ");
+   button(bar,"Next",()=>{index++;refreshList();x.list.scrollTop=0}).disabled=index===pages-1;
+  }
+  for(const n of ordered.slice(index*30,index*30+30)){
+   const card=document.createElement("section");card.className="nl-entry";x.list.append(card);
+   const row=line(card);
+   field(row,"Type",n.kind||"tap",k=>editType(n,k),typeNames.map(k=>[k,k]));
+   field(row,"Time (s)",n.t,v=>{const diff=v-n.t;n.t=v;if(n.end!=null)n.end+=diff;n.path?.forEach(p=>p.t+=diff)});
+   field(row,"Lane",n.l,v=>n.l=Number(v),laneOpts());
+   if(n.end!=null)field(row,"Length (s)",n.end-n.t,v=>n.end=n.t+v);
+   button(row,"Seek",()=>{if(x.audio.readyState)x.audio.currentTime=Math.max(0,n.t-.7)});
+   button(row,"Remove",()=>remove(getNotes(),n));
+   if(n.path){
+    n.path.forEach((p,i)=>{
+     const sub=line(card);
+     field(sub,"Step "+(i+1)+" at (s)",p.t,v=>p.t=v);
+     field(sub,"Target",p.l,v=>p.l=Number(v),laneOpts());
+     button(sub,"− Step",()=>remove(n.path,p));
+    });
+    button(card,"+ Checkpoint",()=>{const p=n.path.at(-1)||n;n.path.push({t:p.t+.3,l:p.l===0?1:p.l-1});n.end=Math.max(n.end,p.t+.6);refreshList()});
+   }
+  }
+  x.list.scrollTop=scroll;
+ }
+ function pack(){
+  const ns=structuredClone(getNotes()).sort((a,b)=>a.t-b.t||a.l-b.l);
+  for(const n of ns){delete n.events;n.t=Math.round(n.t*1e6)/1e6}
+  if(ns.length&&events.length)ns[0].events=structuredClone(events);
+  return ns;
+ }
+ function warning(duration){
+  try{const ns=chartRules(pack(),count(),duration);return noteWarning(ns)}
+  catch(e){return e.message}
+ }
+ return {render,pads,pack,warning,setEvents,dispose(){reset();x.audio.removeEventListener("pause",reset);x.audio.removeEventListener("seeking",reset);window.removeEventListener("keydown",key);window.removeEventListener("keyup",up);window.removeEventListener("blur",reset)}};
+}
+
 function noteWarning(notes){
  const times=[], lanes=[[],[],[],[]];
  for(const n of [...notes].sort((a,b)=>a.t-b.t)){
@@ -207,7 +570,7 @@ el.spotify.hidden=emptyList||c.source==="published"||!l.song;
 el.track.hidden=emptyList||l.community;
 el.track.parentElement.hidden=el.track.hidden&&el.spotify.hidden;
 el.track.textContent=el.track.hidden?"":c.source==="published"?"Official chart • "+published.get(chosen).name:"Original arcade mix • "+l.bpm+" BPM";
-keys.forEach((b,i)=>{b.hidden=i>=l.keyCount;b.disabled=i>=l.keyCount;b.classList.remove("na-pressed");});el.homeScreen.hidden=mode!=="home";el.picker.hidden=mode!=="menu";el.options.hidden=mode!=="settings";el.gameScreen.hidden=!["playing","paused","result"].includes(mode);el.home.hidden=mode==="home";el.home.disabled=loading;el.play.disabled=loading;el.settings.disabled=loading;el.community.disabled=loading;el.createChart.disabled=loading;el.editChart.disabled=loading||!ownsLevel(l);el.editChart.hidden=!indices.length||!ownsLevel(l);el.myLevels.textContent=myLevelsOnly?"All community levels":"My levels";el.myLevels.setAttribute("aria-pressed",String(myLevelsOnly));el.myLevels.disabled=loading;el.continueRun.hidden=!levels.some((_,i)=>resumeFor(i));el.continueRun.disabled=loading;el.pause.hidden=mode!=="playing"||!!duelLive;el.restart.hidden=mode!=="playing"||!!duelLive;el.pause.disabled=mode!=="playing";el.restart.disabled=mode!=="playing"||loading;el.sync.disabled=mode==="playing";el.pause.textContent="Pause";showPerformance();pointerPads.clear();heldKeys.clear();el.chord.classList.remove("na-pressed");updateBindingUI();updateTouchLayout();}
+keys.forEach((b,i)=>{b.style.opacity="";b.hidden=i>=l.keyCount;b.disabled=i>=l.keyCount;b.classList.remove("na-pressed");});el.homeScreen.hidden=mode!=="home";el.picker.hidden=mode!=="menu";el.options.hidden=mode!=="settings";el.gameScreen.hidden=!["playing","paused","result"].includes(mode);el.home.hidden=mode==="home";el.home.disabled=loading;el.play.disabled=loading;el.settings.disabled=loading;el.community.disabled=loading;el.createChart.disabled=loading;el.editChart.disabled=loading||!ownsLevel(l);el.editChart.hidden=!indices.length||!ownsLevel(l);el.myLevels.textContent=myLevelsOnly?"All community levels":"My levels";el.myLevels.setAttribute("aria-pressed",String(myLevelsOnly));el.myLevels.disabled=loading;el.continueRun.hidden=!levels.some((_,i)=>resumeFor(i));el.continueRun.disabled=loading;el.pause.hidden=mode!=="playing"||!!duelLive;el.restart.hidden=mode!=="playing"||!!duelLive;el.pause.disabled=mode!=="playing";el.restart.disabled=mode!=="playing"||loading;el.sync.disabled=mode==="playing";el.pause.textContent="Pause";showPerformance();pointerPads.clear();heldKeys.clear();el.chord.classList.remove("na-pressed");updateBindingUI();updateTouchLayout();}
 // Fit the longest word to the actual picker width, preserving the normal size for short titles.
 function fitSongTitle(){
  const h=el.detail.querySelector(".na-card h3");
@@ -248,7 +611,7 @@ async function shareCommunityLevel(i,event){
  try{await navigator.clipboard.writeText(url.href);if(button?.isConnected){button.textContent="Link copied!";setTimeout(()=>{if(button.isConnected)button.textContent="Share level";},1800);}}
  catch{window.prompt("Copy this level link:",url.href);}
 }
-function menu(){mode="menu";const indices=collectionIndices();if(!indices.length){showList(true);setCard("COMMUNITY",difficultyFilter||el.communitySearch.value.trim()?"No matching levels.":myLevelsOnly?"No levels yet.":"Be the first to create a song.",difficultyFilter||el.communitySearch.value.trim()?"Try another difficulty or search term.":"Upload your own licensed audio and record a chart. New songs begin unrated (N/A).",[["Create a song",openCreator,true],...(difficultyFilter||el.communitySearch.value.trim()?[["Clear filters",()=>{difficultyFilter="";difficultySort="plays";el.levels.scrollTop=0;el.communitySearch.value="";menu();},false]]:[]),...(myLevelsOnly?[["All community levels",()=>{myLevelsOnly=false;menu();},false]]:[])],null);refresh();return;}if(!indices.includes(chosen))chosen=indices[0];const c=chart(chosen),l=levels[chosen],canResume=resumeFor(chosen),best=saved.best[stateKey(chosen,c)];setCard(l.verified_by?"Verified by: "+l.verified_by:"",stageTitle(chosen),"",[...(canResume?[["Resume saved run",()=>start(true),true]]:[]),[canResume?"Restart stage":"Play stage",()=>start(false),!canResume],...(c.source==="published"?[["Challenge a player",()=>openDuelLobby(chosen),false]]:[]),...(l.community?[["Share level",event=>shareCommunityLevel(chosen,event),false]]:[]),...(ownsLevel(l)?[["Manage level",()=>openCommunitySpeedEditor(chosen),false]]:l.community&&!l.playerId&&arcadeAccount?[["Link older level",()=>claimOlderLevel(chosen),false]]:[])],best?[["Best accuracy",accuracyText(best.acc),accuracyInk(best.acc)],["Rank",best.rank],["Status",best.clear?"Cleared":"Not cleared"]]:null);refresh();}
+function menu(){mode="menu";const indices=collectionIndices();if(!indices.length){showList(true);setCard("COMMUNITY",difficultyFilter||el.communitySearch.value.trim()?"No matching levels.":myLevelsOnly?"No levels yet.":"Be the first to create a song.",difficultyFilter||el.communitySearch.value.trim()?"Try another difficulty or search term.":"Upload your own licensed audio and record a chart. New songs begin unrated (N/A).",[["Create a song",openCreator,true],...(difficultyFilter||el.communitySearch.value.trim()?[["Clear filters",()=>{difficultyFilter="";difficultySort="plays";el.levels.scrollTop=0;el.communitySearch.value="";menu();},false]]:[]),...(myLevelsOnly?[["All community levels",()=>{myLevelsOnly=false;menu();},false]]:[])],null);refresh();return;}if(!indices.includes(chosen))chosen=indices[0];const c=chart(chosen),l=levels[chosen],canResume=resumeFor(chosen),best=saved.best[stateKey(chosen,c)];setCard(l.verified_by?"Verified by: "+l.verified_by:"",stageTitle(chosen),c.notes.some(n=>n.kind)?"H Hold · S Transfer at ◆ · ↑ Lift on the end ring · × Avoid · ? Fades before impact":"",[...(canResume?[["Resume saved run",()=>start(true),true]]:[]),[canResume?"Restart stage":"Play stage",()=>start(false),!canResume],...(c.source==="published"?[["Challenge a player",()=>openDuelLobby(chosen),false]]:[]),...(l.community?[["Share level",event=>shareCommunityLevel(chosen,event),false]]:[]),...(ownsLevel(l)?[["Manage level",()=>openCommunitySpeedEditor(chosen),false]]:l.community&&!l.playerId&&arcadeAccount?[["Link older level",()=>claimOlderLevel(chosen),false]]:[])],best?[["Best accuracy",accuracyText(best.acc),accuracyInk(best.acc)],["Rank",best.rank],["Status",best.clear?"Cleared":"Not cleared"]]:null);refresh();}
 el.home.onclick=()=>{if(!accountBusy)home();};el.play.onclick=()=>{collection="official";run=null;showList(true);menu();const current=el.levels.querySelector('[aria-current="true"]');if(current&&!compactPicker.matches){const a=current.getBoundingClientRect(),b=el.levels.getBoundingClientRect();if(a.top<b.top)el.levels.scrollTop+=a.top-b.top;else if(a.bottom>b.bottom)el.levels.scrollTop+=a.bottom-b.bottom;}fitOnScreen();};el.community.onclick=async()=>{collection="community";difficultySort="plays";showList(true);myLevelsOnly=false;difficultyFilter="";el.communitySearch.value="";run=null;loading=true;refresh();try{await loadCommunity();}catch(e){el.status.textContent=e.message;}finally{loading=false;menu();fitOnScreen();}};el.communitySearch.oninput=()=>{showList(true);menu();};el.difficultySort.onchange=()=>{difficultySort=el.difficultySort.value;showList(true);menu();};el.createChart.onclick=openCreator;el.editChart.onclick=()=>openCommunitySpeedEditor(chosen);el.myLevels.onclick=()=>{if(!accountRequired())return;myLevelsOnly=!myLevelsOnly;showList(true);menu();};el.settings.onclick=el.settingsTop.onclick=()=>{
  if(loading||duelLive||accountBusy)return;
  if(mode==="playing")pause();
@@ -279,10 +642,11 @@ async function recordCommunityPlay(level,token,runId){
  for(let attempt=0;attempt<2;attempt++){try{const result=await accountApi(body,true);if(Number.isFinite(result.play_count)){level.playCount=Math.max(level.playCount||0,result.play_count);if(mode==="menu"&&levels[chosen]===level)menu();}return;}catch(e){if(e.status&&e.status<500)return;}}
 }
 async function start(resume){if(loading||mode==="playing"||duelLive)return;if(duelMatch&&["ready","playing"].includes(duelMatch.status)){openDuelLobby();return;}if(!accountRequired())return;try{await ensureAudio();const c=chart(chosen);if(c.source==="published"&&!published.get(chosen).buffer){loading=true;refresh();el.status.textContent="Loading audio…";try{const track=published.get(chosen);const blob=await getArcadeAudio(track.url,track.community);const buffer=await audio.decodeAudioData(await blob.arrayBuffer());if(buffer.duration+.05<c.duration)throw Error("Official audio duration mismatch.");published.get(chosen).buffer=buffer;}finally{loading=false;refresh();}}const old=resume?saved.resume:null;const valid=old&&(old.levelId===undefined||old.levelId===levels[chosen].rowId)&&old.chartId===c.id&&Array.isArray(old.done)&&old.done.length===c.notes.length;
-run={chart:c,done:valid?old.done.slice():Array(c.notes.length).fill(0),offset:valid?clamp(old.offset,0,c.duration-.001):0,score:valid?old.score:0,combo:valid?old.combo:0,bestCombo:valid?old.bestCombo:0,offbeat:valid?Math.max(0,Number(old.offbeat)||0):0,points:valid?old.points:0,resolved:valid?old.resolved:0,perfect:valid?old.perfect:0,miss:valid?old.miss:0,head:0,lastSave:0,startOffset:0};run.startOffset=run.offset;while(run.head<run.done.length&&run.done[run.head])run.head++;fx=[];judgement={text:"",until:0,lane:0};mode="playing";if(el.card.parentElement!==el.overlay)el.overlay.append(el.card);el.overlay.hidden=true;el.status.textContent="";refresh();fitOnScreen();setupAudio(run.offset);if(!valid&&levels[chosen].community&&arcadeAccount)void recordCommunityPlay(levels[chosen],cloudToken,crypto.randomUUID());lastDraw=0;draw(now());canvas.focus({preventScroll:true});snapshot();}catch(e){el.status.textContent=e.message;mode="menu";menu();}}
+run={chart:c,done:valid?old.done.slice():Array(c.notes.length).fill(0),offset:valid?clamp(old.offset,0,c.duration-.001):0,score:valid?old.score:0,combo:valid?old.combo:0,bestCombo:valid?old.bestCombo:0,offbeat:valid?Math.max(0,Number(old.offbeat)||0):0,points:valid?old.points:0,resolved:valid?old.resolved:0,perfect:valid?old.perfect:0,miss:valid?old.miss:0,head:0,lastSave:0,startOffset:0};run.startOffset=run.offset;while(run.head<run.done.length&&run.done[run.head])run.head++;fx=[];judgement={text:"",until:0,lane:0};mode="playing";if(el.card.parentElement!==el.overlay)el.overlay.append(el.card);el.overlay.hidden=true;el.status.textContent="";refresh();fitOnScreen();prepareMechanics(run);setupAudio(run.offset);if(!valid&&levels[chosen].community&&arcadeAccount)void recordCommunityPlay(levels[chosen],cloudToken,crypto.randomUUID());lastDraw=0;draw(now());canvas.focus({preventScroll:true});snapshot();}catch(e){el.status.textContent=e.message;mode="menu";menu();}}
 const HIT_GRACE=.008; // Eight milliseconds of extra timing tolerance on either side.
 function inputWindowOpen(t,startOffset,win){return t>=startOffset-win-1e-9;}
-function hit(lane,t=now()){if(mode!=="playing"||!run||!output||!Number.isFinite(t))return;if(!Number.isInteger(lane)||lane<0||lane>=levels[chosen].keyCount)return;const win=(duelLive?.win??levels[chosen].win)+HIT_GRACE,ns=run.chart.notes;if(!inputWindowOpen(t,run.startOffset,win))return;let closest=-1,delta=Infinity;for(let i=run.head;i<ns.length&&ns[i].t<=t+win+1e-9;i++){if(run.done[i]||ns[i].l!==lane)continue;const d=Math.abs(ns[i].t-t);if(d<delta){closest=i;delta=d;}}if(closest<0||delta>win+1e-9){if(t<run.startOffset)return;run.combo=0;run.offbeat++;judgement={text:"OFF BEAT",until:t+.45,lane};return;}let perfect=delta<=win*.40,good=delta<=win*.72,weight=perfect?1:good?.75:.5;run.done[closest]=1;run.resolved++;run.points+=weight;run.combo++;run.bestCombo=Math.max(run.combo,run.bestCombo);run.score+=Math.round(1000*weight*(1+Math.min(2,Math.floor(run.combo/10)*.15)));if(perfect)run.perfect++;judgement={text:perfect?"PERFECT":good?"GREAT":"GOOD",until:t+.55,lane};if(!lowLag&&!duelLive)fx.push({t,lane,perfect});while(run.head<run.done.length&&run.done[run.head])run.head++;}
+function hit(lane,t=now()){if(mode!=="playing"||!run||!output||!Number.isFinite(t))return;if(!Number.isInteger(lane)||lane<0||lane>=levels[chosen].keyCount)return;const win=(duelLive?.win??levels[chosen].win)+HIT_GRACE,ns=run.chart.notes;if(!inputWindowOpen(t,run.startOffset,win))return;if(run.special)return specialDown(lane,t,win);let closest=-1,delta=Infinity;for(let i=run.head;i<ns.length&&ns[i].t<=t+win+1e-9;i++){if(run.done[i]||ns[i].l!==lane)continue;const d=Math.abs(ns[i].t-t);if(d<delta){closest=i;delta=d;}}if(closest<0||delta>win+1e-9){if(t<run.startOffset)return;run.combo=0;run.offbeat++;judgement={text:"OFF BEAT",until:t+.45,lane};return;}award(closest,t,delta,lane,win)}
+function award(closest,t,delta,lane,win){let perfect=delta<=win*.40,good=delta<=win*.72,weight=perfect?1:good?.75:.5;run.done[closest]=1;run.resolved++;run.points+=weight;run.combo++;run.bestCombo=Math.max(run.combo,run.bestCombo);run.score+=Math.round(1000*weight*(1+Math.min(2,Math.floor(run.combo/10)*.15)));if(perfect)run.perfect++;judgement={text:perfect?"PERFECT":good?"GREAT":"GOOD",until:t+.55,lane};if(!lowLag&&!duelLive)fx.push({t,lane,perfect});while(run.head<run.done.length&&run.done[run.head])run.head++;}
 function miss(i,t){run.done[i]=2;run.resolved++;run.miss++;run.combo=0;judgement={text:"MISS",until:t+.55,lane:run.chart.notes[i].l};}
 function pause(){if(mode!=="playing"||!run)return;if(duelLive){void duelForfeit();return;}const t=clamp(now(),run.startOffset,run.chart.duration);run.offset=t;snapshot();stopAudio();mode="paused";refresh();setCard("Stage "+pad(chosen+1),"Paused","Your run is saved. Resume with a short count-in.",[["Resume",()=>start(true),true],["Restart",()=>start(false),false],["Stage select",()=>{run=null;menu();showList();},false]]);draw(t);}
 function end(){if(mode!=="playing"||!run)return;if(duelLive){duelEnd();return;}stopAudio();const indices=collectionIndices(),next=indices[indices.indexOf(chosen)+1],c=run.chart,acc=accuracy(run,c.notes.length),clear=passesRound(run,levels[chosen].pass),grade=rank(acc,clear),key=stateKey(chosen,c),best=saved.best[key];if(!best||clear&&!best.clear||clear===best.clear&&(acc>best.acc||acc===best.acc&&run.score>best.score))saved.best[key]={score:run.score,acc,rank:grade,clear,combo:run.bestCombo};saved.resume=null;save();mode="result";refresh();setCard(clear?"Stage cleared · rank "+grade:"Stage failed",clear?"Level complete.":"Run it back.",clear?"":"Song finished. You need at least 80% final accuracy to clear. Retry whenever you like.",[...(clear&&next!==undefined?[["Next stage",()=>{chosen=next;saved.selected=chosen;saved.selectedId=levels[chosen].rowId??chosen;save();run=null;menu();},true]]:[]),["Retry",()=>start(false),!clear],["Stage select",()=>{run=null;menu();showList();},false]],[["Accuracy",accuracyText(acc),accuracyInk(acc)],["Perfect",run.perfect+" / "+c.notes.length],["Off-beat",run.offbeat]]);draw(c.duration);}
@@ -399,6 +763,10 @@ function drawStreak(x,y,width,height,t,combo){
  ctx.restore();
 }
 function draw(t){
+ if(run?.special){
+  const n=run.special.lanes(t);
+  keys.forEach((b,i)=>{b.style.opacity=i<n?"1":".22"});
+ }
  if(duelLive&&run){drawDuel(t);return;}
  const l={...levels[chosen],accent:"#ffffff"},c=run?.chart||chart(chosen),active=mode==="playing",H=fitCanvas(),W=boardWidth;
  const size=saved.noteSize/100,vertical=["up","down"].includes(saved.scrollDirection),up=saved.scrollDirection==="up",right=saved.scrollDirection==="right",placement=vertical?saved.verticalPlacement:saved.horizontalPlacement,g=arcadeGeometry(W,H,l.keyCount,size,vertical,placement),f=g.field,look=(l.rowId<2?1.9:l.rowId<4?1.65:1.45)/(l.scrollSpeed||1);
@@ -416,7 +784,7 @@ function draw(t){
  const coords=(lane,delta)=>vertical?[laneCenter(lane),hit+(up?1:-1)*delta*speed]:[hit+(right?-1:1)*delta*speed,laneCenter(lane)];
  for(let lane=0;lane<l.keyCount;lane++){
   const center=laneCenter(lane),pressed=keys[lane].classList.contains("na-pressed"),x=vertical?f.x+g.laneW*lane:f.x,y=vertical?f.y:f.y+g.laneH*lane,w=vertical?g.laneW:f.w,h=vertical?f.h:g.laneH;
-  ctx.fillStyle=pressed?l.accent+"24":"#030303";ctx.fillRect(x,y,w,h);
+  ctx.fillStyle=run?.special&&lane>=run.special.lanes(t)?"#242424":pressed?l.accent+"24":"#030303";ctx.fillRect(x,y,w,h);
   ctx.strokeStyle="#ffffff19";ctx.strokeRect(x+.5,y+.5,w-1,h-1);
   ctx.fillStyle=hitColor;
   if(vertical)ctx.fillRect(x,hit-1.5,w,3);
@@ -427,7 +795,7 @@ function draw(t){
  }
  if(run){
   const ns=c.notes;
-  for(let i=Math.max(0,run.head-4);i<ns.length;i++){
+  if(run.special)drawSpecial(t,coords,run.done,vertical,Math.max(16,Math.min(vertical?g.laneW-12:g.laneH-12,64)/size));else for(let i=Math.max(0,run.head-4);i<ns.length;i++){
    const n=ns[i],delta=n.t-t;
    if(delta>look+.12)break;
    if(run.done[i]||delta<-.25)continue;
@@ -447,7 +815,11 @@ function draw(t){
    }
   }
   ctx.globalAlpha=1;}
- for(let i=0;i<l.keyCount;i++){const center=laneCenter(i),label=keyLabels[i];if(vertical){const yy=up?f.y+18:f.y+f.h-18;rr(center-27,yy-13,54,26,7,"#070707");text(label,center,yy,label.length>3?12:17,"#fff","center",800);}else{const xx=right?f.x+f.w-39:f.x+39;rr(xx-27,center-22,54,44,10,"#f8f8f8");text(label,xx,center,label.length>3?12:21,"#151515","center",900);}}
+ for(let i=0;i<l.keyCount;i++){const center=laneCenter(i),label=run?.special&&i>=run.special.lanes(t)?"–":keyLabels[i];if(vertical){const yy=up?f.y+18:f.y+f.h-18;rr(center-27,yy-13,54,26,7,"#070707");text(label,center,yy,label.length>3?12:17,"#fff","center",800);}else{const xx=right?f.x+f.w-39:f.x+39;rr(xx-27,center-22,54,44,10,"#f8f8f8");text(label,xx,center,label.length>3?12:21,"#151515","center",900);}}
+ if(run?.special){
+ const next=run.special.events.filter(e=>e.t>t&&e.t<=t+1.2);
+ if(next.length)text(next.map(e=>e.value+(e.type==="speed"?"×":" lanes")).join(" · "),f.x+f.w/2,up?f.y+f.h-22:f.y+20,14,"#fff","center",800);
+ }
  if(active&&t>=run.startOffset){
   const sx=f.x+f.w*(vertical ? .5 : right ? .24 : .76);
   const sy=f.y+f.h*(vertical ? (up ? .78 : .17) : .45);
@@ -457,18 +829,18 @@ function draw(t){
  if(active&&t<run.startOffset-.55){const n=Math.max(1,Math.ceil(run.startOffset-t));text(n===1?"READY":"GET READY",f.x+f.w/2,f.y+f.h/2,36,"#fff","center",800);}
  ctx.restore();
 }
-function tick(ts){if(disposed)return;raf=requestAnimationFrame(tick);if(!section.isConnected){disposed=true;stopAudio();cancelAnimationFrame(raf);return;}if(mode!=="playing"||!run)return;const t=now();if(t>=run.startOffset){const ns=run.chart.notes,w=(duelLive?.win??levels[chosen].win)+HIT_GRACE;while(run.head<ns.length&&ns[run.head].t<t-w){if(!run.done[run.head])miss(run.head,t);run.head++;}if(t>=run.chart.duration+.25){end();return;}if(t-run.lastSave>=.9){run.lastSave=t;snapshot();}}if(ts-lastDraw>12){lastDraw=ts;draw(t);}}
+function tick(ts){if(disposed)return;raf=requestAnimationFrame(tick);if(!section.isConnected){disposed=true;stopAudio();cancelAnimationFrame(raf);return;}if(mode!=="playing"||!run)return;const t=now();if(t>=run.startOffset){const ns=run.chart.notes,w=(duelLive?.win??levels[chosen].win)+HIT_GRACE;if(run.special)advanceSpecial(t,w);else while(run.head<ns.length&&ns[run.head].t<t-w){if(!run.done[run.head])miss(run.head,t);run.head++;}if(t>=run.chart.duration+.25){end();return;}if(t-run.lastSave>=.9){run.lastSave=t;snapshot();}}if(ts-lastDraw>12){lastDraw=ts;draw(t);}}
 function keydown(e){if(mode==="settings"&&captureLane>=0){if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;if(e.code==="Tab"){captureLane=-1;updateBindingUI();return;}e.preventDefault();e.stopPropagation();if(e.code==="Escape"){captureLane=-1;el.bindStatus.textContent="Key assignment cancelled.";updateBindingUI();return;}if(!bindable(e.code)){el.bindStatus.textContent="Choose a letter, number, arrow or punctuation key.";return;}const other=saved.bindings.indexOf(e.code);if(other!==-1&&other!==captureLane){el.bindStatus.textContent="That key is already assigned to lane "+(other+1)+".";return;}saved.bindings[captureLane]=e.code;captureLane=-1;el.bindStatus.textContent="Keybind saved.";updateBindingUI();savePrefs();return;}if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||mode!=="playing")return;const target=e.target;if(target&&/INPUT|TEXTAREA|SELECT/.test(target.tagName))return;if(e.code==="Escape"){e.preventDefault();pause();return;}const lane=bindingLane(e.code,saved.bindings);if(lane<0||lane>=levels[chosen].keyCount)return;e.preventDefault();if(heldKeys.has(e.code))return;heldKeys.set(e.code,lane);syncTouchVisuals();hit(lane);}
-function keyup(e){if(heldKeys.delete(e.code))syncTouchVisuals();}
+function keyup(e){const lane=heldKeys.get(e.code);if(heldKeys.delete(e.code)){syncTouchVisuals();if(!keys[lane].classList.contains("na-pressed"))liftLane(lane)}}
 bindButtons.forEach((b,i)=>{b.onclick=()=>{captureLane=i;el.bindStatus.textContent="Press a key for lane "+(i+1)+". Esc to cancel.";updateBindingUI();};});el.resetBindings.onclick=()=>{saved.bindings=defaultBindings.slice();captureLane=-1;el.bindStatus.textContent="Default keys restored.";updateBindingUI();savePrefs();};el.noteSize.oninput=()=>{saved.noteSize=normalizeNoteSize(Number(el.noteSize.value));updateSizeUI();savePrefs();};el.resetSize.onclick=()=>{saved.noteSize=100;updateSizeUI();savePrefs();};section.querySelectorAll("[data-shape]").forEach(b=>b.onclick=()=>{saved.noteShape=b.dataset.shape;updateBindingUI();savePrefs();});section.querySelectorAll("[data-direction]").forEach(b=>b.onclick=()=>{saved.scrollDirection=b.dataset.direction;updateBindingUI();fitCanvas();savePrefs();});
 window.addEventListener("keydown",keydown);window.addEventListener("keyup",keyup);
 const controls=[...keys,el.chord],lastPointerTap=new WeakMap();
 function syncTouchVisuals(){for(const [i,b] of keys.entries())b.classList.toggle("na-pressed",[...heldKeys.values()].includes(i)||[...pointerPads.values()].some(v=>v.lanes.includes(i)));el.chord.classList.toggle("na-pressed",[...pointerPads.values()].some(v=>v.button===el.chord));}
 function firePad(lanes){const t=now();for(const lane of lanes)hit(lane,t);}
-for(const [i,b] of controls.entries()){const activeLanes=()=>b===el.chord?Array.from({length:levels[chosen].keyCount},(_,lane)=>lane):[i];b.addEventListener("pointerdown",e=>{if(mode!=="playing"||b.hidden||e.button!==0||pointerPads.has(e.pointerId))return;e.preventDefault();lastPointerTap.set(b,performance.now());const lanes=activeLanes();pointerPads.set(e.pointerId,{button:b,lanes});try{b.setPointerCapture(e.pointerId);}catch{}syncTouchVisuals();firePad(lanes);});for(const name of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(name,e=>{if(pointerPads.delete(e.pointerId))syncTouchVisuals();});b.addEventListener("click",e=>{if(e.detail===0&&!e.pointerType&&mode==="playing"&&!b.hidden&&performance.now()-(lastPointerTap.get(b)??-Infinity)>500)firePad(activeLanes());});b.addEventListener("contextmenu",e=>e.preventDefault());}
-window.addEventListener("pointerup",e=>{if(pointerPads.delete(e.pointerId))syncTouchVisuals();});window.addEventListener("pointercancel",e=>{if(pointerPads.delete(e.pointerId))syncTouchVisuals();});
+for(const [i,b] of controls.entries()){const activeLanes=()=>b===el.chord?Array.from({length:levels[chosen].keyCount},(_,lane)=>lane):[i];b.addEventListener("pointerdown",e=>{if(mode!=="playing"||b.hidden||e.button!==0||pointerPads.has(e.pointerId))return;e.preventDefault();lastPointerTap.set(b,performance.now());const lanes=activeLanes();pointerPads.set(e.pointerId,{button:b,lanes});try{b.setPointerCapture(e.pointerId);}catch{}syncTouchVisuals();firePad(lanes);});for(const name of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(name,dropPointer);b.addEventListener("click",e=>{if(e.detail===0&&!e.pointerType&&mode==="playing"&&!b.hidden&&performance.now()-(lastPointerTap.get(b)??-Infinity)>500)firePad(activeLanes());});b.addEventListener("contextmenu",e=>e.preventDefault());}
+window.addEventListener("pointerup",dropPointer);window.addEventListener("pointercancel",dropPointer);
 el.pause.onclick=pause;el.restart.onclick=()=>{if(mode!=="playing"||!run||duelLive)return;stopAudio();mode="menu";start(false);};el.volume.oninput=()=>{saved.volume=+el.volume.value;if(output)output.gain.setTargetAtTime(saved.volume*.7,audio.currentTime,.04);save();};el.motion.onclick=()=>{saved.motion=!saved.motion;showPerformance();save();};window.addEventListener("pagehide",()=>{if(mode==="playing")snapshot();if(arcadeAccount)flushCloud(true);});window.addEventListener("online",()=>{if(arcadeAccount&&cloudDirty)flushCloud();});document.addEventListener("visibilitychange",()=>{if(document.hidden&&mode==="playing"&&!duelLive)pause();});
-window.addEventListener("blur",()=>{pointerPads.clear();heldKeys.clear();syncTouchVisuals();if(mode==="playing"&&!duelLive)pause();});window.addEventListener("resize",()=>{updateTouchLayout();if(mode!=="playing"&&run)draw(run.offset||0);});touchQuery.addEventListener?.("change",updateTouchLayout);
+window.addEventListener("blur",()=>{if(duelLive&&run?.special)for(const l of run.special.pressed)liftLane(l,now(),true);pointerPads.clear();heldKeys.clear();syncTouchVisuals();if(mode==="playing"&&!duelLive)pause();});window.addEventListener("resize",()=>{updateTouchLayout();if(mode!=="playing"&&run)draw(run.offset||0);});touchQuery.addEventListener?.("change",updateTouchLayout);
 
 
 /* Persistent, bounded audio cache. Only currently selected published arcade tracks
@@ -541,46 +913,46 @@ function openCommunitySpeedEditor(i){
  if(loading||!accountRequired()||!ownsLevel(levels[i]))return;
  if(editorCleanup)editorCleanup();
  const l=levels[i],root=el.editor;mode="creator";run=null;
- root.innerHTML='<div class="na-kicker">COMMUNITY / EDIT LEVEL</div><h3 data-e="title"></h3><p>Manage your published level. Edit its name, notes or scroll speed using the original audio. Changing notes resets difficulty to N/A for admin review.</p><div class="na-create-fields"><label>Level name<input data-e="name" maxlength="100" required></label><label>Note scroll speed — <output data-e="speedValue">1.00×</output><input data-e="speed" type="range" min="0.75" max="2.5" step="0.05" value="1"></label><button data-e="reset" type="button">Reset speed to 1×</button></div><details data-e="recovery"><summary>Recovery / transfer to another device</summary><label>Creator recovery code<input data-e="code" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Paste your recovery code"></label><div class="na-create-actions"><button data-e="copy" type="button">Copy recovery code</button><button data-e="show" type="button">Show code</button></div></details><h4>Chart editor</h4><p>Play the original song and tap your keys to add notes, or edit any note below. Saving a changed chart resets its rating and starts fresh scores.</p><audio data-e="audio" controls preload="metadata"></audio><div class="na-create-actions"><button data-e="record" type="button">Play &amp; record</button><button data-e="pause" type="button">Pause</button><button data-e="clear" type="button">Clear notes</button><button data-e="restore" type="button">Restore saved notes</button></div><div data-e="pads" class="na-create-actions"></div><p data-e="count"></p><div class="na-create-actions"><button data-e="prev" type="button">Previous notes</button><button data-e="next" type="button">Next notes</button></div><div data-e="list" class="na-create-list"></div><div data-e="captcha" hidden></div><p data-e="status" role="status"></p><div class="na-create-actions"><button data-e="save" class="na-primary" type="button">Save changes</button><button data-e="back" type="button">Back to community</button><button data-e="delete" class="na-delete-level" type="button">Delete level</button></div>';
+ root.innerHTML='<div class="na-kicker">COMMUNITY / EDIT LEVEL</div><h3 data-e="title"></h3><p>Manage your published level. Edit its name, notes or scroll speed using the original audio. Changing notes resets difficulty to N/A for admin review.</p><div class="na-create-fields"><label>Level name<input data-e="name" maxlength="100" required></label><label>Note scroll speed — <output data-e="speedValue">1.00×</output><input data-e="speed" type="range" min="0.75" max="2.5" step="0.05" value="1"></label><button data-e="reset" type="button">Reset speed to 1×</button></div><details data-e="recovery"><summary>Recovery / transfer to another device</summary><label>Creator recovery code<input data-e="code" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Paste your recovery code"></label><div class="na-create-actions"><button data-e="copy" type="button">Copy recovery code</button><button data-e="show" type="button">Show code</button></div></details><h4>Chart editor</h4><audio data-e="audio" controls preload="metadata"></audio><div class="na-create-actions"><button data-e="record" type="button">Play &amp; record</button><button data-e="pause" type="button">Pause</button><button data-e="clear" type="button">Clear notes</button><button data-e="restore" type="button">Restore saved notes</button></div><div data-e="pads" class="na-create-actions"></div><p data-e="count"></p><div class="na-create-actions"><button data-e="prev" type="button">Previous notes</button><button data-e="next" type="button">Next notes</button></div><div data-e="list" class="na-create-list"></div><div data-e="captcha" hidden></div><p data-e="status" role="status"></p><div class="na-create-actions"><button data-e="save" class="na-primary" type="button">Save changes</button><button data-e="back" type="button">Back to community</button><button data-e="delete" class="na-delete-level" type="button">Delete level</button></div>';
  const x={};root.querySelectorAll("[data-e]").forEach(n=>x[n.dataset.e]=n);
- x.title.textContent=stageTitle(i);x.name.value=stageTitle(i);x.speed.value=String(l.scrollSpeed||1);x.code.value=getCommunityEditCode(l.rowId);wireSpeedSlider(x.speed,x.speedValue,x.reset);x.recovery.open=!l.playerId&&!x.code.value;x.recovery.hidden=!!l.playerId;let busy=false,dead=false,recording=false,audioUrl="",page=0;let base=chart(i).notes.map(n=>({t:n.t,l:n.l})).sort((a,b)=>a.t-b.t||a.l-b.l),notes=base.map(n=>({...n}));const duration=chart(i).duration;const sorted=()=>notes.map(n=>({t:Math.round(n.t*1e6)/1e6,l:n.l})).sort((a,b)=>a.t-b.t||a.l-b.l);const changed=()=>JSON.stringify(sorted())!==JSON.stringify(base);
+ x.title.textContent=stageTitle(i);x.name.value=stageTitle(i);x.speed.value=String(l.scrollSpeed||1);x.code.value=getCommunityEditCode(l.rowId);wireSpeedSlider(x.speed,x.speedValue,x.reset);x.recovery.open=!l.playerId&&!x.code.value;x.recovery.hidden=!!l.playerId;let busy=false,dead=false,recording=false,audioUrl="",page=0;let base=structuredClone(chart(i).notes),notes=structuredClone(base);const duration=chart(i).duration;const sorted=()=>studio.pack();const changed=()=>JSON.stringify(sorted())!==JSON.stringify(base);
  x.status.textContent=l.playerId===arcadeAccount.id?"Signed in as the creator. Edit freely.":l.playerId?"Only @"+l.creator+" can edit this level.":x.code.value?"Your creator access is saved on this device. Just move the slider and save.":"This device does not have creator access. Paste your recovery code below, or ask an admin to restore access for an older level.";
  x.show.onclick=()=>{x.code.type=x.code.type==="password"?"text":"password";x.show.textContent=x.code.type==="password"?"Show code":"Hide code";};
  x.copy.onclick=async()=>{if(!x.code.value)return;try{await navigator.clipboard.writeText(x.code.value);x.status.textContent="Private edit code copied.";}catch{x.code.type="text";x.code.select();x.status.textContent="Copy the selected code manually."; }};
- const renderNotes=()=>{const order=notes.slice().sort((a,b)=>a.t-b.t||a.l-b.l),max=Math.max(0,Math.ceil(order.length/50)-1);page=clamp(page,0,max);x.count.textContent=notes.length+" / 3000 notes · Page "+(page+1)+" of "+(max+1)+(changed()?" · Unsaved chart changes":"");x.prev.disabled=busy||page===0;x.next.disabled=busy||page===max;x.list.replaceChildren();for(const n of order.slice(page*50,page*50+50)){const row=document.createElement("div"),time=document.createElement("input"),lane=document.createElement("select"),remove=document.createElement("button");time.type="number";time.min="0";time.max=String(duration-.000001);time.step=".001";time.value=String(n.t);time.setAttribute("aria-label","Note time in seconds");for(let j=0;j<l.keyCount;j++){const o=document.createElement("option");o.value=String(j);o.textContent=keyLabels[j];lane.append(o);}lane.value=String(n.l);lane.setAttribute("aria-label","Note lane");time.disabled=lane.disabled=remove.disabled=busy||recording;time.onchange=()=>{const v=Number(time.value);if(!time.value||!Number.isFinite(v)||v<0||v>=duration){time.value=String(n.t);x.status.textContent="Note time must be within the song.";return;}n.t=v;renderNotes();};lane.onchange=()=>{n.l=Number(lane.value);renderNotes();};remove.type="button";remove.textContent="Remove";remove.onclick=()=>{notes=notes.filter(a=>a!==n);renderNotes();};row.append(time,lane,remove);x.list.append(row);}};
- const tap=lane=>{if(!recording||busy||x.audio.paused||notes.length>=3000)return;const t=x.audio.currentTime;if(t>=duration||notes.some(n=>n.l===lane&&Math.abs(n.t-t)<.035))return;notes.push({t,l:lane});renderNotes();};
+ const renderNotes=()=>{x.count.textContent=notes.length+" / 3000 notes"+(changed()?" · Unsaved chart changes":"");studio.render()};
+ const studio=chartStudio(x,()=>notes,()=>l.keyCount,renderNotes,()=>busy||dead,base);
+ x.prev.hidden=x.next.hidden=true;studio.pads();
  const pause=()=>{recording=false;x.audio.pause();renderNotes();};
- const onKey=e=>{if(mode!=="creator"||!recording||e.repeat||e.ctrlKey||e.altKey||e.metaKey||/INPUT|SELECT|TEXTAREA/.test(e.target?.tagName||""))return;const lane=bindingLane(e.code,saved.bindings);if(lane>=0&&lane<l.keyCount){e.preventDefault();tap(lane);}};
- window.addEventListener("keydown",onKey);
- for(let lane=0;lane<l.keyCount;lane++){const b=document.createElement("button");b.type="button";b.textContent=keyLabels[lane];b.onpointerdown=e=>{e.preventDefault();tap(lane);};b.onclick=e=>{if(e.detail===0&&!e.pointerType)tap(lane);};x.pads.append(b);}
- x.prev.onclick=()=>{page--;renderNotes();};x.next.onclick=()=>{page++;renderNotes();};
- x.clear.onclick=()=>{if(!busy&&confirm("Clear all notes in this draft?")){pause();notes=[];page=0;renderNotes();}};x.restore.onclick=()=>{if(!busy){pause();notes=base.map(n=>({...n}));page=0;renderNotes();}};
+ x.clear.onclick=()=>{if(!busy&&confirm("Clear all notes in this draft?")){pause();notes=[];studio.setEvents([]);page=0;renderNotes();}};x.restore.onclick=()=>{if(!busy){pause();notes=structuredClone(base);studio.setEvents(base);page=0;renderNotes();}};
  x.audio.onpause=()=>{recording=false;if(!dead)renderNotes();};x.audio.onended=x.audio.onpause;
  const audioReady=(async()=>{try{const track=published.get(i),blob=await getArcadeAudio(track.url,true);if(dead)return false;audioUrl=URL.createObjectURL(blob);x.audio.src=audioUrl;return true;}catch{if(!dead)x.status.textContent="Audio could not load. You can still edit note times manually.";return false;}})();
  x.record.onclick=async()=>{if(busy||!await audioReady||dead)return;try{if(x.audio.ended)x.audio.currentTime=0;await x.audio.play();recording=true;renderNotes();}catch{x.status.textContent="Audio playback failed.";}};x.pause.onclick=pause;
  const check=submissionCaptcha(x.captcha,msg=>x.status.textContent=msg,"chart_edit");
- editorCleanup=()=>{dead=true;check.dispose();recording=false;x.audio.pause();window.removeEventListener("keydown",onKey);if(audioUrl)URL.revokeObjectURL(audioUrl);root.replaceChildren();};renderNotes();
+ editorCleanup=()=>{dead=true;check.dispose();recording=false;x.audio.pause();studio.dispose();if(audioUrl)URL.revokeObjectURL(audioUrl);root.replaceChildren();};renderNotes();
  x.back.onclick=()=>{if(busy)return;if((changed()||x.name.value.trim()!==stageTitle(i)||Number(x.speed.value)!==(l.scrollSpeed||1))&&!confirm("Discard unsaved changes?"))return;editorCleanup();editorCleanup=null;menu();};
  x.save.onclick=async()=>{if(busy)return;const speed=Number(x.speed.value),code=x.code.value.trim().toLowerCase(),title=x.name.value.trim();if(!title||title.length>100){x.status.textContent="Enter a level name of 1–100 characters.";return;}if(!x.speed.value||!Number.isFinite(speed)||speed<.75||speed>2.5||(!l.playerId&&!/^[0-9a-f]{64}$/.test(code))){x.status.textContent="Creator access is required. Open Recovery and paste your code; no level ID is needed.";return;}
- pause();const edited=changed();if(edited&&(notes.length<8||notes.length>3000)){x.status.textContent="Keep 8–3000 notes.";return;}if(edited){const warning=noteWarning(notes);if(warning){x.status.textContent=warning;return;}}if(edited&&!confirm("Save the new chart? Its difficulty will return to N/A and previous scores will no longer apply."))return;busy=true;loading=true;refresh();for(const b of root.querySelectorAll("button,input,select"))b.disabled=true;
- try{const captcha=edited?await check.verify():undefined;if(dead)return;const cfg=window.SHATTER_CONFIG,r=await fetch(cfg.url+"/functions/v1/arcade-community-upload",{method:"POST",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key,"Content-Type":"application/json"},body:JSON.stringify({captcha,id:l.rowId.slice(10),edit_code:code,player_token:cloudToken,title,scroll_speed:speed,...(edited?{notes:sorted(),chart_revision:l.revision||1}:{})})});const result=await r.json();if(!r.ok||result.id!==l.rowId.slice(10)||result.scroll_speed!==speed)throw Error(result.error||"Speed could not be saved.");l.scrollSpeed=speed;l.title=result.title||title;published.get(i).name=l.title;x.title.textContent=l.title;x.name.value=l.title;l.playerId=result.player_id||l.playerId;l.creator=result.creator||l.creator;x.recovery.hidden=!!l.playerId;if(edited||result.chart_revision!==l.revision){if(!Number.isInteger(result.chart_revision)||!Array.isArray(result.notes)||!Array.isArray(result.kicks))throw Error("Chart save could not be verified. Reopen the editor.");l.revision=result.chart_revision;l.verified_by="";l.difficulty=result.difficulty;const track=published.get(i);track.chart={...track.chart,id:l.revision===1?l.rowId:l.rowId+":r"+l.revision,notes:result.notes,kicks:result.kicks};base=result.notes.map(n=>({t:n.t,l:n.l})).sort((a,b)=>a.t-b.t||a.l-b.l);notes=base.map(n=>({...n}));if(saved.resume?.levelId===l.rowId&&saved.resume.chartId!==track.chart.id){saved.resume=null;save();}}const stored=!!l.playerId||rememberCommunityEditCode(l.rowId,code);x.recovery.open=!stored;x.status.textContent=(edited?"Chart saved! Difficulty: "+l.difficulty+" — awaiting admin re-rating. ":"Saved! Everyone will play at "+speed.toFixed(2)+"×. ")+(stored?"":"Copy your recovery code; browser storage is unavailable.");}
+ pause();const edited=changed();if(edited&&(notes.length<8||notes.length>3000)){x.status.textContent="Keep 8–3000 notes.";return;}if(edited){const warning=studio.warning(duration);if(warning){x.status.textContent=warning;return;}}if(edited&&!confirm("Save the new chart? Its difficulty will return to N/A and previous scores will no longer apply."))return;busy=true;loading=true;refresh();for(const b of root.querySelectorAll("button,input,select"))b.disabled=true;
+ try{const captcha=edited?await check.verify():undefined;if(dead)return;const cfg=window.SHATTER_CONFIG,r=await fetch(cfg.url+"/functions/v1/arcade-community-upload",{method:"POST",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key,"Content-Type":"application/json"},body:JSON.stringify({captcha,id:l.rowId.slice(10),edit_code:code,player_token:cloudToken,title,scroll_speed:speed,...(edited?{notes:sorted(),chart_revision:l.revision||1}:{})})});const result=await r.json();if(!r.ok||result.id!==l.rowId.slice(10)||result.scroll_speed!==speed)throw Error(result.error||"Speed could not be saved.");l.scrollSpeed=speed;l.title=result.title||title;published.get(i).name=l.title;x.title.textContent=l.title;x.name.value=l.title;l.playerId=result.player_id||l.playerId;l.creator=result.creator||l.creator;x.recovery.hidden=!!l.playerId;if(edited||result.chart_revision!==l.revision){if(!Number.isInteger(result.chart_revision)||!Array.isArray(result.notes)||!Array.isArray(result.kicks))throw Error("Chart save could not be verified. Reopen the editor.");l.revision=result.chart_revision;l.verified_by="";l.difficulty=result.difficulty;const track=published.get(i);track.chart={...track.chart,id:l.revision===1?l.rowId:l.rowId+":r"+l.revision,notes:result.notes,kicks:result.kicks};base=structuredClone(result.notes);notes=structuredClone(base);studio.setEvents(base);if(saved.resume?.levelId===l.rowId&&saved.resume.chartId!==track.chart.id){saved.resume=null;save();}}const stored=!!l.playerId||rememberCommunityEditCode(l.rowId,code);x.recovery.open=!stored;x.status.textContent=(edited?"Chart saved! Difficulty: "+l.difficulty+" — awaiting admin re-rating. ":"Saved! Everyone will play at "+speed.toFixed(2)+"×. ")+(stored?"":"Copy your recovery code; browser storage is unavailable.");}
  catch(e){x.status.textContent=e.message||"Could not save changes.";}finally{busy=false;loading=false;for(const b of root.querySelectorAll("button,input,select"))b.disabled=false;renderNotes();refresh();}};
  x.delete.onclick=async()=>{if(busy||!ownsLevel(l))return;if(!confirm("Permanently delete "+stageTitle(i)+" and its audio? This cannot be undone."))return;pause();busy=true;loading=true;for(const b of root.querySelectorAll("button,input,select"))b.disabled=true;try{const result=await communityManage({action:"delete",id:l.rowId.slice(10)});if(!result.deleted||result.id!==l.rowId.slice(10))throw Error("Delete could not be verified.");l.removed=true;if(saved.resume?.levelId===l.rowId){saved.resume=null;save();}editorCleanup();editorCleanup=null;chosen=collectionIndices()[0]??0;loading=false;menu();showList();}catch(e){x.status.textContent=e.message||"Delete failed."; }finally{busy=false;loading=false;if(!dead){for(const b of root.querySelectorAll("button,input,select"))b.disabled=false;renderNotes();refresh();}}};
  refresh();fitOnScreen();
 }
-function openCreator(){if(loading)return;if(!accountRequired())return;if(editorCleanup)editorCleanup();mode="creator";run=null;const root=el.editor;root.innerHTML='<div class="na-kicker">COMMUNITY / CHART STUDIO</div><h3>Create your song</h3><p>Choose an MP3 or WAV you have permission to share. Record notes by tapping the keys in time with the music.</p><div class="na-create-fields"><label>Song title<input data-c="title" maxlength="100" placeholder="Track name"></label><label>Creator username<input data-c="creator" readonly></label><label>Number of keys<select data-c="count"><option>1</option><option>2</option><option>3</option><option>4</option></select></label><label>Note scroll speed — <output data-c="speedValue">1.00×</output><input data-c="speed" type="range" min="0.75" max="2.5" step="0.05" value="1"><button data-c="resetSpeed" type="button">Reset speed to 1×</button></label><label>MP3 up to 6 MB or WAV up to 200 MB (8–240 seconds)<input data-c="file" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav"></label></div><audio data-c="audio" controls preload="metadata"></audio><div class="na-create-actions"><button data-c="record" type="button">Play &amp; record</button><button data-c="pause" type="button">Pause</button><button data-c="undo" type="button">Undo last tap</button><button data-c="clear" type="button">Clear chart</button></div><div data-c="pads" class="na-create-actions"></div><p data-c="stats">0 notes</p><div data-c="list" class="na-create-list"></div><label class="na-create-rights"><input data-c="rights" type="checkbox"> I own this audio or have permission to publish it publicly.</label><div data-c="captcha"></div><p data-c="status" role="status"></p><div class="na-create-actions"><button class="na-primary" data-c="upload" type="button">Publish community song</button><button data-c="back" type="button">Back to community</button></div>';const x={};root.querySelectorAll("[data-c]").forEach(n=>x[n.dataset.c]=n);x.creator.value=arcadeAccount.username;wireSpeedSlider(x.speed,x.speedValue,x.resetSpeed);let file=null,url="",notes=[],recording=false,busy=false,dead=false;const status=t=>{x.status.textContent=t;if(t&&!dead)x.status.scrollIntoView({block:"nearest",behavior:"auto"});};const count=()=>Number(x.count.value);const drawNotes=()=>{x.stats.textContent=notes.length+" / 3000 notes · "+(Number.isFinite(x.audio.duration)?x.audio.duration.toFixed(1)+" seconds":"Choose audio");x.list.replaceChildren();notes.slice(-100).reverse().forEach(n=>{const row=document.createElement("div"),label=document.createElement("span"),del=document.createElement("button");label.textContent=n.t.toFixed(3)+"s · "+keyLabels[n.l];del.textContent="Remove";del.type="button";del.disabled=recording||busy;del.onclick=()=>{notes=notes.filter(a=>a!==n);drawNotes();};row.append(label,del);x.list.append(row);});};const tap=lane=>{if(!recording||x.audio.paused||lane>=count()||notes.length>=3000)return;const t=x.audio.currentTime;if(notes.some(n=>n.l===lane&&Math.abs(n.t-t)<.035))return;notes.push({t,l:lane});drawNotes();};const pads=()=>{x.pads.replaceChildren();for(let i=0;i<count();i++){const b=document.createElement("button");b.type="button";b.textContent=keyLabels[i];b.onpointerdown=e=>{e.preventDefault();tap(i);};b.onclick=e=>{if(e.detail===0&&!e.pointerType)tap(i);};x.pads.append(b);}};const pause=()=>{recording=false;x.audio.pause();x.count.disabled=busy;drawNotes();};const onKey=e=>{if(mode!=="creator"||!recording||e.repeat||e.ctrlKey||e.altKey||e.metaKey||/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName||""))return;const lane=bindingLane(e.code,saved.bindings);if(lane>=0&&lane<count()){e.preventDefault();tap(lane);}};window.addEventListener("keydown",onKey);x.file.onchange=async()=>{
+function openCreator(){if(loading)return;if(!accountRequired())return;if(editorCleanup)editorCleanup();mode="creator";run=null;const root=el.editor;root.innerHTML='<div class="na-kicker">COMMUNITY / CHART STUDIO</div><h3>Create your song</h3><p>Choose an MP3 or WAV you have permission to share. Choose a tool and record with your keys or pads. Pause to edit times in seconds.</p><div class="na-create-fields"><label>Song title<input data-c="title" maxlength="100" placeholder="Track name"></label><label>Creator username<input data-c="creator" readonly></label><label>Number of keys<select data-c="count"><option>1</option><option>2</option><option>3</option><option>4</option></select></label><label>Note scroll speed — <output data-c="speedValue">1.00×</output><input data-c="speed" type="range" min="0.75" max="2.5" step="0.05" value="1"><button data-c="resetSpeed" type="button">Reset speed to 1×</button></label><label>MP3 up to 6 MB or WAV up to 200 MB (8–240 seconds)<input data-c="file" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav"></label></div><audio data-c="audio" controls preload="metadata"></audio><div class="na-create-actions"><button data-c="record" type="button">Play &amp; record</button><button data-c="pause" type="button">Pause</button><button data-c="undo" type="button">Undo last tap</button><button data-c="clear" type="button">Clear chart</button></div><div data-c="pads" class="na-create-actions"></div><p data-c="stats">0 notes</p><div data-c="list" class="na-create-list"></div><label class="na-create-rights"><input data-c="rights" type="checkbox"> I own this audio or have permission to publish it publicly.</label><div data-c="captcha"></div><p data-c="status" role="status"></p><div class="na-create-actions"><button class="na-primary" data-c="upload" type="button">Publish community song</button><button data-c="back" type="button">Back to community</button></div>';const x={};root.querySelectorAll("[data-c]").forEach(n=>x[n.dataset.c]=n);x.creator.value=arcadeAccount.username;wireSpeedSlider(x.speed,x.speedValue,x.resetSpeed);let file=null,url="",notes=[],recording=false,busy=false,dead=false;const status=t=>{x.status.textContent=t;if(t&&!dead)x.status.scrollIntoView({block:"nearest",behavior:"auto"});};const count=()=>Number(x.count.value);const drawNotes=()=>{x.stats.textContent=notes.length+" / 3000 notes · "+(Number.isFinite(x.audio.duration)?x.audio.duration.toFixed(1)+" seconds":"Choose audio");studio.render()};
+ const studio=chartStudio(x,()=>notes,count,drawNotes,()=>busy||dead);
+ const pads=studio.pads,pause=()=>{recording=false;x.audio.pause();x.count.disabled=busy;drawNotes()};
+ x.file.onchange=async()=>{
  const input=x.file.files[0];if(!input)return;
  pause();if(url)URL.revokeObjectURL(url);
- file=null;notes=[];x.audio.removeAttribute("src");x.audio.load();
+ file=null;notes=[];studio.setEvents([]);x.audio.removeAttribute("src");x.audio.load();
  if(/\.wav$/i.test(input.name)){
    x.file.disabled=true;status("Converting WAV to MP3…");
    try{const converted=await (await import("/assets/wav-import.js")).importWav(input);if(dead)return;file=converted;}
    catch(e){status(e.message);return;}finally{x.file.disabled=false;x.file.value="";}
  }else if(/\.mp3$/i.test(input.name)&&input.size<=6291456)file=input;
  else return status("Choose an MP3 up to 6 MB or WAV up to 200 MB.");
- url=URL.createObjectURL(file);x.audio.src=url;if(!x.title.value)x.title.value=file.name.replace(/\.mp3$/i,"").slice(0,100);status("Ready to record.");drawNotes();};x.audio.onloadedmetadata=drawNotes;x.audio.onended=pause;x.audio.onpause=()=>{recording=false;x.count.disabled=busy;drawNotes();};x.audio.onplay=()=>{if(!busy){recording=true;x.count.disabled=true;}};x.count.onchange=()=>{if(notes.some(n=>n.l>=count())){notes=notes.filter(n=>n.l<count());status("Notes on removed lanes were deleted.");}pads();drawNotes();};x.record.onclick=async()=>{if(!file)return status("Select audio first.");try{if(x.audio.ended)x.audio.currentTime=0;await x.audio.play();recording=true;x.count.disabled=true;status("Recording — use your assigned keys or tap the pads.");}catch{status("Audio playback failed.");}};x.pause.onclick=pause;x.undo.onclick=()=>{if(!recording&&!busy){notes.pop();drawNotes();}};x.clear.onclick=()=>{if(!recording&&!busy&&confirm("Clear this chart?")){notes=[];drawNotes();}};const verification=submissionCaptcha(x.captcha,status,"chart_upload");editorCleanup=()=>{dead=true;pause();window.removeEventListener("keydown",onKey);verification.dispose();if(url)URL.revokeObjectURL(url);root.replaceChildren();};x.back.onclick=()=>{if(busy)return;editorCleanup();editorCleanup=null;menu();};x.upload.onclick=async()=>{if(busy)return;pause();const duration=x.audio.duration,title=x.title.value.trim(),speed=Number(x.speed.value);if(!x.speed.value||!Number.isFinite(speed)||speed<.75||speed>2.5)return status("Choose a scroll speed between 0.75 and 2.50.");if(!title)return status("Enter a song title.");if(!file||!Number.isFinite(duration)||duration<8||duration>240)return status("Choose an MP3 or WAV between 8 and 240 seconds.");if(notes.length<8)return status("Record at least 8 notes.");if(!x.rights.checked)return status("Confirm you have permission to share the audio.");busy=true;loading=true;refresh();for(const b of root.querySelectorAll("button,input,select"))if(!x.captcha.contains(b))b.disabled=true;try{const warning=noteWarning(notes);if(warning)return status(warning);const proof=await verification.verify();status("Publishing your song…");const form=new FormData();form.append("audio",file);form.append("captcha",proof);form.append("rights","yes");form.append("player_token",cloudToken);form.append("chart",JSON.stringify({title,creator:x.creator.value.trim(),key_count:count(),duration,notes,scroll_speed:speed}));const cfg=window.SHATTER_CONFIG,r=await fetch(cfg.url+"/functions/v1/arcade-community-upload",{method:"POST",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key},body:form});const result=await r.json();if(!r.ok||!result.id){if(r.status===401){throw Error("Your sign-in expired. Return to the account screen and sign in again before publishing.");}throw Error(result.error||"Upload failed.");}if(/^[0-9a-f]{64}$/.test(result.edit_code||"")){const stored=rememberCommunityEditCode("community:"+result.id,result.edit_code);if(!stored)window.prompt("Browser storage is unavailable. Copy your private recovery code.",result.edit_code);}status("Published as N/A.");try{await loadCommunity();}catch{status("Published. Reload the site to see the song.");return;}const i=levels.findIndex(l=>l.rowId==="community:"+result.id);if(i>=0)chosen=i;editorCleanup();editorCleanup=null;collection="community";difficultyFilter="";el.communitySearch.value="";loading=false;if(i>=0){openCommunitySpeedEditor(i);const message=root.querySelector("[data-e=status]");if(message)message.textContent="Published under @"+arcadeAccount.username+"! You can edit your level from any device.";}else menu();}catch(e){status(e.message||"Upload failed.");}finally{busy=false;loading=false;if(!dead){for(const b of root.querySelectorAll("button,input,select"))b.disabled=false;drawNotes();refresh();}}};pads();drawNotes();refresh();void verification.mount();fitOnScreen();}
+ url=URL.createObjectURL(file);x.audio.src=url;if(!x.title.value)x.title.value=file.name.replace(/\.mp3$/i,"").slice(0,100);status("Ready to record.");drawNotes();};x.audio.onloadedmetadata=drawNotes;x.audio.onended=pause;x.audio.onpause=()=>{recording=false;x.count.disabled=busy;drawNotes();};x.audio.onplay=()=>{if(!busy){recording=true;x.count.disabled=true;drawNotes();}};x.count.onchange=()=>{if(notes.some(n=>n.l>=count()||n.path?.some(p=>p.l>=count()))){x.count.value=String(Math.max(...notes.flatMap(n=>[n.l,...(n.path||[]).map(p=>p.l)]))+1);status("Move notes and checkpoints before removing their lanes.");}pads();drawNotes();};x.record.onclick=async()=>{if(!file)return status("Select audio first.");try{if(x.audio.ended)x.audio.currentTime=0;await x.audio.play();recording=true;x.count.disabled=true;status("Recording — use your assigned keys or tap the pads.");}catch{status("Audio playback failed.");}};x.pause.onclick=pause;x.undo.onclick=()=>{if(!recording&&!busy){notes.pop();drawNotes();}};x.clear.onclick=()=>{if(!recording&&!busy&&confirm("Clear this chart?")){notes=[];studio.setEvents([]);drawNotes();}};const verification=submissionCaptcha(x.captcha,status,"chart_upload");editorCleanup=()=>{dead=true;pause();studio.dispose();verification.dispose();if(url)URL.revokeObjectURL(url);root.replaceChildren();};x.back.onclick=()=>{if(busy)return;editorCleanup();editorCleanup=null;menu();};x.upload.onclick=async()=>{if(busy)return;pause();const duration=x.audio.duration,title=x.title.value.trim(),speed=Number(x.speed.value);if(!x.speed.value||!Number.isFinite(speed)||speed<.75||speed>2.5)return status("Choose a scroll speed between 0.75 and 2.50.");if(!title)return status("Enter a song title.");if(!file||!Number.isFinite(duration)||duration<8||duration>240)return status("Choose an MP3 or WAV between 8 and 240 seconds.");if(notes.length<8)return status("Record at least 8 notes.");if(!x.rights.checked)return status("Confirm you have permission to share the audio.");busy=true;loading=true;refresh();for(const b of root.querySelectorAll("button,input,select"))if(!x.captcha.contains(b))b.disabled=true;try{const warning=studio.warning(duration);if(warning)return status(warning);const proof=await verification.verify();status("Publishing your song…");const form=new FormData();form.append("audio",file);form.append("captcha",proof);form.append("rights","yes");form.append("player_token",cloudToken);form.append("chart",JSON.stringify({title,creator:x.creator.value.trim(),key_count:count(),duration,notes:studio.pack(),scroll_speed:speed}));const cfg=window.SHATTER_CONFIG,r=await fetch(cfg.url+"/functions/v1/arcade-community-upload",{method:"POST",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key},body:form});const result=await r.json();if(!r.ok||!result.id){if(r.status===401){throw Error("Your sign-in expired. Return to the account screen and sign in again before publishing.");}throw Error(result.error||"Upload failed.");}if(/^[0-9a-f]{64}$/.test(result.edit_code||"")){const stored=rememberCommunityEditCode("community:"+result.id,result.edit_code);if(!stored)window.prompt("Browser storage is unavailable. Copy your private recovery code.",result.edit_code);}status("Published as N/A.");try{await loadCommunity();}catch{status("Published. Reload the site to see the song.");return;}const i=levels.findIndex(l=>l.rowId==="community:"+result.id);if(i>=0)chosen=i;editorCleanup();editorCleanup=null;collection="community";difficultyFilter="";el.communitySearch.value="";loading=false;if(i>=0){openCommunitySpeedEditor(i);const message=root.querySelector("[data-e=status]");if(message)message.textContent="Published under @"+arcadeAccount.username+"! You can edit your level from any device.";}else menu();}catch(e){status(e.message||"Upload failed.");}finally{busy=false;loading=false;if(!dead){for(const b of root.querySelectorAll("button,input,select"))b.disabled=false;drawNotes();refresh();}}};pads();drawNotes();refresh();void verification.mount();fitOnScreen();}
 
-(async()=>{loading=true;refresh();try{const cfg=window.SHATTER_CONFIG;try{const res=await fetch(cfg.url+"/rest/v1/arcade_tracks?select=*",{cache:"no-store",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key}});if(!res.ok)throw Error("Official charts unavailable ("+res.status+")");if(res.ok){for(const row of (await res.json()).sort((a,b)=>a.level-b.level)){const id=row.level;if(!Number.isSafeInteger(id)||id<0||!Array.isArray(row.notes)||!Array.isArray(row.kicks)||!Number.isFinite(row.duration)||row.duration<8||row.duration>240||!(/^[0-9]+\/[a-zA-Z0-9-]+\.mp3$/.test(row.object_path))||row.object_path.split("/")[0]!==String(id))continue;const i=id<baseCount?id:levels.length,keyCount=[1,2,3,4].includes(row.key_count)?row.key_count:(id===0?1:2);const notes=row.notes.filter(n=>Number.isFinite(n.t)&&n.t>=0&&n.t<row.duration&&Number.isInteger(n.l)&&n.l>=0&&n.l<keyCount).map(n=>({t:n.t,l:n.l})).sort((a,b)=>a.t-b.t||a.l-b.l),kicks=row.kicks.filter(t=>Number.isFinite(t)&&t>=0&&t<row.duration).sort((a,b)=>a-b);if(notes.length<8||notes.length!==row.notes.length||!kicks.length)continue;if(id>=baseCount){levels.push({title:row.title,tag:"Custom stage",bpm:176,bars:32,win:.065,pass:.80,accent:["#d9d9d9","#cbcbcb","#cecece","#d1d1d1"][id%4],hint:"Follow the notes and keep at least 80% final accuracy.",song:"",rowId:id});}levels[i].keyCount=keyCount;levels[i].scrollSpeed=Number.isFinite(row.scroll_speed)?clamp(row.scroll_speed,.75,2.5):1;levels[i].displayOrder=Number.isSafeInteger(row.display_order)?row.display_order:Number.MAX_SAFE_INTEGER;levels[i].verified_by=row.verified_top_level?row.verified_by:"";levels[i].difficulty=typeof row.difficulty==="string"&&row.difficulty.trim()?row.difficulty.trim().slice(0,32):(id<baseCount?difficultyNames[id]:"Medium");published.set(i,{name:row.title,url:cfg.url+"/storage/v1/object/public/arcade-audio/"+row.object_path,chart:{notes,kicks,music:[],duration:row.duration,beat:.5,id:"official-"+row.updated_at,source:"published"}});}}}catch(e){el.status.textContent=e.message||"Official charts could not load. Refresh to retry."; }}catch{}finally{const entries=levels.map((l,i)=>({l,track:published.get(i)})).sort((a,b)=>(a.l.displayOrder??Number.MAX_SAFE_INTEGER)-(b.l.displayOrder??Number.MAX_SAFE_INTEGER)||a.l.rowId-b.l.rowId);levels.splice(0,levels.length,...entries.map(e=>e.l));published.clear();entries.forEach((e,i)=>{if(e.track)published.set(i,e.track);});try{await loadCommunity();}catch(e){el.status.textContent=e.message;}await restoreArcadeAccount();saved.unlocked=levels.length-1;const restored=saved.selectedId===null||saved.selectedId===undefined?-1:levels.findIndex((l,i)=>(l.rowId??i)===saved.selectedId);chosen=restored>=0?restored:Math.max(0,levels.findIndex(l=>l.rowId===saved.selected));collection=levels[chosen].community?"community":"official";loading=false;
+(async()=>{loading=true;refresh();try{const cfg=window.SHATTER_CONFIG;try{const res=await fetch(cfg.url+"/rest/v1/arcade_tracks?select=*",{cache:"no-store",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key}});if(!res.ok)throw Error("Official charts unavailable ("+res.status+")");if(res.ok){for(const row of (await res.json()).sort((a,b)=>a.level-b.level)){const id=row.level;if(!Number.isSafeInteger(id)||id<0||!Array.isArray(row.notes)||!Array.isArray(row.kicks)||!Number.isFinite(row.duration)||row.duration<8||row.duration>240||!(/^[0-9]+\/[a-zA-Z0-9-]+\.mp3$/.test(row.object_path))||row.object_path.split("/")[0]!==String(id))continue;const i=id<baseCount?id:levels.length,keyCount=[1,2,3,4].includes(row.key_count)?row.key_count:(id===0?1:2);const notes=row.notes.filter(n=>Number.isFinite(n.t)&&n.t>=0&&n.t<row.duration&&Number.isInteger(n.l)&&n.l>=0&&n.l<keyCount).sort((a,b)=>a.t-b.t||a.l-b.l),kicks=row.kicks.filter(t=>Number.isFinite(t)&&t>=0&&t<row.duration).sort((a,b)=>a-b);if(notes.length<8||notes.length!==row.notes.length||!kicks.length)continue;if(id>=baseCount){levels.push({title:row.title,tag:"Custom stage",bpm:176,bars:32,win:.065,pass:.80,accent:["#d9d9d9","#cbcbcb","#cecece","#d1d1d1"][id%4],hint:"Follow the notes and keep at least 80% final accuracy.",song:"",rowId:id});}levels[i].keyCount=keyCount;levels[i].scrollSpeed=Number.isFinite(row.scroll_speed)?clamp(row.scroll_speed,.75,2.5):1;levels[i].displayOrder=Number.isSafeInteger(row.display_order)?row.display_order:Number.MAX_SAFE_INTEGER;levels[i].verified_by=row.verified_top_level?row.verified_by:"";levels[i].difficulty=typeof row.difficulty==="string"&&row.difficulty.trim()?row.difficulty.trim().slice(0,32):(id<baseCount?difficultyNames[id]:"Medium");published.set(i,{name:row.title,url:cfg.url+"/storage/v1/object/public/arcade-audio/"+row.object_path,chart:{notes,kicks,music:[],duration:row.duration,beat:.5,id:"official-"+row.updated_at,source:"published"}});}}}catch(e){el.status.textContent=e.message||"Official charts could not load. Refresh to retry."; }}catch{}finally{const entries=levels.map((l,i)=>({l,track:published.get(i)})).sort((a,b)=>(a.l.displayOrder??Number.MAX_SAFE_INTEGER)-(b.l.displayOrder??Number.MAX_SAFE_INTEGER)||a.l.rowId-b.l.rowId);levels.splice(0,levels.length,...entries.map(e=>e.l));published.clear();entries.forEach((e,i)=>{if(e.track)published.set(i,e.track);});try{await loadCommunity();}catch(e){el.status.textContent=e.message;}await restoreArcadeAccount();saved.unlocked=levels.length-1;const restored=saved.selectedId===null||saved.selectedId===undefined?-1:levels.findIndex((l,i)=>(l.rowId??i)===saved.selectedId);chosen=restored>=0?restored:Math.max(0,levels.findIndex(l=>l.rowId===saved.selected));collection=levels[chosen].community?"community":"official";loading=false;
 if(sharedCommunityParam!==null){
  const linked=sharedCommunityId?levels.findIndex(l=>l.community&&!l.removed&&l.rowId==="community:"+sharedCommunityId):-1;
  collection="community";myLevelsOnly=false;difficultyFilter="";el.communitySearch.value="";run=null;
@@ -739,7 +1111,7 @@ async function launchDuel(m){
  chosen=index;duelLive={id:m.id,index,previous,win:.065};shell.classList.add("na-duel-live");const c=prepared.chart;
  run={chart:c,done:Array(c.notes.length).fill(0),offset:0,score:0,combo:0,bestCombo:0,offbeat:0,points:0,resolved:0,perfect:0,miss:0,head:0,lastSave:0,startOffset:0};fx=[];judgement={text:"",until:0,lane:0};mode="playing";el.overlay.hidden=true;refresh();fitOnScreen();
  const latency=(audio.baseLatency||0)+(audio.outputLatency||0),lead=Math.max(.08,delay-latency),offset=Math.max(0,lead+latency-delay);
- setupAudio(offset,lead);lastDraw=0;draw(now());canvas.focus({preventScroll:true});
+ prepareMechanics(run);setupAudio(offset,lead);lastDraw=0;draw(now());canvas.focus({preventScroll:true});
  if(prepared.community){const lv=levels.find(l=>l.rowId===prepared.levelKey);if(lv)void recordCommunityPlay(lv,cloudToken,crypto.randomUUID());}
 }
 function duelState(){return {resolved:run.resolved,points:run.points,offbeat:run.offbeat,done:run.done.slice()};}
@@ -771,11 +1143,11 @@ function drawDuel(t){
   rr(x,12,fieldW,80,12,"#202020","#ffffff24");text(name.length>(teamMode?17:24)?name.slice(0,teamMode?15:22)+"…":name,x+14,33,teamMode?13:16,color,"left",800);text((100*acc).toFixed(2)+"%",x+14,65,teamMode?26:32,accuracyInk(acc),"left",850);text(role,x+fieldW-12,65,teamMode?10:11,"#b4b4b4","right",750);
   rr(x,top,fieldW,bottom-top,12,"#171717","#ffffff2a");ctx.save();ctx.beginPath();ctx.rect(x,top,fieldW,bottom-top);ctx.clip();
   const laneW=fieldW/l.keyCount,center=i=>x+laneW*(i+.5);
-  for(let i=0;i<l.keyCount;i++){ctx.fillStyle=!remote&&keys[i].classList.contains("na-pressed")?color+"26":"#040404";ctx.fillRect(x+i*laneW,top,laneW,bottom-top);ctx.strokeStyle="#ffffff17";ctx.strokeRect(x+i*laneW,top,laneW,bottom-top);const w=Math.min(114,laneW-8);
+  for(let i=0;i<l.keyCount;i++){ctx.fillStyle=run.special&&i>=run.special.lanes(t)?"#242424":!remote&&keys[i].classList.contains("na-pressed")?color+"26":"#040404";ctx.fillRect(x+i*laneW,top,laneW,bottom-top);ctx.strokeStyle="#ffffff17";ctx.strokeRect(x+i*laneW,top,laneW,bottom-top);const w=Math.min(114,laneW-8);
    noteGlyph(center(i),hit,w*100/saved.noteSize,46*100/saved.noteSize,color+"15",color);
   }
   ctx.fillStyle=color;ctx.fillRect(x,hit-1,fieldW,2);
-  for(let i=firstVisible;i<c.notes.length;i++){
+  if(run.special)drawSpecial(t,(lane,d)=>[center(lane),hit-d*speed],done,true,Math.min(laneW-8,62)*100/saved.noteSize,remote);else for(let i=firstVisible;i<c.notes.length;i++){
    const n=c.notes[i],d=n.t-t;if(d>look+.15)break;if(d<-.18||done?.[i])continue;
    const scale=100/saved.noteSize;
    noteGlyph(center(n.l),hit-d*speed,Math.min(108,laneW-12)*scale,38*scale,Math.abs(d)<.045?color:"#f8f8f8","#080808");
