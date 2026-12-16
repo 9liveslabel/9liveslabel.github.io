@@ -329,7 +329,13 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   .nl-studio [data-auto],.nl-studio .nl-controls button{flex:1!important}
   .nl-studio [hidden]{display:none!important}
   .nl-studio summary,.nl-manual summary{cursor:pointer;font-size:14px;padding:8px 0;color:#ccc}
-  .nl-summary .nl-help{display:inline-grid!important;place-items:center;min-height:32px!important;min-width:32px!important;width:32px!important;height:32px!important;background:#181818!important;border:1px solid #666!important;border-radius:50%!important;font:600 16px/1 Arial,sans-serif!important;color:white!important;padding:0!important;cursor:pointer;margin-left:7px;vertical-align:middle}
+  .nl-editor-switch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px}
+  .nl-editor-switch>button[type=button]{box-sizing:border-box;flex:0 1 auto;width:auto!important;min-height:42px;padding:9px 16px!important;border-radius:24px!important;cursor:pointer;font:700 12px/1.2 system-ui,sans-serif!important;letter-spacing:.04em;white-space:nowrap;background:#151515!important;color:#fff!important;border:1px solid #555!important}
+  .nl-editor-switch>button[type=button]:first-child{background:white!important;color:black!important;border:1px solid #999!important}
+  .nl-editor-switch>button[type=button]:hover{opacity:.82}
+  .nl-editor-switch>p{flex:1 0 100%;margin:3px 0 0;font:14px/1.5 system-ui,sans-serif}
+  .nl-editor-switch>p[hidden]{display:none!important}
+  @media(max-width:440px){.nl-editor-switch>button[type=button]{flex:1;padding:8px!important;font-size:11px!important}}
   dialog#nl-guide{position:fixed;inset:0;margin:auto;width:min(510px,92vw);max-width:92vw;max-height:86dvh;padding:0;overflow:hidden;border:1px solid #444;border-radius:19px;background:#090909;color:white;box-shadow:0 18px 72px #0009;text-align:left;font:15px/1.5 system-ui,sans-serif;letter-spacing:normal}
   #nl-guide[open]{display:flex;flex-direction:column}
   #nl-guide::backdrop{background:#000a;backdrop-filter:blur(6px)}
@@ -379,7 +385,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  x.list.classList.add("nl-list");
  const button=(parent,label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;parent.append(b);return b};
  const choose=k=>{
-  if(pending.size||slide)return;
+  if(pending.size||slide||legacy&&k!=="tap")return;
   if(tool!==k)recent=null;tool=k;hint.hidden=k==="smart";hint.textContent=(k==="smart"?"Tap for a single note. Hold for 0.24s or more to record a hold.":hints[typeNames.indexOf(k)])+"  ·  Keys 1–7 switch tools.";
   [...buttons.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(k===b.dataset.mode)));
  };
@@ -387,7 +393,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const assist=document.createElement("div");
  assist.className="nl-assist";
  assist.innerHTML=`
- <div class="nl-summary"><strong>Chart assist<button type="button" class="nl-help" aria-label="Level editor guide" aria-haspopup="dialog">?</button></strong><span></span></div>
+ <div class="nl-summary"><strong>Chart assist</strong><span></span></div>
  <canvas height="160" aria-label="Song timeline. Click to seek."></canvas>
  <div class="nl-controls"><button type="button" data-auto>Auto arrange</button><button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button>
  <select aria-label="Practice playback speed"><option value="1">1×</option><option value=".85">0.85×</option><option value=".75">0.75×</option><option value=".5">0.5×</option></select></div>
@@ -407,9 +413,10 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  <header><strong id="nl-guide-title">Level editor guide</strong><button type="button" aria-label="Close guide" autofocus>×</button></header>
  <article>
  <h3>Make your first level</h3>
+ <p>For taps only, choose <b>Legacy editor</b>. Every press makes one tap, even when you hold a key. Choose <b>Modern editor</b> to return to all tools.</p>
  <ol>
  <li>Choose an MP3 or WAV you can share, 8–240 seconds long. Name the level and choose 1–4 keys.</li>
- <li>Press <b>Play &amp; record</b>. Tap for a beat, hold for a long note, or switch to the next key just before lifting the first to make a slide.</li>
+ <li>Press <b>Play &amp; record</b>. Tap for a beat. In the modern editor, hold for a long note, or switch to the next key just before lifting the first to make a slide.</li>
  <li>Pause and tap a note on the timeline. Under <b>Slide to</b>, choose the key you want to end on. The editor adds the arrows and timing for you.</li>
  <li>${x.host?"Choose the difficulty and press <b>Save &amp; publish</b>.":x.save?"Press <b>Save changes</b>. Changing notes resets the rating and starts fresh scores.":"Confirm your audio rights, press <b>Publish community song</b> and complete verification."}</li>
  </ol>
@@ -437,8 +444,37 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  <p>Advanced charts allow two fingers at once. A slide transfer uses both. Keep mines away from holds and finish notes before disabling their lanes. If a section is crowded, move notes or opt into <b>Thin conflicting taps</b> to remove some taps.</p>
  </details>
  </article>`;
- tools.append(guide);
- const help=assist.querySelector(".nl-help");
+ const toolbar=document.createElement("div");
+ toolbar.className="nl-editor-switch";
+ const help=button(toolbar,"TUTORIAL",()=>{});
+ help.setAttribute("aria-haspopup","dialog");
+ const toggle=button(toolbar,"LEGACY EDITOR",switchEditor);
+ const modeNote=document.createElement("p");
+ toolbar.append(modeNote,guide);
+ (x.toolbar||x.audio.parentElement).prepend(toolbar);
+ let legacy=x.modeRef?.current||false,previousTool="smart";
+ function showMode(){
+  toggle.textContent=legacy?"MODERN EDITOR":"LEGACY EDITOR";
+  modeNote.hidden=!legacy;
+  const mixed=events.length||getNotes().some(n=>n.kind&&n.kind!=="tap");
+  modeNote.textContent=legacy?"Legacy editor · Every press records one tap."+(mixed?" Existing special notes and events are kept. Switch back to edit them.":""):"";
+  for(const part of [assist,advanced,hint,notice])part.hidden=legacy||part===hint&&tool==="smart"||part===notice&&!notice.textContent;
+  manual.querySelector("summary").textContent=legacy?"Recorded taps":"Edit exact times and keys";
+  if(legacy)manual.open=true;
+ }
+ function switchEditor(){
+  if(locked())return;
+  if(!x.audio.paused)x.audio.pause();
+  reset();feedback("");selected=null;index=0;
+  if(!legacy)previousTool=tool;
+  legacy=!legacy;
+  if(x.modeRef)x.modeRef.current=legacy;
+  choose(legacy?"tap":previousTool);
+  x.audio.playbackRate=legacy?1:Number(rate.value);
+  manual.open=legacy;
+  render();
+ }
+
  help.onclick=()=>{if(!x.audio.paused)x.audio.pause();guide.showModal();guide.querySelector("article").scrollTop=0};
  guide.querySelector("button").onclick=()=>guide.close();
  guide.onclick=e=>{if(e.target===guide)guide.close()};
@@ -466,6 +502,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  from.oninput=to.oninput=()=>paint();
  const clearHistory=()=>{feedback("");history.length=future.length=0;result.textContent="";setRange()};
  function paint(){
+  if(legacy)return;
   const width=bar.width=Math.max(480,Math.round(bar.clientWidth*2)),c=bar.getContext("2d"),len=length(),X=t=>t/len*width;
   const rows=count(),h=160/rows;
   c.fillStyle="#070707";c.fillRect(0,0,width,160);
@@ -618,7 +655,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const smart=button(buttons,"Smart",()=>choose("smart"));
  buttons.prepend(smart);
  for(const [i,b] of [...buttons.children].entries())b.dataset.mode=["smart",...typeNames][i];
- choose("smart");
+ choose(legacy?"tap":"smart");
 
  const at=()=>Math.round(Math.max(0,x.audio.currentTime+props.current.offset/1000)*1e6)/1e6;
  const editType=(n,k)=>{
@@ -721,7 +758,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const key=e=>{
   if(!active()||e.repeat||e.metaKey||e.altKey||e.ctrlKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
   const l=adminLane(e.code);
-  if(/^Digit[1-7]$/.test(e.code)&&(l<0||l>=count())){e.preventDefault();choose(buttons.children[Number(e.code.slice(-1))-1].dataset.mode);return}
+  if(!legacy&&/^Digit[1-7]$/.test(e.code)&&(l<0||l>=count())){e.preventDefault();choose(buttons.children[Number(e.code.slice(-1))-1].dataset.mode);return}
   if(l>=0&&l<count()){e.preventDefault();press(l)}
  };
  const up=e=>lift(adminLane(e.code));
@@ -759,8 +796,10 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const remove=(arr,item)=>{remember();arr.splice(arr.indexOf(item),1);refreshList()};
  function render(){
   const scroll=x.list.scrollTop;
-  const playing=!x.audio.paused;quickEditor(playing);
-  auto.disabled=playing||locked();back.disabled=auto.disabled||!history.length;forward.disabled=auto.disabled||!future.length;paint();
+  const playing=!x.audio.paused;
+  showMode();
+  if(!legacy)quickEditor(playing);
+  auto.disabled=playing||locked();back.disabled=auto.disabled||!history.length;forward.disabled=auto.disabled||!future.length;if(!legacy)paint();
   actions.children[0].disabled=playing||locked();
   const latest=getNotes().findLast(n=>originals.has(n));
   const oldSplit=tools.querySelector("[data-recent-split]");if(oldSplit)oldSplit.remove();
@@ -769,13 +808,13 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   }
   if(playing){x.list.replaceChildren();timeline.replaceChildren();return}
   timeline.replaceChildren();x.list.replaceChildren();
-  for(const e of events.slice().sort((a,b)=>a.t-b.t)){
+  if(!legacy)for(const e of events.slice().sort((a,b)=>a.t-b.t)){
    const row=line(timeline);
    field(row,"Time (s)",e.t,v=>e.t=v);
    field(row,e.type==="speed"?"Speed ×":"Active lanes",e.value,v=>e.value=Number(v),e.type==="lanes"?laneOpts().map(([i])=>[i+1,i+1]):null);
    button(row,"Remove",()=>remove(events,e));
   }
-  const ordered=getNotes().slice().sort((a,b)=>a.t-b.t||a.l-b.l),pages=Math.ceil(ordered.length/30);
+  const ordered=getNotes().filter(n=>!legacy||!n.kind||n.kind==="tap").sort((a,b)=>a.t-b.t||a.l-b.l),pages=Math.ceil(ordered.length/30);
   index=Math.max(0,Math.min(index,pages-1));
   if(pages>1){
    const bar=line(x.list);
@@ -786,7 +825,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   for(const n of ordered.slice(index*30,index*30+30)){
    const card=document.createElement("section");card.className="nl-entry";x.list.append(card);
    const row=line(card);
-   field(row,"Type",n.kind||"tap",k=>editType(n,k),typeNames.map(k=>[k,k]));
+   if(!legacy)field(row,"Type",n.kind||"tap",k=>editType(n,k),typeNames.map(k=>[k,k]));
    field(row,"Time (s)",n.t,v=>{const diff=v-n.t;n.t=v;if(n.end!=null)n.end+=diff;n.path?.forEach(p=>p.t+=diff)});
    field(row,"Lane",n.l,v=>n.l=Number(v),laneOpts());
    if(n.end!=null)field(row,"Length (s)",n.end-n.t,v=>n.end=n.t+v);
@@ -817,17 +856,17 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   try{const ns=chartRules(pack(),count(),duration);return noteWarning(ns)}
   catch(e){return e.message}
  }
- return {render,pads,pack,warning,setEvents,clearHistory,remember,dispose(){reset();x.audio.removeEventListener("timeupdate",paint);x.audio.removeEventListener("loadedmetadata",paint);x.audio.removeEventListener("pause",reset);x.audio.removeEventListener("seeking",reset);window.removeEventListener("keydown",key);window.removeEventListener("keyup",up);window.removeEventListener("blur",reset)}};
+ return {render,pads,pack,warning,setEvents,clearHistory,remember,dispose(){reset();toolbar.remove();x.audio.removeEventListener("timeupdate",paint);x.audio.removeEventListener("loadedmetadata",paint);x.audio.removeEventListener("pause",reset);x.audio.removeEventListener("seeking",reset);window.removeEventListener("keydown",key);window.removeEventListener("keyup",up);window.removeEventListener("blur",reset)}};
 }
 
-const mount=React.useRef(null),editor=React.useRef(null),props=React.useRef(null);
+const switchMount=React.useRef(null),modeRef=React.useRef(false),mount=React.useRef(null),editor=React.useRef(null),props=React.useRef(null);
 props.current={keyCount,busy,offset,scrollSpeed};
 React.useLayoutEffect(()=>{
  const el=mount.current;
  if(!el||!player.current)return;
  const pads=document.createElement("div"),list=document.createElement("div");
  pads.className="nl-tools";list.className="na-create-list";el.replaceChildren(pads,list);
- const x={audio:player.current,pads,list,host:el,get speed(){return {value:props.current.scrollSpeed}}};
+ const x={audio:player.current,pads,list,host:el,toolbar:switchMount.current,modeRef,get speed(){return {value:props.current.scrollSpeed}}};
  const state={draft:structuredClone(notes),last:notes};
  const sync=()=>{
   const next=state.api.pack();
@@ -864,7 +903,7 @@ const saveKeyCount=async()=>{if(busy||recording)return;const old=rows.find(r=>r.
 const saveScrollSpeed=async()=>{if(busy||recording||!rows.some(r=>r.level===level))return;setBusy(true);try{const {data,error}=await getClient().from("arcade_tracks").update({scroll_speed:scrollSpeed}).eq("level",level).select("level,scroll_speed").single();if(error)throw error;if(data?.level!==level||data.scroll_speed!==scrollSpeed)throw Error("Speed verification failed.");setRows(prev=>prev.map(r=>r.level===level?{...r,scroll_speed:scrollSpeed}:r));setStatus("Note scroll speed saved: "+scrollSpeed.toFixed(2)+"×.");}catch(e){setStatus(e.message||"Could not save scroll speed.");}finally{setBusy(false);}};
 const remove=async()=>{if(orderDraft){setStatus("Save or cancel the track order first.");return;}const old=rows.find(r=>r.level===level);if(!old||!window.confirm(level>=names.length?"Unpublish this custom level from the public arcade?":"Restore the original game soundtrack for this level?"))return;stop();setBusy(true);try{const c=getClient(),{error}=await c.from("arcade_tracks").delete().eq("level",level);if(error)throw error;await c.storage.from("arcade-audio").remove([old.object_path]);await refresh();if(level>=names.length){setLevel(0);setStatus("Custom level removed from public arcade.");}else setStatus("Original soundtrack restored.");}catch(e){setStatus(e.message)}finally{setBusy(false)}};
 const btn=(label,fn,disabled=false)=>h("button",{type:"button",className:"btn outline",onClick:fn,disabled,style:{opacity:disabled?.45:1,color:disabled?"#71717a":"#fff",background:disabled?"#ececec":"#191919",border:"1px solid "+(disabled?"#d4d4d4":"#191919"),cursor:disabled?"not-allowed":"pointer",pointerEvents:disabled?"none":"auto",padding:"10px 15px",minHeight:42}},label);
-return h("section",{className:"panel",style:{maxWidth:850,color:"#171717",background:"#fff",padding:24,borderRadius:12}},h("h2",null,"Arcade soundtrack"),h(PlayerNames),h(TopLevelsAdmin),h(CommunityAdmin),h("p",null,"Upload a licensed MP3 or WAV for any stage, then record the exact rhythm yourself. Published charts are shared with every visitor. No notes are generated in silent sections unless you tap there."),h("div",{role:"status",style:{background:"#f0f2f1",padding:12,borderRadius:8,margin:"12px 0",color:"#161616"}},busy?"Saving — controls temporarily locked.":recording?"● Recording — tap "+keyLabels.slice(0,keyCount).join(" / ")+" or use the pads.":url?(ready?"Audio ready. Press Play & record or the audio player’s Play button.":"Audio selected — loading metadata."):"Select an MP3 or WAV to start.",status?h("p",{style:{margin:"5px 0 0"}},status):null),h("label",null,"Stage ",h("select",{value:level,disabled:busy||recording,onChange:e=>{setLevel(+e.target.value);setStatus("")}},stageIds.map((id,index)=>h("option",{key:id,value:id},(index+1)+". "+(rows.find(r=>r.level===id)?.title||names[id]||"New level")+(rows.some(r=>r.level===id)?" • "+(rows.find(r=>r.level===id)?.difficulty||"Medium")+" • published":" • draft"))))),h("div",{style:{marginTop:10}},btn("+ Add level",addLevel,busy||recording||!!orderDraft)),
+return h("section",{className:"panel",style:{maxWidth:850,color:"#171717",background:"#fff",padding:24,borderRadius:12}},h("h2",null,"Arcade soundtrack"),h(PlayerNames),h(TopLevelsAdmin),h(CommunityAdmin),h("p",null,"Upload a licensed MP3 or WAV for any stage, then record the exact rhythm yourself. Published charts are shared with every visitor. No notes are generated in silent sections unless you tap there."),h("div",{role:"status",style:{background:"#f0f2f1",padding:12,borderRadius:8,margin:"12px 0",color:"#161616"}},busy?"Saving — controls temporarily locked.":recording?"● Recording — tap "+keyLabels.slice(0,keyCount).join(" / ")+" or use the pads.":url?(ready?"Audio ready. Press Play & record or the audio player’s Play button.":"Audio selected — loading metadata."):"Select an MP3 or WAV to start.",status?h("p",{style:{margin:"5px 0 0"}},status):null),h("div",{ref:switchMount}),h("label",null,"Stage ",h("select",{value:level,disabled:busy||recording,onChange:e=>{setLevel(+e.target.value);setStatus("")}},stageIds.map((id,index)=>h("option",{key:id,value:id},(index+1)+". "+(rows.find(r=>r.level===id)?.title||names[id]||"New level")+(rows.some(r=>r.level===id)?" • "+(rows.find(r=>r.level===id)?.difficulty||"Medium")+" • published":" • draft"))))),h("div",{style:{marginTop:10}},btn("+ Add level",addLevel,busy||recording||!!orderDraft)),
 h("section",{style:{marginTop:20,padding:16,border:"1px solid #ddd",borderRadius:12}},h("h3",{style:{margin:"0 0 6px"}},"Public level order"),h("p",{style:{fontSize:13,margin:"0 0 12px",color:"#555"}},"Drag tracks to rearrange them, or use the arrows. Save order to publish."),
 h("div",{style:{display:"grid",gap:6}},orderIds.map((id,index)=>{const row=rows.find(r=>r.level===id);if(!row)return null;return h("div",{key:id,draggable:!busy&&!recording,onDragStart:e=>{e.stopPropagation();setDragged(id);e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",String(id));},onDragOver:e=>{if(!busy&&!recording){e.preventDefault();e.dataTransfer.dropEffect="move";}},onDrop:e=>{e.preventDefault();e.stopPropagation();const raw=e.dataTransfer.getData("text/plain");if(raw!==""&&Number.isInteger(Number(raw)))moveOrder(Number(raw),id);setDragged(null);},onDragEnd:()=>setDragged(null),style:{display:"flex",alignItems:"center",gap:10,padding:"8px 10px",border:"1px solid #ddd",borderRadius:8,background:dragged===id?"#e5ece7":"#fafafa",cursor:busy||recording?"default":"grab",opacity:dragged===id?.6:1}},h("span",{"aria-hidden":true,style:{fontSize:20,color:"#777"}},"⠿"),h("span",{style:{width:25,color:"#666"}},String(index+1).padStart(2,"0")),h("div",{style:{flex:1,minWidth:0}},h("strong",null,row.title),h("div",{style:{fontSize:12,color:"#666"}},row.difficulty)),h("button",{type:"button","aria-label":"Move "+row.title+" up",disabled:busy||recording||index===0,onClick:()=>moveOrder(id,orderIds[index-1])},"↑"),h("button",{type:"button","aria-label":"Move "+row.title+" down",disabled:busy||recording||index===orderIds.length-1,onClick:()=>moveOrder(id,orderIds[index+1])},"↓"));})),h("div",{style:{display:"flex",gap:8,marginTop:12}},btn(busy?"Saving…":"Save order",saveOrder,busy||recording||!orderDraft),btn("Cancel changes",()=>setOrderDraft(null),busy||recording||!orderDraft)),h("p",{role:"status",style:{fontSize:13,color:"#333",margin:"8px 0 0"}},status)),h("div",{style:{display:"grid",gap:12,marginTop:16}},h("label",null,"Song title / public level name",h("input",{style:{display:"block",width:"100%",background:"#fff",color:"#151515",border:"1px solid #aaa",padding:10,borderRadius:6},value:title,disabled:busy,onChange:e=>setTitle(e.target.value),maxLength:150})),h("label",null,"Difficulty (choose or type your own)",h("input",{list:"na-difficulty-options",value:difficulty,maxLength:32,disabled:busy||recording,onChange:e=>setDifficulty(e.target.value),style:{display:"block",width:"100%",padding:10,marginTop:4,background:"#fff",color:"#151515",border:"1px solid #aaa",borderRadius:6},placeholder:"e.g. Cataclysm"}),h("datalist",{id:"na-difficulty-options"},[...new Set([...difficulties,...rows.map(r=>r.difficulty).filter(Boolean)])].map(d=>h("option",{key:d,value:d}))),h("small",{style:{color:"#555"}},"Type a new difficulty and save it. Saved tags are available on other levels.")),verifierInput(tagged,setTagged,busy||recording),rows.some(r=>r.level===level)?h("div",null,btn("Save rating",saveDifficulty,busy||recording||rows.some(r=>r.level===level&&r.difficulty===difficulty&&(r.verified_by||"")===tagged.trim()))):null,h("label",null,"Keybinds per level",h("select",{value:keyCount,disabled:busy||recording,onChange:e=>setKeyCount(+e.target.value),style:{display:"block",width:"100%",padding:10,marginTop:4}},[1,2,3,4].map(n=>h("option",{key:n,value:n},n+" key"+(n===1?"":"s")+" — "+keyLabels.slice(0,n).join(" / "))))),notes.some(n=>n.l>=keyCount)?h("p",{style:{color:"#b42318"}},"Some notes use disabled lanes. Reassign them using the note list before publishing."):null,rows.some(r=>r.level===level)?h("div",null,btn("Save keybinds only",saveKeyCount,busy||recording||rows.find(r=>r.level===level)?.key_count===keyCount)):null,h("label",null,"Note scroll speed — "+scrollSpeed.toFixed(2)+"×",h("input",{type:"range",min:.75,max:2.5,step:.05,value:scrollSpeed,disabled:busy||recording,onChange:e=>setScrollSpeed(+e.target.value),style:{display:"block",width:"100%",marginTop:8,accentColor:"#191919"},"aria-label":"Note scroll speed"}),h("span",{style:{display:"block",fontSize:13,color:"#555"}},"1.00× = original speed. Higher values spread notes farther apart without changing music or hit timing.")),h("div",{style:{display:"flex",gap:8,flexWrap:"wrap"}},btn("Reset speed to 1×",()=>setScrollSpeed(1),busy||recording||scrollSpeed===1),rows.some(r=>r.level===level)?btn("Save speed only",saveScrollSpeed,busy||recording||(rows.find(r=>r.level===level)?.scroll_speed??1)===scrollSpeed):null),h("label",null,"MP3 up to 6 MB or WAV up to 200 MB · first 4 minutes",h("input",{type:"file",accept:".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav",disabled:busy||recording,onChange:e=>choose(e.target.files[0])})),h("audio",{ref:player,src:url||undefined,controls:true,preload:"metadata",style:{width:"100%"},onLoadedMetadata:()=>setReady(true),onError:()=>{setReady(false);recordRef.current=false;setRecording(false);setStatus("Audio could not load. Choose the audio file again.");},onTimeUpdate:()=>setPosition(player.current?.currentTime||0),onPlay:()=>{if(busy){player.current?.pause();return;}recordRef.current=true;setRecording(true);setStatus("Recording notes — press "+keyLabels.slice(0,keyCount).join(" / ")+" or use the pads.");},onPause:()=>{recordRef.current=false;setRecording(false);},onEnded:()=>{recordRef.current=false;setRecording(false);}}),h("label",null,"Recording timing correction (ms) ",h("input",{style:{background:"#fff",color:"#151515",border:"1px solid #aaa",padding:7,borderRadius:5},type:"number",min:-300,max:300,step:10,value:offset,onChange:e=>setOffset(Math.max(-300,Math.min(300,+e.target.value||0)))})," Only affects new taps; negative records earlier."),h("label",null,"Shift existing chart (ms) ",h("input",{style:{background:"#fff",color:"#151515",border:"1px solid #aaa",padding:7,borderRadius:5},type:"number",min:-5000,max:5000,step:5,value:shift,disabled:busy||recording,onChange:e=>setShift(Math.max(-5000,Math.min(5000,+e.target.value||0)))}),btn("Apply shift to all notes",applyShift,busy||recording||!shift||!notes.length)," Negative moves all existing notes earlier. Save & publish afterward."),h("div",{style:{display:"flex",gap:8,flexWrap:"wrap"}},btn(recording?"Recording…":"Play & record",start,busy||recording||!url),btn("Pause",stop,!recording),btn("Undo last note",()=>{const n=notes[notes.length-1];if(!n)return;setNotes(old=>old.slice(0,-1));if(!notes.slice(0,-1).some(x=>Math.abs(x.t-n.t)<.055))setKicks(old=>old.filter(t=>Math.abs(t-n.t)>=.055));},busy||recording||!notes.length),btn("Clear chart",()=>{if(confirm("Clear all recorded notes?")){setNotes([]);setKicks([]);}},busy||recording||!notes.length)),h("p",null,notes.length+" notes · "+kicks.length+" beat events · "+position.toFixed(2)+" s"),h("section",{id:"nl-admin",ref:mount}),h("div",{style:{display:"flex",gap:8,flexWrap:"wrap"}},btn(busy?"Saving…":"Save & publish",publish,busy||recording||!url||!!orderDraft),btn(level>=names.length?"Remove level":"Restore original mix",remove,busy||recording||!!orderDraft||!rows.some(r=>r.level===level))),h("p",{role:"status"},status)));
 }

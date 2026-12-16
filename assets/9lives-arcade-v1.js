@@ -528,7 +528,13 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   .nl-studio [data-auto],.nl-studio .nl-controls button{flex:1!important}
   .nl-studio [hidden]{display:none!important}
   .nl-studio summary,.nl-manual summary{cursor:pointer;font-size:14px;padding:8px 0;color:#ccc}
-  .nl-summary .nl-help{display:inline-grid!important;place-items:center;min-height:32px!important;min-width:32px!important;width:32px!important;height:32px!important;background:#181818!important;border:1px solid #666!important;border-radius:50%!important;font:600 16px/1 Arial,sans-serif!important;color:white!important;padding:0!important;cursor:pointer;margin-left:7px;vertical-align:middle}
+  .nl-editor-switch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px}
+  .nl-editor-switch>button[type=button]{box-sizing:border-box;flex:0 1 auto;width:auto!important;min-height:42px;padding:9px 16px!important;border-radius:24px!important;cursor:pointer;font:700 12px/1.2 system-ui,sans-serif!important;letter-spacing:.04em;white-space:nowrap;background:#151515!important;color:#fff!important;border:1px solid #555!important}
+  .nl-editor-switch>button[type=button]:first-child{background:white!important;color:black!important;border:1px solid #999!important}
+  .nl-editor-switch>button[type=button]:hover{opacity:.82}
+  .nl-editor-switch>p{flex:1 0 100%;margin:3px 0 0;font:14px/1.5 system-ui,sans-serif}
+  .nl-editor-switch>p[hidden]{display:none!important}
+  @media(max-width:440px){.nl-editor-switch>button[type=button]{flex:1;padding:8px!important;font-size:11px!important}}
   dialog#nl-guide{position:fixed;inset:0;margin:auto;width:min(510px,92vw);max-width:92vw;max-height:86dvh;padding:0;overflow:hidden;border:1px solid #444;border-radius:19px;background:#090909;color:white;box-shadow:0 18px 72px #0009;text-align:left;font:15px/1.5 system-ui,sans-serif;letter-spacing:normal}
   #nl-guide[open]{display:flex;flex-direction:column}
   #nl-guide::backdrop{background:#000a;backdrop-filter:blur(6px)}
@@ -574,7 +580,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  x.list.classList.add("nl-list");
  const button=(parent,label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;parent.append(b);return b};
  const choose=k=>{
-  if(pending.size||slide)return;
+  if(pending.size||slide||legacy&&k!=="tap")return;
   if(tool!==k)recent=null;tool=k;hint.hidden=k==="smart";hint.textContent=(k==="smart"?"Tap for a single note. Hold for 0.24s or more to record a hold.":hints[typeNames.indexOf(k)])+"  ·  Keys 1–7 switch tools.";
   [...buttons.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(k===b.dataset.mode)));
  };
@@ -582,7 +588,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const assist=document.createElement("div");
  assist.className="nl-assist";
  assist.innerHTML=`
- <div class="nl-summary"><strong>Chart assist<button type="button" class="nl-help" aria-label="Level editor guide" aria-haspopup="dialog">?</button></strong><span></span></div>
+ <div class="nl-summary"><strong>Chart assist</strong><span></span></div>
  <canvas height="160" aria-label="Song timeline. Click to seek."></canvas>
  <div class="nl-controls"><button type="button" data-auto>Auto arrange</button><button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button>
  <select aria-label="Practice playback speed"><option value="1">1×</option><option value=".85">0.85×</option><option value=".75">0.75×</option><option value=".5">0.5×</option></select></div>
@@ -602,9 +608,10 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  <header><strong id="nl-guide-title">Level editor guide</strong><button type="button" aria-label="Close guide" autofocus>×</button></header>
  <article>
  <h3>Make your first level</h3>
+ <p>For taps only, choose <b>Legacy editor</b>. Every press makes one tap, even when you hold a key. Choose <b>Modern editor</b> to return to all tools.</p>
  <ol>
  <li>Choose an MP3 or WAV you can share, 8–240 seconds long. Name the level and choose 1–4 keys.</li>
- <li>Press <b>Play &amp; record</b>. Tap for a beat, hold for a long note, or switch to the next key just before lifting the first to make a slide.</li>
+ <li>Press <b>Play &amp; record</b>. Tap for a beat. In the modern editor, hold for a long note, or switch to the next key just before lifting the first to make a slide.</li>
  <li>Pause and tap a note on the timeline. Under <b>Slide to</b>, choose the key you want to end on. The editor adds the arrows and timing for you.</li>
  <li>${x.host?"Choose the difficulty and press <b>Save &amp; publish</b>.":x.save?"Press <b>Save changes</b>. Changing notes resets the rating and starts fresh scores.":"Confirm your audio rights, press <b>Publish community song</b> and complete verification."}</li>
  </ol>
@@ -632,8 +639,37 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  <p>Advanced charts allow two fingers at once. A slide transfer uses both. Keep mines away from holds and finish notes before disabling their lanes. If a section is crowded, move notes or opt into <b>Thin conflicting taps</b> to remove some taps.</p>
  </details>
  </article>`;
- tools.append(guide);
- const help=assist.querySelector(".nl-help");
+ const toolbar=document.createElement("div");
+ toolbar.className="nl-editor-switch";
+ const help=button(toolbar,"TUTORIAL",()=>{});
+ help.setAttribute("aria-haspopup","dialog");
+ const toggle=button(toolbar,"LEGACY EDITOR",switchEditor);
+ const modeNote=document.createElement("p");
+ toolbar.append(modeNote,guide);
+ (x.toolbar||x.audio.parentElement).prepend(toolbar);
+ let legacy=x.modeRef?.current||false,previousTool="smart";
+ function showMode(){
+  toggle.textContent=legacy?"MODERN EDITOR":"LEGACY EDITOR";
+  modeNote.hidden=!legacy;
+  const mixed=events.length||getNotes().some(n=>n.kind&&n.kind!=="tap");
+  modeNote.textContent=legacy?"Legacy editor · Every press records one tap."+(mixed?" Existing special notes and events are kept. Switch back to edit them.":""):"";
+  for(const part of [assist,advanced,hint,notice])part.hidden=legacy||part===hint&&tool==="smart"||part===notice&&!notice.textContent;
+  manual.querySelector("summary").textContent=legacy?"Recorded taps":"Edit exact times and keys";
+  if(legacy)manual.open=true;
+ }
+ function switchEditor(){
+  if(locked())return;
+  if(!x.audio.paused)x.audio.pause();
+  reset();feedback("");selected=null;index=0;
+  if(!legacy)previousTool=tool;
+  legacy=!legacy;
+  if(x.modeRef)x.modeRef.current=legacy;
+  choose(legacy?"tap":previousTool);
+  x.audio.playbackRate=legacy?1:Number(rate.value);
+  manual.open=legacy;
+  render();
+ }
+
  help.onclick=()=>{if(!x.audio.paused)x.audio.pause();guide.showModal();guide.querySelector("article").scrollTop=0};
  guide.querySelector("button").onclick=()=>guide.close();
  guide.onclick=e=>{if(e.target===guide)guide.close()};
@@ -661,6 +697,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  from.oninput=to.oninput=()=>paint();
  const clearHistory=()=>{feedback("");history.length=future.length=0;result.textContent="";setRange()};
  function paint(){
+  if(legacy)return;
   const width=bar.width=Math.max(480,Math.round(bar.clientWidth*2)),c=bar.getContext("2d"),len=length(),X=t=>t/len*width;
   const rows=count(),h=160/rows;
   c.fillStyle="#070707";c.fillRect(0,0,width,160);
@@ -813,7 +850,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const smart=button(buttons,"Smart",()=>choose("smart"));
  buttons.prepend(smart);
  for(const [i,b] of [...buttons.children].entries())b.dataset.mode=["smart",...typeNames][i];
- choose("smart");
+ choose(legacy?"tap":"smart");
 
  const at=()=>Math.round(x.audio.currentTime*1e6)/1e6;
  const editType=(n,k)=>{
@@ -916,7 +953,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const key=e=>{
   if(!active()||e.repeat||e.metaKey||e.altKey||e.ctrlKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
   const l=bindingLane(e.code,saved.bindings);
-  if(/^Digit[1-7]$/.test(e.code)&&(l<0||l>=count())){e.preventDefault();choose(buttons.children[Number(e.code.slice(-1))-1].dataset.mode);return}
+  if(!legacy&&/^Digit[1-7]$/.test(e.code)&&(l<0||l>=count())){e.preventDefault();choose(buttons.children[Number(e.code.slice(-1))-1].dataset.mode);return}
   if(l>=0&&l<count()){e.preventDefault();press(l)}
  };
  const up=e=>lift(bindingLane(e.code,saved.bindings));
@@ -954,8 +991,10 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const remove=(arr,item)=>{remember();arr.splice(arr.indexOf(item),1);refreshList()};
  function render(){
   const scroll=x.list.scrollTop;
-  const playing=!x.audio.paused;quickEditor(playing);
-  auto.disabled=playing||locked();back.disabled=auto.disabled||!history.length;forward.disabled=auto.disabled||!future.length;paint();
+  const playing=!x.audio.paused;
+  showMode();
+  if(!legacy)quickEditor(playing);
+  auto.disabled=playing||locked();back.disabled=auto.disabled||!history.length;forward.disabled=auto.disabled||!future.length;if(!legacy)paint();
   actions.children[0].disabled=playing||locked();
   const latest=getNotes().findLast(n=>originals.has(n));
   const oldSplit=tools.querySelector("[data-recent-split]");if(oldSplit)oldSplit.remove();
@@ -964,13 +1003,13 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   }
   if(playing){x.list.replaceChildren();timeline.replaceChildren();return}
   timeline.replaceChildren();x.list.replaceChildren();
-  for(const e of events.slice().sort((a,b)=>a.t-b.t)){
+  if(!legacy)for(const e of events.slice().sort((a,b)=>a.t-b.t)){
    const row=line(timeline);
    field(row,"Time (s)",e.t,v=>e.t=v);
    field(row,e.type==="speed"?"Speed ×":"Active lanes",e.value,v=>e.value=Number(v),e.type==="lanes"?laneOpts().map(([i])=>[i+1,i+1]):null);
    button(row,"Remove",()=>remove(events,e));
   }
-  const ordered=getNotes().slice().sort((a,b)=>a.t-b.t||a.l-b.l),pages=Math.ceil(ordered.length/30);
+  const ordered=getNotes().filter(n=>!legacy||!n.kind||n.kind==="tap").sort((a,b)=>a.t-b.t||a.l-b.l),pages=Math.ceil(ordered.length/30);
   index=Math.max(0,Math.min(index,pages-1));
   if(pages>1){
    const bar=line(x.list);
@@ -981,7 +1020,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   for(const n of ordered.slice(index*30,index*30+30)){
    const card=document.createElement("section");card.className="nl-entry";x.list.append(card);
    const row=line(card);
-   field(row,"Type",n.kind||"tap",k=>editType(n,k),typeNames.map(k=>[k,k]));
+   if(!legacy)field(row,"Type",n.kind||"tap",k=>editType(n,k),typeNames.map(k=>[k,k]));
    field(row,"Time (s)",n.t,v=>{const diff=v-n.t;n.t=v;if(n.end!=null)n.end+=diff;n.path?.forEach(p=>p.t+=diff)});
    field(row,"Lane",n.l,v=>n.l=Number(v),laneOpts());
    if(n.end!=null)field(row,"Length (s)",n.end-n.t,v=>n.end=n.t+v);
@@ -1012,7 +1051,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   try{const ns=chartRules(pack(),count(),duration);return noteWarning(ns)}
   catch(e){return e.message}
  }
- return {render,pads,pack,warning,setEvents,clearHistory,remember,dispose(){reset();x.audio.removeEventListener("timeupdate",paint);x.audio.removeEventListener("loadedmetadata",paint);x.audio.removeEventListener("pause",reset);x.audio.removeEventListener("seeking",reset);window.removeEventListener("keydown",key);window.removeEventListener("keyup",up);window.removeEventListener("blur",reset)}};
+ return {render,pads,pack,warning,setEvents,clearHistory,remember,dispose(){reset();toolbar.remove();x.audio.removeEventListener("timeupdate",paint);x.audio.removeEventListener("loadedmetadata",paint);x.audio.removeEventListener("pause",reset);x.audio.removeEventListener("seeking",reset);window.removeEventListener("keydown",key);window.removeEventListener("keyup",up);window.removeEventListener("blur",reset)}};
 }
 
 function noteWarning(notes){
