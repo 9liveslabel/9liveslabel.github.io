@@ -271,15 +271,14 @@ function dropPointer(e){
  pointerPads.delete(e.pointerId);syncTouchVisuals();
  for(const l of pad.lanes)if(!keys[l].classList.contains("na-pressed"))liftLane(l,now(),e.type!=="pointerup");
 }
-function drawSpecial(t,coords,done,vertical,across,remote=false){
+function drawSpecial(t,coords,done,vertical,across,depth,remote=false){
  const a=run.special,ns=run.chart.notes,origin=a.distance(t);
  const pos=(l,at)=>coords(l,a.distance(at)-origin);
- const width=Math.max(10,Math.min(34,across*.64)),size=width/2;
- const badge=(p,label,invert=false)=>{
-  const [x,y]=p;
-  ctx.beginPath();ctx.arc(x,y,size,0,Math.PI*2);
-  ctx.fillStyle=invert?"#080808":"white";ctx.fill();ctx.lineWidth=1.6;ctx.strokeStyle=invert?"white":"#080808";ctx.stroke();
-  if(label)text(label,x,y,Math.max(10,width*.6),invert?"white":"black","center",900);
+ const scale=saved.noteSize/100,cap=Math.min(across,depth)*scale;
+ const band=saved.noteShape==="circle"?cap:across*scale;
+ const badge=([x,y],label,invert=false)=>{
+  noteGlyph(x,y,vertical?across:depth,vertical?depth:across,invert?"#080808":"#f8f8f8",invert?"white":"#080808");
+  if(label)text(label,x,y,cap*.62,invert?"white":"black","center",900);
  };
  ctx.save();
  for(let i=remote?0:run.head;i<ns.length;i++){
@@ -289,7 +288,7 @@ function drawSpecial(t,coords,done,vertical,across,remote=false){
   const head=pos(n.l,n.t);
   if(n.end){
    const steps=[n,...(n.path||[])],last=steps.at(-1),held=!remote&&a.pending.get(i);
-   const band=Math.max(13,Math.min(64,across*.89)),cap=Math.min(26,band*.55);
+
    ctx.save();
    // Work in lane/time coordinates so the same ribbon also fits sidescroll.
    if(!vertical)ctx.transform(0,1,1,0,0,0);
@@ -311,8 +310,7 @@ function drawSpecial(t,coords,done,vertical,across,remote=false){
    ctx.restore();
    function plate(x,y,symbol){
     ctx.save();ctx.translate(x,y);
-    const h=symbol==="end"?Math.max(5,cap*.34):cap;
-    ctx.beginPath();ctx.roundRect(-band/2,-h/2,band,h,Math.min(4,h*.22));ctx.fillStyle="#fff";ctx.fill();
+    noteGlyph(0,0,across,depth,"#f8f8f8","#080808");
     const u=cap*.23;
     ctx.strokeStyle="#080808";ctx.lineWidth=Math.max(1.5,cap*.115);ctx.lineJoin="miter";
     ctx.beginPath();
@@ -340,7 +338,7 @@ function drawSpecial(t,coords,done,vertical,across,remote=false){
   }else if(n.kind==="mine")badge(head,"×",true);
   else{
    if(n.kind==="hidden")ctx.globalAlpha=clamp((d-.09)/.22,0,1);
-   if(n.kind==="hidden")badge(head,"?");else noteGlyph(...head,vertical?across:40,vertical?40:across,"#fff","#111");
+   if(n.kind==="hidden")badge(head,"?");else badge(head,"");
    ctx.globalAlpha=1;
   }
  }
@@ -1065,14 +1063,15 @@ function draw(t){
  }
  if(run){
   const ns=c.notes;
-  if(run.special)drawSpecial(t,coords,run.done,vertical,Math.max(16,Math.min(vertical?g.laneW-12:g.laneH-12,64)/size));else for(let i=Math.max(0,run.head-4);i<ns.length;i++){
+  const across=vertical?Math.min(128,(g.laneW-16)/size):Math.min(62,(g.laneH-16)/size),depth=42;
+  if(run.special)drawSpecial(t,coords,run.done,vertical,across,depth);else for(let i=Math.max(0,run.head-4);i<ns.length;i++){
    const n=ns[i],delta=n.t-t;
    if(delta>look+.12)break;
    if(run.done[i]||delta<-.25)continue;
    const [x,y]=coords(n.l,delta);
-   const across=vertical?Math.min(128,(g.laneW-16)/size):Math.min(62,(g.laneH-16)/size);
+
    const ink=Math.abs(delta)<.045?hitColor:"#f8f8f8";
-   noteGlyph(x,y,vertical?across:42,vertical?42:across,ink,"#080808");
+   noteGlyph(x,y,vertical?across:depth,vertical?depth:across,ink,"#080808");
    if(!vertical)text(keyLabels[n.l],x,y,(keyLabels[n.l].length>3?11:15)*size,"#101010","center",900);
   }
  }
@@ -1417,10 +1416,10 @@ function drawDuel(t){
    noteGlyph(center(i),hit,w*100/saved.noteSize,46*100/saved.noteSize,color+"15",color);
   }
   ctx.fillStyle=color;ctx.fillRect(x,hit-1,fieldW,2);
-  if(run.special)drawSpecial(t,(lane,d)=>[center(lane),hit-d*speed],done,true,Math.min(laneW-8,62)*100/saved.noteSize,remote);else for(let i=firstVisible;i<c.notes.length;i++){
+  const across=Math.min(108,(laneW-12)*100/saved.noteSize),depth=38;
+  if(run.special)drawSpecial(t,(lane,d)=>[center(lane),hit-d*speed],done,true,across,depth,remote);else for(let i=firstVisible;i<c.notes.length;i++){
    const n=c.notes[i],d=n.t-t;if(d>look+.15)break;if(d<-.18||done?.[i])continue;
-   const scale=100/saved.noteSize;
-   noteGlyph(center(n.l),hit-d*speed,Math.min(108,laneW-12)*scale,38*scale,Math.abs(d)<.045?color:"#f8f8f8","#080808");
+   noteGlyph(center(n.l),hit-d*speed,across,depth,Math.abs(d)<.045?color:"#f8f8f8","#080808");
   }
   for(let i=0;i<l.keyCount;i++)text(remote?String(i+1):keyLabels[i],center(i),bottom-19,15,"#fff","center",800);
   if(!remote&&judgement.until>t){rr(x+fieldW/2-65,hit-100,130,30,7,"#171717de");text(judgement.text,x+fieldW/2,hit-85,16,judgement.text==="MISS"?warningRed:judgement.text==="OFF BEAT"?"#b7b7b7":color,"center",850);}
