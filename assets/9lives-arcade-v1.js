@@ -1515,6 +1515,226 @@ async function getArcadeAudio(url,community){
  try{return await task;}finally{audioDownloads.delete(key);}
 }
 
+function evidenceLog(){return duelLive?.graded?duelLive:run?.record}
+function recordRun(level,valid,old){
+ if(!level.community||!arcadeAccount)return;
+ const id=valid?old.receipt:crypto.randomUUID();
+ if(!id)return;
+ const key="9lives-evidence-"+arcadeAccount.id;
+ let events=[];
+ if(valid){
+  try{const previous=JSON.parse(localStorage.getItem(key));if(previous?.id===id)events=previous.events.slice(0,old.resolved)}catch{}
+  if(events.length!==old.resolved)return;
+ }
+ run.record={id,key,events,heads:new Map(),receipt:valid?Promise.resolve():recordCommunityPlay(level,cloudToken,id)};
+}
+function submitRecord(l,r){
+ if(!r.record)return;
+ const {events,receipt,id,key}=r.record,token=cloudToken;
+ for(let i=0;i<r.done.length;i++)if(!r.done[i])events.push([i]);
+ const arg={run:id,level:l.rowId.slice(10),revision:l.revision,events,offbeat:r.offbeat};
+ try{localStorage.removeItem(key)}catch{}
+ r.submitting=receipt.then(()=>social("score",arg,token)).catch(async err=>{
+  if(err.message.includes("already processed"))return;
+  await new Promise(resolve=>setTimeout(resolve,1100));
+  try{await social("score",arg,token)}catch(e){
+   if(e.message.includes("already processed"))return;
+   if(run===r&&mode==="result")el.card.append(makeNode("small","Leaderboard sync failed. Your personal best is saved separately."));
+  }
+ });
+}
+
+// Community views fetch one page at a time. No profile blobs in feed responses.
+async function social(op,arg={},token=cloudToken){
+ const {url,key}=window.SHATTER_CONFIG;
+ const response=await fetch(url+"/functions/v1/arcade-social",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({op,arg,token})});
+ const data=await response.json();
+ if(!response.ok||data.error)throw Error(data.error||"Please try again.");
+ return data;
+}
+const socialStyle=document.createElement("style");
+socialStyle.textContent=`
+#arcade-mount #nine-arcade .na-top-controls .na-avatar[hidden]{display:none!important}
+#arcade-mount #nine-arcade .na-shell .na-top-controls button.na-avatar{min-height:36px!important;flex:none!important;padding:0!important;aspect-ratio:1}
+#arcade-mount #nine-arcade .na-top-controls:has(.na-avatar:not([hidden])){flex-wrap:wrap;justify-content:flex-end}
+
+#nine-arcade .na-shell button.na-avatar{height:36px!important;width:36px!important;min-width:36px!important;min-height:36px!important;padding:0!important;border-radius:50%!important;background:#242424!important;color:white!important;font-size:16px!important;overflow:hidden}
+.na-avatar img,.ns-pic img{width:100%;height:100%;display:block;object-fit:cover;filter:none!important}
+#ns{color-scheme:dark;position:fixed;inset:0;margin:auto;padding:0;width:min(550px,94vw);max-height:88dvh;overflow:auto;overscroll-behavior:contain;background:#090909;color:#f7f7f7;border:1px solid #353535;border-radius:22px;font:15px/1.45 Arial,sans-serif;text-align:left;box-shadow:0 20px 80px #0009}
+#ns::backdrop{background:#000b;backdrop-filter:blur(7px)}
+#ns *{box-sizing:border-box;overflow-wrap:anywhere;letter-spacing:normal;text-transform:none}
+#ns .ns-bar,#ns .ns-row,#ns .ns-actions{display:flex;align-items:center;gap:9px}
+#ns .ns-bar{position:sticky;top:0;background:#090909;z-index:1;padding:13px 18px;border-bottom:1px solid #262626}
+#ns .ns-bar strong,#ns .grow{flex:1;min-width:0}
+#ns .ns-body{padding:18px}
+#ns .ns-actions{flex-wrap:wrap;margin:10px 0}
+#ns .ns-row{padding:12px 0;border-bottom:1px solid #252525}
+#ns h3{font:800 clamp(17px,4vw,24px)/1.2 Syne,Arial,sans-serif;margin:6px 0 16px;color:inherit}
+#ns h4{font:700 17px Arial,sans-serif;margin:20px 0 5px;color:inherit}
+#ns small,#ns time{font:13px Arial,sans-serif;color:#aaa}
+#ns p{white-space:pre-wrap;margin:9px 0;font:15px/1.5 Arial,sans-serif;color:inherit}
+#ns button{cursor:pointer;font:600 13px Arial,sans-serif;min-height:36px;padding:8px 13px;border-radius:50px;color:#eee;background:#1b1b1b;border:1px solid #363636}
+#ns button:hover,#ns button.on{background:white;color:black}
+#ns button.link{padding:0;color:inherit;border:none;background:none;text-align:left;font-size:15px;min-width:0}
+#ns button.link:hover{text-decoration:underline}
+#ns .ns-pic{width:74px;height:74px;flex:none;border-radius:50%;overflow:hidden;background:#222;display:grid;place-items:center;font-size:30px}
+#ns .ns-stat{flex:1;background:#181818;padding:10px;border-radius:10px}
+#ns .ns-stat b{display:block;font-size:20px}
+#ns textarea{font:16px/1.4 Arial,sans-serif;width:100%;background:#161616;border-radius:12px;border:1px solid #383838;color:white;resize:vertical;padding:12px;min-height:74px}
+#ns .ns-post{border-top:1px solid #2b2b2b;padding:12px 0 4px}
+#ns .ns-num{font-variant-numeric:tabular-nums;font-size:17px}
+#ns .ns-rank{color:#aaa;width:30px}
+#ns button:disabled{opacity:.55}
+`;
+document.head.append(socialStyle);
+const makeNode=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!=null)n.textContent=txt;if(cls)n.className=cls;return n};
+const makeBtn=(txt,action,cls)=>{const b=makeNode("button",txt,cls);b.type="button";b.onclick=action;return b};
+const box=(cls,...children)=>{const n=makeNode("div",null,cls);n.append(...children);return n};
+const pct=a=>(Math.floor(Number(a)*10000+1e-7)/100).toFixed(2)+"%";
+const profileBtn=makeBtn("",()=>arcadeAccount?openSocial({user:arcadeAccount.username}):openArcadeAccount(),"na-avatar");
+profileBtn.setAttribute("aria-label","My profile");profileBtn.title="My profile";el.account.after(profileBtn);
+const dialog=makeNode("dialog");dialog.id="ns";dialog.setAttribute("aria-label","Arcade community");document.body.append(dialog);
+dialog.addEventListener("keydown",e=>e.stopPropagation());
+dialog.onclick=e=>{if(e.target===dialog&&e.clientX!==0){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}};
+function portrait(node,pic,user){
+ node.textContent=user?user[0].toUpperCase():"◎";
+ if(pic){const img=new Image();img.alt="";img.src="data:image/"+(pic.startsWith("/9j/")?"jpeg":"webp")+";base64,"+pic;node.replaceChildren(img)}
+}
+let iconUser=null,socialPage=0;
+function setIcon(user,pic){
+ if(user!==arcadeAccount?.username)return;
+ portrait(profileBtn,pic,user);
+ try{localStorage.setItem("9lives-icon",JSON.stringify({user,pic,time:Date.now()}))}catch{}
+}
+function renderIcon(){
+ profileBtn.hidden=mode!=="home";profileBtn.disabled=loading||accountBusy;
+ if(profileBtn.hidden||loading)return;
+ const user=arcadeAccount?.username;
+ if(iconUser===user)return;iconUser=user;portrait(profileBtn,null,user);
+ if(!user)return;
+ try{const cache=JSON.parse(localStorage.getItem("9lives-icon"));if(cache?.user===user&&Date.now()-cache.time<86400000){portrait(profileBtn,cache.pic,user);return}}catch{}
+ social("icon").then(r=>setIcon(user,r.pic)).catch(()=>{iconUser=null});
+}
+async function smallPic(file){
+ if(!file||file.size>12000000||!/^image\/(png|jpeg|webp)$/i.test(file.type))throw Error("Choose a JPG, PNG or WebP under 12 MB.");
+ const img=new Image(),url=URL.createObjectURL(file);
+ try{img.src=url;await img.decode();
+ const c=document.createElement("canvas");c.width=c.height=96;
+ const ctx=c.getContext("2d",{alpha:false}),side=Math.min(img.width,img.height);
+ ctx.drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,96,96);
+ for(const q of [.84,.68,.5,.32]){const data=c.toDataURL("image/jpeg",q).split(",")[1];if(data?.startsWith("/9j/")&&data.length<=8192)return data}
+ throw Error("Try a simpler picture.");
+ }finally{URL.revokeObjectURL(url)}
+}
+
+async function openSocial(scope,tab=scope.user?"profile":"leaders",back=null){
+ const seq=++socialPage,user=scope.user,mine=user&&user===arcadeAccount?.username;
+ const current=()=>dialog.open&&seq===socialPage;
+ const close=makeBtn("Close",()=>dialog.close());
+ const bar=box("ns-bar",makeNode("strong",user?"Player profile":"Community level"),close);
+ if(back)bar.prepend(makeBtn("← Back",back));
+ const body=box("ns-body");dialog.replaceChildren(bar,body);
+ if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
+ const playerLink=name=>makeBtn("@"+name,()=>openSocial({user:name},"profile",()=>openSocial(scope,tab,back)),"link grow");
+ const note=t=>makeNode("small",t);
+ const status=note("Loading…");
+ body.append(status);
+ const retry=()=>openSocial(scope,tab,back);
+ const go=name=>()=>openSocial(scope,name,back);
+ try{
+ if(user){
+  const data=await social("profile",scope);if(!current())return;
+  const pic=box("ns-pic");portrait(pic,data.pic,user);if(mine)setIcon(user,data.pic);
+  const copy=makeBtn("Copy profile link",async()=>{
+   const url=new URL(location.pathname,location.origin);url.searchParams.set("profile",user);
+   try{await navigator.clipboard.writeText(url.href);copy.textContent="Copied ✓"}catch{prompt("Copy profile link",url.href)}
+  });
+  const actions=box("ns-actions",copy);
+  if(mine){
+   const file=makeNode("input");file.type="file";file.hidden=true;file.accept="image/jpeg,image/png,image/webp";
+   const change=makeBtn("Change photo",()=>file.click());
+   const savePic=async image=>{await social("avatar",{image});setIcon(user,image);if(current())retry()};
+   file.onchange=async()=>{if(!file.files.length)return;change.disabled=true;try{await savePic(await smallPic(file.files[0]))}catch(e){alert(e.message)}finally{change.disabled=false;file.value=""}};
+   actions.append(change,file);
+   if(data.pic)actions.append(makeBtn("Remove photo",()=>savePic("").catch(e=>alert(e.message))));
+  }
+  const stat=(n,label)=>box("ns-stat",makeNode("b",n),note(label));
+  body.replaceChildren(box("ns-row",pic,box("grow",makeNode("h3","@"+user),actions)),makeNode("h4","Community stats"),box("ns-actions",stat(data.levels,"Played"),stat(data.clears,"Cleared"),stat(data.levels?pct(data.average):"—","Avg. best")),makeNode("h4","Hardest clears"));
+  if(!data.hardest.length)body.append(note("No rated clears yet."));
+  for(const row of data.hardest){
+   const tag=note(row.difficulty);if(Object.hasOwn(difficultyColors,row.difficulty))tag.style.color=difficultyColors[row.difficulty];
+   const link=makeBtn(row.title,()=>{const url=new URL(location.pathname,location.origin);url.searchParams.set("level",row.id);location.assign(url.href)},"link");
+   body.append(box("ns-row",box("grow",link,makeNode("br"),tag),makeNode("b",pct(row.accuracy),"ns-num")));
+  }
+  body.append(makeNode("h4","Posts"));
+ }else{
+  const l=levels.find(l=>l.rowId==="community:"+scope.level);
+  body.replaceChildren(makeNode("h3",l?.title||"Community"),box("ns-actions",makeBtn("Leaderboard",go("leaders"),tab==="leaders"?"on":""),makeBtn("Comments",go("comments"),tab==="comments"?"on":"")));
+  if(tab==="leaders"){
+   body.append(status);
+   if(run?.submitting)await run.submitting;const data=await social("leaders",scope);if(!current())return;
+   status.textContent=data.rows.length?"Top 10 · Best accuracy per player":"No scores yet. Play to set the first one.";
+   data.rows.forEach((r,i)=>{const n=makeNode("b",pct(r.accuracy)+(r.historical?" *":""),"ns-num");
+    body.append(box("ns-row",makeNode("b",String(i+1).padStart(2,"0"),"ns-rank"),playerLink(r.username),n))});
+   if(data.rows.some(r=>r.historical))body.append(note("* Saved before timing checks were added."));
+   return;
+  }
+ }
+ let sort="recent",page=0,request=0;
+ const feed=box("ns-feed"),controls=box("ns-actions");
+ if(!user||mine){
+  if(arcadeAccount){
+   const input=makeNode("textarea");input.maxLength=360;input.rows=2;input.placeholder=user?"Share an update…":"Add a comment…";input.setAttribute("aria-label",input.placeholder);
+   const send=makeBtn(user?"Post update":"Post comment",async()=>{
+    const msg=input.value.trim();if(!msg)return input.focus();send.disabled=true;
+    try{await social("post",{...scope,body:msg});input.value="";sort="recent";page=0;await list()}catch(e){alert(e.message)}finally{send.disabled=false}
+   },"on");
+   body.append(box("ns-post",input,box("ns-actions",send,note("360 characters max"))));
+  }else body.append(makeBtn("Sign in to comment",()=>{dialog.close();openArcadeAccount()}));
+ }
+ const choose=value=>()=>{sort=value;page=0;list()};
+ const recent=makeBtn("Recent",choose("recent")),top=makeBtn("Most upvoted",choose("top"));
+ controls.append(recent,top);body.append(controls,feed);
+ async function list(){
+  const id=++request;
+  recent.classList.toggle("on",sort==="recent");top.classList.toggle("on",sort==="top");
+  feed.replaceChildren(note("Loading…"));
+  try{
+   const {rows}=await social("comments",{...scope,page,sort});if(!current()||id!==request)return;
+   if(!rows.length&&page){page--;return list()}
+   feed.replaceChildren();
+   if(!rows.length)feed.append(note(user?"No posts yet.":"No comments yet."));
+   for(const r of rows.slice(0,10)){
+    const date=makeNode("time",new Date(r.created).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}));
+    const up=makeBtn("",()=>vote(1)),down=makeBtn("",()=>vote(-1));
+    function counts(){
+     for(const [b,label,num,v] of [[up,"↑",r.ups,1],[down,"↓",r.downs,-1]]){
+      b.textContent=label+" "+num;b.setAttribute("aria-label",(v===1?"Upvote ":"Downvote ")+num);
+      b.classList.toggle("on",r.vote===v);b.setAttribute("aria-pressed",String(r.vote===v));
+     }
+    }
+    async function vote(v){
+     if(!arcadeAccount){dialog.close();openArcadeAccount();return}
+     up.disabled=down.disabled=true;
+     try{Object.assign(r,await social("vote",{...scope,id:r.id,vote:r.vote===v?0:v}));counts()}
+     catch(e){alert(e.message)}finally{up.disabled=down.disabled=false}
+    }
+    counts();const actions=box("ns-actions",up,down);
+    if(arcadeAccount?.username===r.username)actions.append(makeBtn("Delete",async()=>{
+     if(!confirm("Delete your post?"))return;
+     try{await social("delete",{...scope,id:r.id});await list()}catch(e){alert(e.message)}
+    }));
+    feed.append(box("ns-post",box("ns-actions",user?makeNode("b","@"+r.username,"grow"):playerLink(r.username),date),makeNode("p",r.body),actions));
+   }
+   const nav=box("ns-actions");
+   for(const dir of [-1,1])if(dir===1?rows.length>10:page>0)nav.append(makeBtn(dir===1?"Next →":"← Previous",()=>{page+=dir;list();controls.scrollIntoView({block:"center"})}));
+   feed.append(nav);
+  }catch(e){feed.replaceChildren(note(e.message),makeBtn("Retry",list))}
+ }
+ await list();
+ }catch(e){if(current())body.replaceChildren(note(e.message),makeBtn("Retry",retry))}
+}
+
 let haveCommunity=false;
 async function loadCommunity(){const cfg=window.SHATTER_CONFIG;try{const orderResponse=await fetch(cfg.url+"/rest/v1/arcade_rating_order?select=ratings,colors&id=eq.1",{cache:"no-store",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key}});if(orderResponse.ok){const orderRows=await orderResponse.json();if(Array.isArray(orderRows[0]?.ratings))communityRatingOrder=orderRows[0].ratings;
 for(const key of Object.keys(difficultyColors))delete difficultyColors[key];Object.assign(difficultyColors,defaultPalette);
@@ -1875,226 +2095,6 @@ function drawDuel(t){
  if(t<-.55){rr(W/2-72,H/2-36,144,72,12,"#171717ee","#ffffff24");text(Math.max(1,Math.ceil(-t)),W/2,H/2,44,"#fff","center",800);}
 }
 let communityRefreshBusy=false;const communityRefreshTimer=setInterval(async()=>{if(!section.isConnected){clearInterval(communityRefreshTimer);return;}if(dialog.open||mode!=="menu"||collection!=="community"||loading||communityRefreshBusy||document.hidden)return;communityRefreshBusy=true;try{await loadCommunity();if(mode==="menu"&&collection==="community"&&!loading)menu();}catch{}finally{communityRefreshBusy=false;}},60000);
-
-function evidenceLog(){return duelLive?.graded?duelLive:run?.record}
-function recordRun(level,valid,old){
- if(!level.community||!arcadeAccount)return;
- const id=valid?old.receipt:crypto.randomUUID();
- if(!id)return;
- const key="9lives-evidence-"+arcadeAccount.id;
- let events=[];
- if(valid){
-  try{const previous=JSON.parse(localStorage.getItem(key));if(previous?.id===id)events=previous.events.slice(0,old.resolved)}catch{}
-  if(events.length!==old.resolved)return;
- }
- run.record={id,key,events,heads:new Map(),receipt:valid?Promise.resolve():recordCommunityPlay(level,cloudToken,id)};
-}
-function submitRecord(l,r){
- if(!r.record)return;
- const {events,receipt,id,key}=r.record,token=cloudToken;
- for(let i=0;i<r.done.length;i++)if(!r.done[i])events.push([i]);
- const arg={run:id,level:l.rowId.slice(10),revision:l.revision,events,offbeat:r.offbeat};
- try{localStorage.removeItem(key)}catch{}
- r.submitting=receipt.then(()=>social("score",arg,token)).catch(async err=>{
-  if(err.message.includes("already processed"))return;
-  await new Promise(resolve=>setTimeout(resolve,1100));
-  try{await social("score",arg,token)}catch(e){
-   if(e.message.includes("already processed"))return;
-   if(run===r&&mode==="result")el.card.append(makeNode("small","Leaderboard sync failed. Your personal best is saved separately."));
-  }
- });
-}
-
-// Community views fetch one page at a time. No profile blobs in feed responses.
-async function social(op,arg={},token=cloudToken){
- const {url,key}=window.SHATTER_CONFIG;
- const response=await fetch(url+"/functions/v1/arcade-social",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({op,arg,token})});
- const data=await response.json();
- if(!response.ok||data.error)throw Error(data.error||"Please try again.");
- return data;
-}
-const socialStyle=document.createElement("style");
-socialStyle.textContent=`
-#arcade-mount #nine-arcade .na-top-controls .na-avatar[hidden]{display:none!important}
-#arcade-mount #nine-arcade .na-shell .na-top-controls button.na-avatar{min-height:36px!important;flex:none!important;padding:0!important;aspect-ratio:1}
-#arcade-mount #nine-arcade .na-top-controls:has(.na-avatar:not([hidden])){flex-wrap:wrap;justify-content:flex-end}
-
-#nine-arcade .na-shell button.na-avatar{height:36px!important;width:36px!important;min-width:36px!important;min-height:36px!important;padding:0!important;border-radius:50%!important;background:#242424!important;color:white!important;font-size:16px!important;overflow:hidden}
-.na-avatar img,.ns-pic img{width:100%;height:100%;display:block;object-fit:cover;filter:none!important}
-#ns{color-scheme:dark;position:fixed;inset:0;margin:auto;padding:0;width:min(550px,94vw);max-height:88dvh;overflow:auto;overscroll-behavior:contain;background:#090909;color:#f7f7f7;border:1px solid #353535;border-radius:22px;font:15px/1.45 Arial,sans-serif;text-align:left;box-shadow:0 20px 80px #0009}
-#ns::backdrop{background:#000b;backdrop-filter:blur(7px)}
-#ns *{box-sizing:border-box;overflow-wrap:anywhere;letter-spacing:normal;text-transform:none}
-#ns .ns-bar,#ns .ns-row,#ns .ns-actions{display:flex;align-items:center;gap:9px}
-#ns .ns-bar{position:sticky;top:0;background:#090909;z-index:1;padding:13px 18px;border-bottom:1px solid #262626}
-#ns .ns-bar strong,#ns .grow{flex:1;min-width:0}
-#ns .ns-body{padding:18px}
-#ns .ns-actions{flex-wrap:wrap;margin:10px 0}
-#ns .ns-row{padding:12px 0;border-bottom:1px solid #252525}
-#ns h3{font:800 clamp(17px,4vw,24px)/1.2 Syne,Arial,sans-serif;margin:6px 0 16px;color:inherit}
-#ns h4{font:700 17px Arial,sans-serif;margin:20px 0 5px;color:inherit}
-#ns small,#ns time{font:13px Arial,sans-serif;color:#aaa}
-#ns p{white-space:pre-wrap;margin:9px 0;font:15px/1.5 Arial,sans-serif;color:inherit}
-#ns button{cursor:pointer;font:600 13px Arial,sans-serif;min-height:36px;padding:8px 13px;border-radius:50px;color:#eee;background:#1b1b1b;border:1px solid #363636}
-#ns button:hover,#ns button.on{background:white;color:black}
-#ns button.link{padding:0;color:inherit;border:none;background:none;text-align:left;font-size:15px;min-width:0}
-#ns button.link:hover{text-decoration:underline}
-#ns .ns-pic{width:74px;height:74px;flex:none;border-radius:50%;overflow:hidden;background:#222;display:grid;place-items:center;font-size:30px}
-#ns .ns-stat{flex:1;background:#181818;padding:10px;border-radius:10px}
-#ns .ns-stat b{display:block;font-size:20px}
-#ns textarea{font:16px/1.4 Arial,sans-serif;width:100%;background:#161616;border-radius:12px;border:1px solid #383838;color:white;resize:vertical;padding:12px;min-height:74px}
-#ns .ns-post{border-top:1px solid #2b2b2b;padding:12px 0 4px}
-#ns .ns-num{font-variant-numeric:tabular-nums;font-size:17px}
-#ns .ns-rank{color:#aaa;width:30px}
-#ns button:disabled{opacity:.55}
-`;
-document.head.append(socialStyle);
-const makeNode=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!=null)n.textContent=txt;if(cls)n.className=cls;return n};
-const makeBtn=(txt,action,cls)=>{const b=makeNode("button",txt,cls);b.type="button";b.onclick=action;return b};
-const box=(cls,...children)=>{const n=makeNode("div",null,cls);n.append(...children);return n};
-const pct=a=>(Math.floor(Number(a)*10000+1e-7)/100).toFixed(2)+"%";
-const profileBtn=makeBtn("",()=>arcadeAccount?openSocial({user:arcadeAccount.username}):openArcadeAccount(),"na-avatar");
-profileBtn.setAttribute("aria-label","My profile");profileBtn.title="My profile";el.account.after(profileBtn);
-const dialog=makeNode("dialog");dialog.id="ns";dialog.setAttribute("aria-label","Arcade community");document.body.append(dialog);
-dialog.addEventListener("keydown",e=>e.stopPropagation());
-dialog.onclick=e=>{if(e.target===dialog&&e.clientX!==0){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}};
-function portrait(node,pic,user){
- node.textContent=user?user[0].toUpperCase():"◎";
- if(pic){const img=new Image();img.alt="";img.src="data:image/"+(pic.startsWith("/9j/")?"jpeg":"webp")+";base64,"+pic;node.replaceChildren(img)}
-}
-let iconUser=null,socialPage=0;
-function setIcon(user,pic){
- if(user!==arcadeAccount?.username)return;
- portrait(profileBtn,pic,user);
- try{localStorage.setItem("9lives-icon",JSON.stringify({user,pic,time:Date.now()}))}catch{}
-}
-function renderIcon(){
- profileBtn.hidden=mode!=="home";profileBtn.disabled=loading||accountBusy;
- if(profileBtn.hidden||loading)return;
- const user=arcadeAccount?.username;
- if(iconUser===user)return;iconUser=user;portrait(profileBtn,null,user);
- if(!user)return;
- try{const cache=JSON.parse(localStorage.getItem("9lives-icon"));if(cache?.user===user&&Date.now()-cache.time<86400000){portrait(profileBtn,cache.pic,user);return}}catch{}
- social("icon").then(r=>setIcon(user,r.pic)).catch(()=>{iconUser=null});
-}
-async function smallPic(file){
- if(!file||file.size>12000000||!/^image\/(png|jpeg|webp)$/i.test(file.type))throw Error("Choose a JPG, PNG or WebP under 12 MB.");
- const img=new Image(),url=URL.createObjectURL(file);
- try{img.src=url;await img.decode();
- const c=document.createElement("canvas");c.width=c.height=96;
- const ctx=c.getContext("2d",{alpha:false}),side=Math.min(img.width,img.height);
- ctx.drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,96,96);
- for(const q of [.84,.68,.5,.32]){const data=c.toDataURL("image/jpeg",q).split(",")[1];if(data?.startsWith("/9j/")&&data.length<=8192)return data}
- throw Error("Try a simpler picture.");
- }finally{URL.revokeObjectURL(url)}
-}
-
-async function openSocial(scope,tab=scope.user?"profile":"leaders",back=null){
- const seq=++socialPage,user=scope.user,mine=user&&user===arcadeAccount?.username;
- const current=()=>dialog.open&&seq===socialPage;
- const close=makeBtn("Close",()=>dialog.close());
- const bar=box("ns-bar",makeNode("strong",user?"Player profile":"Community level"),close);
- if(back)bar.prepend(makeBtn("← Back",back));
- const body=box("ns-body");dialog.replaceChildren(bar,body);
- if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
- const playerLink=name=>makeBtn("@"+name,()=>openSocial({user:name},"profile",()=>openSocial(scope,tab,back)),"link grow");
- const note=t=>makeNode("small",t);
- const status=note("Loading…");
- body.append(status);
- const retry=()=>openSocial(scope,tab,back);
- const go=name=>()=>openSocial(scope,name,back);
- try{
- if(user){
-  const data=await social("profile",scope);if(!current())return;
-  const pic=box("ns-pic");portrait(pic,data.pic,user);if(mine)setIcon(user,data.pic);
-  const copy=makeBtn("Copy profile link",async()=>{
-   const url=new URL(location.pathname,location.origin);url.searchParams.set("profile",user);
-   try{await navigator.clipboard.writeText(url.href);copy.textContent="Copied ✓"}catch{prompt("Copy profile link",url.href)}
-  });
-  const actions=box("ns-actions",copy);
-  if(mine){
-   const file=makeNode("input");file.type="file";file.hidden=true;file.accept="image/jpeg,image/png,image/webp";
-   const change=makeBtn("Change photo",()=>file.click());
-   const savePic=async image=>{await social("avatar",{image});setIcon(user,image);if(current())retry()};
-   file.onchange=async()=>{if(!file.files.length)return;change.disabled=true;try{await savePic(await smallPic(file.files[0]))}catch(e){alert(e.message)}finally{change.disabled=false;file.value=""}};
-   actions.append(change,file);
-   if(data.pic)actions.append(makeBtn("Remove photo",()=>savePic("").catch(e=>alert(e.message))));
-  }
-  const stat=(n,label)=>box("ns-stat",makeNode("b",n),note(label));
-  body.replaceChildren(box("ns-row",pic,box("grow",makeNode("h3","@"+user),actions)),makeNode("h4","Community stats"),box("ns-actions",stat(data.levels,"Played"),stat(data.clears,"Cleared"),stat(data.levels?pct(data.average):"—","Avg. best")),makeNode("h4","Hardest clears"));
-  if(!data.hardest.length)body.append(note("No rated clears yet."));
-  for(const row of data.hardest){
-   const tag=note(row.difficulty);if(Object.hasOwn(difficultyColors,row.difficulty))tag.style.color=difficultyColors[row.difficulty];
-   const link=makeBtn(row.title,()=>{const url=new URL(location.pathname,location.origin);url.searchParams.set("level",row.id);location.assign(url.href)},"link");
-   body.append(box("ns-row",box("grow",link,makeNode("br"),tag),makeNode("b",pct(row.accuracy),"ns-num")));
-  }
-  body.append(makeNode("h4","Posts"));
- }else{
-  const l=levels.find(l=>l.rowId==="community:"+scope.level);
-  body.replaceChildren(makeNode("h3",l?.title||"Community"),box("ns-actions",makeBtn("Leaderboard",go("leaders"),tab==="leaders"?"on":""),makeBtn("Comments",go("comments"),tab==="comments"?"on":"")));
-  if(tab==="leaders"){
-   body.append(status);
-   if(run?.submitting)await run.submitting;const data=await social("leaders",scope);if(!current())return;
-   status.textContent=data.rows.length?"Top 10 · Best accuracy per player":"No scores yet. Play to set the first one.";
-   data.rows.forEach((r,i)=>{const n=makeNode("b",pct(r.accuracy)+(r.historical?" *":""),"ns-num");
-    body.append(box("ns-row",makeNode("b",String(i+1).padStart(2,"0"),"ns-rank"),playerLink(r.username),n))});
-   if(data.rows.some(r=>r.historical))body.append(note("* Saved before timing checks were added."));
-   return;
-  }
- }
- let sort="recent",page=0,request=0;
- const feed=box("ns-feed"),controls=box("ns-actions");
- if(!user||mine){
-  if(arcadeAccount){
-   const input=makeNode("textarea");input.maxLength=360;input.rows=2;input.placeholder=user?"Share an update…":"Add a comment…";input.setAttribute("aria-label",input.placeholder);
-   const send=makeBtn(user?"Post update":"Post comment",async()=>{
-    const msg=input.value.trim();if(!msg)return input.focus();send.disabled=true;
-    try{await social("post",{...scope,body:msg});input.value="";sort="recent";page=0;await list()}catch(e){alert(e.message)}finally{send.disabled=false}
-   },"on");
-   body.append(box("ns-post",input,box("ns-actions",send,note("360 characters max"))));
-  }else body.append(makeBtn("Sign in to comment",()=>{dialog.close();openArcadeAccount()}));
- }
- const choose=value=>()=>{sort=value;page=0;list()};
- const recent=makeBtn("Recent",choose("recent")),top=makeBtn("Most upvoted",choose("top"));
- controls.append(recent,top);body.append(controls,feed);
- async function list(){
-  const id=++request;
-  recent.classList.toggle("on",sort==="recent");top.classList.toggle("on",sort==="top");
-  feed.replaceChildren(note("Loading…"));
-  try{
-   const {rows}=await social("comments",{...scope,page,sort});if(!current()||id!==request)return;
-   if(!rows.length&&page){page--;return list()}
-   feed.replaceChildren();
-   if(!rows.length)feed.append(note(user?"No posts yet.":"No comments yet."));
-   for(const r of rows.slice(0,10)){
-    const date=makeNode("time",new Date(r.created).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}));
-    const up=makeBtn("",()=>vote(1)),down=makeBtn("",()=>vote(-1));
-    function counts(){
-     for(const [b,label,num,v] of [[up,"↑",r.ups,1],[down,"↓",r.downs,-1]]){
-      b.textContent=label+" "+num;b.setAttribute("aria-label",(v===1?"Upvote ":"Downvote ")+num);
-      b.classList.toggle("on",r.vote===v);b.setAttribute("aria-pressed",String(r.vote===v));
-     }
-    }
-    async function vote(v){
-     if(!arcadeAccount){dialog.close();openArcadeAccount();return}
-     up.disabled=down.disabled=true;
-     try{Object.assign(r,await social("vote",{...scope,id:r.id,vote:r.vote===v?0:v}));counts()}
-     catch(e){alert(e.message)}finally{up.disabled=down.disabled=false}
-    }
-    counts();const actions=box("ns-actions",up,down);
-    if(arcadeAccount?.username===r.username)actions.append(makeBtn("Delete",async()=>{
-     if(!confirm("Delete your post?"))return;
-     try{await social("delete",{...scope,id:r.id});await list()}catch(e){alert(e.message)}
-    }));
-    feed.append(box("ns-post",box("ns-actions",user?makeNode("b","@"+r.username,"grow"):playerLink(r.username),date),makeNode("p",r.body),actions));
-   }
-   const nav=box("ns-actions");
-   for(const dir of [-1,1])if(dir===1?rows.length>10:page>0)nav.append(makeBtn(dir===1?"Next →":"← Previous",()=>{page+=dir;list();controls.scrollIntoView({block:"center"})}));
-   feed.append(nav);
-  }catch(e){feed.replaceChildren(note(e.message),makeBtn("Retry",list))}
- }
- await list();
- }catch(e){if(current())body.replaceChildren(note(e.message),makeBtn("Retry",retry))}
-}
 
 refresh();raf=requestAnimationFrame(tick);
 })();
