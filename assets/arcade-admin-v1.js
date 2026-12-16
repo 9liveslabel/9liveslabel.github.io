@@ -180,6 +180,131 @@ React.useEffect(()=>{refresh().catch(e=>setStatus(e.message));},[]);
 React.useEffect(()=>{const a=player.current; if(a){a.pause();}recordRef.current=false;setRecording(false);setReady(false);setFile(null);setOffset(0);setShift(0);const row=rows.find(r=>r.level===level);setTitle(row?.title||"");setTagged(row?.verified_by||"");setDifficulty(row?.difficulty||difficulties[level]||"Medium");setKeyCount(row?.key_count??(level===0?1:2));setScrollSpeed(row?.scroll_speed??1);setNotes(row?.notes||[]);setKicks(row?.kicks||[]);setUrl(row?getClient().storage.from("arcade-audio").getPublicUrl(row.object_path).data.publicUrl:"");},[level,rows.find(r=>r.level===level)?.updated_at]);
 React.useEffect(()=>()=>{if(url.startsWith("blob:"))URL.revokeObjectURL(url)},[url]);
 const adminLane=code=>[["KeyF","KeyA","ArrowLeft","Space"],["KeyJ","KeyD","ArrowRight"],["KeyK","ArrowDown"],["KeyL","ArrowUp"]].findIndex(a=>a.includes(code));
+// Build the arrangement in memory. A failed check never mutates the editor.
+function arrangeDraft(source,markers,lanes,duration,from,to,style,spacing,baseSpeed,thin){
+ const notes=structuredClone(source).sort((a,b)=>a.t-b.t||a.l-b.l);
+ const events=structuredClone(markers).sort((a,b)=>a.t-b.t);
+ for(const n of notes)delete n.events;
+ const inRange=n=>n.t>=from&&n.t<to;
+ const plain=n=>!n.kind||n.kind==="tap";
+ const stats={};
+ function add(k){stats[k]=(stats[k]||0)+1}
+ if(thin){
+  const occupied=[];
+  for(const n of notes)if(!inRange(n)||!plain(n)){
+   const path=[n,...(n.path||[])];
+   path.forEach((p,i)=>occupied.push({l:p.l,s:p.t-(n.kind==="mine"?.16:i?.1:.07),f:(path[i+1]?.t??n.end??n.t)+(n.kind==="mine"?.16:path[i+1]?.1:.07),mine:n.kind==="mine"}));
+  }
+  const skip=new Set();
+  for(const n of notes){
+   if(!plain(n)||!inRange(n))continue;
+   const nearby=occupied.filter(p=>p.s<n.t+.07-1e-8&&p.f>n.t-.07+1e-8);
+   if(nearby.some(p=>p.l===n.l)||nearby.filter(p=>!p.mine).length>1){skip.add(n);add("taps removed")}
+   else occupied.push({l:n.l,s:n.t-.07,f:n.t+.07});
+  }
+  for(let i=notes.length-1;i>=0;i--)if(skip.has(notes[i]))notes.splice(i,1);
+ }
+ const pack=()=>{
+  const ordered=notes.slice().sort((a,b)=>a.t-b.t||a.l-b.l);
+  if(!ordered.length)return [];
+  if(events.length)ordered[0]={...ordered[0],events};
+  return ordered;
+ };
+ const validate=()=>{
+  const checked=chartRules(pack(),lanes,duration);
+  if(typeof noteWarning==="function"){const reason=noteWarning(checked);if(reason)throw Error(reason)}
+  return checked;
+ };
+ if(notes.length<8)throw Error("Record at least eight notes first.");
+ const mix=style==="mix",cycle=lanes>1?["slide","hold","release","hidden","mine"]:["hold","release","hidden","mine"];
+ const changes=[];
+ let next=from,turn=0;
+ const original=notes.slice();
+ if(!["speed","lanes"].includes(style))for(let i=0;i<original.length;i++){
+  const n=original[i];if(!plain(n)||!inRange(n)||n.t<next)continue;
+  const gap=Math.min(to,original[i+1]?.t??duration)-n.t;
+  const following=original.slice(i+1,i+9).find(p=>p.t>n.t+.18);
+  const limit=Math.min(to-.01,following?following.t-.16:to-.01);
+  const keys=events.filter(e=>e.type==="lanes"&&e.t<=n.t).at(-1)?.value??lanes;
+  const choices=mix?cycle.slice(turn).concat(cycle.slice(0,turn)):[style];
+  let edit;
+  for(const k of choices){
+   if(k==="mine"){
+    if(gap<.48||notes.length+changes.length>=3000)continue;
+    const obj={kind:k,t:n.t+Math.min(.6,gap/2),l:n.l};
+    edit={k,on:()=>notes.push(obj),off:()=>notes.splice(notes.indexOf(obj),1)};
+   }else{
+    const value={kind:k};
+    if(k==="slide"){
+     if(keys<2)continue;
+     // Find a free hand-off between beats, preferring the unused neighbour.
+     const near=original.slice(Math.max(0,i-8),i+20).filter(p=>p!==n);
+     const targets=[n.l-1,n.l+1].filter(l=>l>=0&&l<keys);
+     for(const step of [.32,.26,.45,.55,.7]){
+      if(n.t+step+.26>=to)continue;
+      const transfer=n.t+step;
+      if(near.some(p=>Math.abs(p.t-transfer)<.175||p.l===n.l&&p.t>=n.t&&p.t<=transfer+.18))continue;
+      const dest=targets.find(l=>!near.some(p=>p.l===l&&p.t>transfer-.18&&p.t<transfer+.43));
+      if(dest===undefined)continue;
+      value.path=[{t:transfer,l:dest}];value.end=transfer+.27;
+      if(gap>1.32&&step===.32){
+       value.path.push({t:transfer+.38,l:n.l});value.end=transfer+.75;
+      }
+      break;
+     }
+     if(!value.path)continue;
+    }else if(k!=="hidden"){
+     value.end=Math.min(to-.01,n.t+1.6,Math.max(n.t+.3,limit));
+     if(value.end-n.t<.25)continue;
+    }
+    edit={k,on:()=>Object.assign(n,value),off:()=>{delete n.kind;delete n.end;delete n.path}};
+   }
+   if(mix)turn=(cycle.indexOf(k)+1)%cycle.length;
+   break;
+  }
+  if(edit){changes.push(edit);next=n.t+spacing}
+  if(changes.length>=160)break;
+ }
+ const eventPair=(type,start,end,value,restore)=>{
+  const pair=[{t:start,type,value}];if(end<duration-.001)pair.push({t:end,type,value:restore});
+  changes.push({k:type,on:()=>events.push(...pair),off:()=>{for(const p of pair)events.splice(events.indexOf(p),1)}});
+ };
+ const span=to-from;
+ if((mix||style==="speed")&&span>=1&&!events.some(e=>e.type==="speed"&&e.t>=from&&e.t<=to)){
+  const restore=events.filter(e=>e.type==="speed"&&e.t<from).at(-1)?.value??baseSpeed;
+  const start=mix?from+span*.3:from,end=mix?from+span*.7:to;
+  eventPair("speed",start,end,restore>=2?Math.max(.75,restore-.25):Math.min(2.5,Math.round(restore*120)/100),restore);
+ }
+ // Split conflicting batches so a single invalid suggestion won't discard the rest.
+ let reason="",checks=0;
+ function apply(batch){
+  if(!batch.length||checks++>=80)return;
+  batch.forEach(c=>c.on());
+  try{validate();batch.forEach(c=>add(c.k));return}
+  catch(e){reason=e.message;batch.slice().reverse().forEach(c=>c.off())}
+  if(batch.length>1){const half=Math.floor(batch.length/2);apply(batch.slice(0,half));apply(batch.slice(half))}
+ }
+ if(!notes.some(n=>n.kind)&&!events.length){
+  // Check advanced input constraints first, including dense legacy tap charts.
+  const probe=pack();probe[0]={...probe[0],kind:"hidden"};
+  try{chartRules(probe,lanes,duration)}catch(e){throw Error(e.message+" Try thinning conflicting taps.")}
+ }
+ apply(changes);changes.length=0;checks=0;
+ if((mix||style==="lanes")&&lanes>1&&span>=1.2&&!events.some(e=>e.type==="lanes"&&e.t>=from&&e.t<=to)){
+  const restore=events.filter(e=>e.type==="lanes"&&e.t<from).at(-1)?.value??lanes;
+  let best=null;
+  for(let start=from;start<to-1;start+=.5){
+   const end=Math.min(start+8,to),section=notes.filter(n=>n.t<=end+.25&&(n.end??n.t)>=start-.25);
+   const need=1+Math.max(-1,...section.flatMap(n=>[n.l,...(n.path||[]).map(p=>p.l)]));
+   if(need>0&&need<restore&&(!best||section.length>best.size))best={start,end,need,size:section.length};
+  }
+  if(best)eventPair("lanes",best.start,best.end,best.need,restore);
+ }
+ apply(changes);
+ if(!Object.keys(stats).some(k=>k!=="taps removed"))throw Error(reason||"No safe changes here. Try a wider section or another tool.");
+ const checked=validate();
+ return {notes:checked,summary:Object.entries(stats).map(([k,v])=>v+" "+({hidden:"hidden",speed:"speed change",lanes:"lane change"}[k]||k)+(v>1&&!["hidden","taps removed"].includes(k)?"s":"")).join(" · ")};
+}
 function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const tools=document.createElement("section"),typeNames=["tap","hold","slide","release","mine","hidden"];
  const hints=["Press once on the beat.","Hold a key, then lift to set its length.","Hold one key, press the next before lifting the first. Release the final key to finish.","Hold and lift exactly on the beat. Both ends are judged.","Place an × where players must avoid pressing.","Place a ? tap that fades before the hit line."];
@@ -196,6 +321,18 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  #nl-admin button,#nl-admin input,#nl-admin select{border-radius:8px;color:white;background:#181818;border:1px solid #555;cursor:pointer;padding:9px;min-height:40px;touch-action:none}
  #nl-admin .nl-list{overflow:auto}
  
+  #nl-admin .nl-assist{padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid #333}
+  #nl-admin .nl-summary,#nl-admin .nl-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between}
+  #nl-admin .nl-summary strong{font-size:15px}
+  #nl-admin .nl-summary span{font-size:12px;color:#bbb;font-variant-numeric:tabular-nums}
+  #nl-admin .nl-assist canvas{display:block;position:static;width:100%;height:76px;max-width:none;aspect-ratio:auto;cursor:crosshair;touch-action:pan-y;margin:9px 0;border:1px solid #333;border-radius:9px;background:#070707}
+  #nl-admin .nl-controls :is(button,select){min-height:39px;flex:1;padding:6px 10px;border-radius:22px;font-size:13px!important;white-space:nowrap;width:auto}
+  #nl-admin .nl-controls [data-auto]{background:white!important;color:black!important;flex:2}
+  #nl-admin .nl-controls select{max-width:108px}
+  #nl-admin .nl-assist summary{cursor:pointer;color:#ccc;margin-top:12px;font-size:13px}
+  #nl-admin .nl-opt{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:9px}
+  #nl-admin .nl-opt input{width:17px;height:17px;min-height:0;accent-color:white}
+  #nl-admin .nl-assist p:empty{display:none}
   #nl-admin .nl-studio{margin:12px 0;border-block:1px solid #333;padding:12px 0}
   #nl-admin .nl-studio p{font-size:13px;margin:9px 0;color:#ccc;line-height:1.4}
   #nl-admin .nl-tools{display:flex;flex-wrap:wrap;gap:5px}
@@ -216,10 +353,96 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const button=(parent,label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;parent.append(b);return b};
  const choose=k=>{
   if(pending.size||slide)return;
-  tool=k;hint.textContent=hints[typeNames.indexOf(k)];
-  [...buttons.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(k===typeNames[i])));
+  tool=k;hint.textContent=(k==="smart"?"Tap for a single note. Hold for 0.24s or more to record a hold.":hints[typeNames.indexOf(k)])+"  ·  Keys 1–7 switch tools.";
+  [...buttons.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(k===b.dataset.mode)));
  };
- typeNames.forEach(k=>button(buttons,k[0].toUpperCase()+k.slice(1),()=>choose(k)));choose(tool);
+ typeNames.forEach(k=>button(buttons,k[0].toUpperCase()+k.slice(1),()=>choose(k)));
+ const assist=document.createElement("div");
+ assist.className="nl-assist";
+ assist.innerHTML=`
+ <div class="nl-summary"><strong>Chart assist</strong><span></span></div>
+ <canvas height="160" aria-label="Song timeline. Click to seek."></canvas>
+ <div class="nl-controls"><button type="button" data-auto>Auto arrange</button><button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button>
+ <select aria-label="Practice playback speed"><option value="1">1×</option><option value=".85">0.85×</option><option value=".75">0.75×</option><option value=".5">0.5×</option></select></div>
+ <details><summary>Customize arrangement</summary>
+ <div class="nl-line"><label>Pattern<select data-style><option value="mix">Mixed</option><option value="hold">Holds</option><option value="slide">Slides</option><option value="release">Releases</option><option value="hidden">Hidden</option><option value="mine">Mines</option><option value="speed">Speed change</option><option value="lanes">Fit active lanes</option></select></label>
+ <label>Frequency<select data-freq><option value="3">Light</option><option value="1.5" selected>Balanced</option><option value=".65">Frequent</option></select></label></div>
+ <div class="nl-line"><label>From (s)<input type="number" min="0" step="any" placeholder="Start"></label><label>To (s)<input type="number" min="0" step="any" placeholder="End"></label>
+ <button type="button" data-all>Whole track</button></div>
+ <label class="nl-opt"><input type="checkbox"> Thin conflicting taps in this section</label>
+ <p>Uses your tap timings. Existing special notes stay in place. Thinning can remove taps to fit two fingers. Review the draft before saving.</p>
+ </details><p role="status" aria-live="polite"></p>`;
+ tools.prepend(assist);
+ const find=s=>assist.querySelector(s),bar=find("canvas"),summary=find("span"),result=find('[role="status"]'),auto=find("[data-auto]"),back=find("[data-undo]"),forward=find("[data-redo]"),rate=find("select");
+ const [from,to]=assist.querySelectorAll("input[type=number]");
+ const history=[],future=[];
+ const length=()=>Number.isFinite(x.audio.duration)&&x.audio.duration>0?Math.min(240,x.audio.duration):x.chartDuration||Math.min(240,Math.max(1,...getNotes().map(n=>(n.end??n.t)+.6)));
+ const snapshotDraft=()=>({notes:structuredClone(getNotes()),events:structuredClone(events)});
+ function remember(){
+  history.push(snapshotDraft());if(history.length>16)history.shift();future.length=0;
+  result.textContent="";
+ }
+ function restoreDraft(src,dst){
+  if(!src.length||locked()||!x.audio.paused)return;
+  dst.push(snapshotDraft());
+  const state=src.pop();getNotes().splice(0,getNotes().length,...state.notes);events=state.events;
+  result.textContent=src===history?"Undone.":"Redone.";refreshList();
+ }
+ back.onclick=()=>restoreDraft(history,future);
+ forward.onclick=()=>restoreDraft(future,history);
+ const setRange=()=>{from.value=to.value="";paint()};
+ find("[data-all]").onclick=setRange;
+ rate.onchange=()=>{x.audio.playbackRate=Number(rate.value);rate.blur()};
+ from.oninput=to.oninput=()=>paint();
+ const clearHistory=()=>{history.length=future.length=0;result.textContent="";setRange()};
+ function paint(){
+  const width=bar.width=Math.max(480,Math.round(bar.clientWidth*2)),c=bar.getContext("2d"),len=length(),X=t=>t/len*width;
+  const rows=count(),h=160/rows;
+  c.fillStyle="#070707";c.fillRect(0,0,width,160);
+  c.fillStyle="#222";for(let i=1;i<rows;i++)c.fillRect(0,i*h,width,2);
+  if(from.value||to.value){c.fillStyle="#ffffff1f";c.fillRect(X(+from.value),0,X(to.value?+to.value:len)-X(+from.value),160)}
+  for(const n of getNotes()){
+   if(n.end){
+    c.strokeStyle="#aaa";c.lineWidth=7;c.beginPath();c.moveTo(X(n.t),(n.l+.5)*h);
+    for(const p of n.path||[])c.lineTo(X(p.t),(p.l+.5)*h);
+    c.lineTo(X(n.end),((n.path?.at(-1)?.l??n.l)+.5)*h);c.stroke();
+   }
+   c.fillStyle=n.kind?"white":"#aaa";c.fillRect(X(n.t),(n.l+.5)*h-10,n.kind?8:4,20);
+  }
+  c.fillStyle="#ddd";for(const e of events)c.fillRect(X(e.t),0,3,16);
+  c.fillStyle="white";c.fillRect(X(x.audio.currentTime),0,3,160);
+  summary.textContent=x.audio.currentTime.toFixed(1)+"s · "+getNotes().length+" notes";
+ }
+ bar.onclick=e=>{
+  if(locked()||!x.audio.readyState)return;
+  const t=length()*e.offsetX/bar.clientWidth;
+  x.audio.currentTime=t;paint();
+  if(x.audio.paused){
+   const order=getNotes().filter(n=>n.t<t).length;
+   index=Math.floor(order/30);render();
+   const card=x.list.querySelectorAll(".nl-entry")[order%30];
+   if(card)x.list.scrollTop=card.getBoundingClientRect().top-x.list.getBoundingClientRect().top+x.list.scrollTop;
+  }
+ };
+ x.audio.addEventListener("timeupdate",paint);x.audio.addEventListener("loadedmetadata",paint);
+ auto.onclick=()=>{
+  if(locked()||!x.audio.paused)return;
+  const start=Number(from.value),end=to.value?Number(to.value):length();
+  try{
+   if(!(start>=0&&end>start&&end<=length()+.001))throw Error("Select a section inside the song.");
+   const draft=arrangeDraft(getNotes(),events,count(),length(),start,end,find("[data-style]").value,Number(find("[data-freq]").value),Number(x.speed?.value)||1,find("input[type=checkbox]").checked);
+   remember();events=structuredClone(draft.notes[0].events||[]);
+   getNotes().splice(0,getNotes().length,...draft.notes);
+   result.textContent="Draft · "+draft.summary+". Undo to try a different pattern.";
+   index=Math.floor(getNotes().filter(n=>n.t<start).length/30);refreshList();
+  }catch(e){result.textContent=e.message}
+ };
+ rate.value=String(x.audio.playbackRate);
+ const smart=button(buttons,"Smart",()=>choose("smart"));
+ buttons.prepend(smart);
+ for(const [i,b] of [...buttons.children].entries())b.dataset.mode=["smart",...typeNames][i];
+ choose("smart");
+
  const at=()=>Math.round(Math.max(0,x.audio.currentTime+props.current.offset/1000)*1e6)/1e6;
  const editType=(n,k)=>{
   if(k==="slide"&&count()<2){hint.textContent="Select at least two keys for a slide.";return false}
@@ -230,8 +453,9 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   return true;
  };
  const active=()=>!locked()&&!x.audio.paused&&!x.audio.ended;
- const append=n=>{
+ let recorded=false;const append=n=>{
   if(getNotes().length>=3000)return;
+  if(x.audio.paused)remember();else if(!recorded){remember();recorded=true}
   getNotes().push(n);refreshList();
  };
  function press(l){
@@ -245,7 +469,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   if(getNotes().some(n=>n.l===l&&Math.abs(n.t-t)<.035))return;
   const n={t,l};
   if(tool==="slide"){if(count()<2){hint.textContent="Select at least two keys.";return}slide={t,l,kind:tool,path:[]}}
-  else if(tool==="hold"||tool==="release")pending.set(l,{...n,kind:tool});
+  else if(tool==="hold"||tool==="release"||tool==="smart")pending.set(l,{...n,kind:tool});
   else{if(tool!=="tap")n.kind=tool;append(n)}
  }
  function lift(l,cancel=false){
@@ -253,13 +477,19 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   if(!n)return;
   if(n===slide)slide=null;else pending.delete(l);
   n.end=at();
+  if(n.kind==="smart"&&!cancel&&active()){
+   if(n.end-n.t<.239999){delete n.end;delete n.kind}else n.kind="hold";
+   append(n);return;
+  }
   if(cancel||!active()||n.end-(n.path?.at(-1)||n).t<.239999||n.path&&!n.path.length){hint.textContent="Incomplete note discarded. Hold each step at least 0.24s.";return}
   append(n);choose(tool);
  }
- const reset=()=>{if(pending.size||slide)hint.textContent="Unfinished notes discarded.";pending.clear();slide=null};
+ const reset=()=>{recorded=false;if(pending.size||slide)hint.textContent="Unfinished notes discarded.";pending.clear();slide=null};
  const key=e=>{
   if(!active()||e.repeat||e.metaKey||e.altKey||e.ctrlKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
-  const l=adminLane(e.code);if(l>=0&&l<count()){e.preventDefault();press(l)}
+  const l=adminLane(e.code);
+  if(/^Digit[1-7]$/.test(e.code)&&(l<0||l>=count())){e.preventDefault();choose(buttons.children[Number(e.code.slice(-1))-1].dataset.mode);return}
+  if(l>=0&&l<count()){e.preventDefault();press(l)}
  };
  const up=e=>lift(adminLane(e.code));
  window.addEventListener("keydown",key);window.addEventListener("keyup",up);window.addEventListener("blur",reset);
@@ -274,13 +504,13 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  }
  actions.children[0].onclick=()=>{
   if(locked()||!x.audio.paused)return;
-  const n={t:at(),l:0};if(!editType(n,tool))return;
+  const n={t:at(),l:0};if(!editType(n,tool==="smart"?"tap":tool))return;
   const order=getNotes().filter(a=>a.t<n.t||a.t===n.t&&a.l===0).length,page=Math.floor(order/30);
   append(n);index=page;refreshList();x.list.querySelectorAll(".nl-entry")[order%30]?.scrollIntoView({block:"nearest"});
  };
  ["speed","lanes"].forEach((type,i)=>actions.children[i+1].onclick=()=>{
   if(locked()||events.length>=128)return;
-  events.push({type,t:at(),value:type==="lanes"?count():1});hint.textContent=(type==="lanes"?"Lane count":"Speed")+" marker added at "+at()+"s. Pause to edit.";refreshList();
+  remember();events.push({type,t:at(),value:type==="lanes"?count():1});hint.textContent=(type==="lanes"?"Lane count":"Speed")+" marker added at "+at()+"s. Pause to edit.";refreshList();
  });
  function line(parent){const row=document.createElement("section");row.className="nl-line";parent.append(row);return row}
  function field(parent,title,value,change,options){
@@ -289,14 +519,15 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   if(options)options.forEach(([v,name])=>el.add(new Option(name,String(v))));
   else{el.type="number";el.step="any";el.min="0"}
   el.value=options?String(value):String(Math.round(value*1e6)/1e6);
-  el.onchange=()=>{if(el.value!=="")change(options?el.value:Number(el.value));refreshList()};
+  el.onchange=()=>{if(el.value!==""){remember();change(options?el.value:Number(el.value))}refreshList()};
   label.append(el);parent.append(label);
  }
  const laneOpts=()=>Array.from({length:count()},(_,i)=>[i,keyLabels[i]]);
- const remove=(arr,item)=>{arr.splice(arr.indexOf(item),1);refreshList()};
+ const remove=(arr,item)=>{remember();arr.splice(arr.indexOf(item),1);refreshList()};
  function render(){
   const scroll=x.list.scrollTop;
   const playing=!x.audio.paused;
+  auto.disabled=playing||locked();back.disabled=auto.disabled||!history.length;forward.disabled=auto.disabled||!future.length;paint();
   actions.children[0].disabled=playing||locked();
   if(playing){x.list.replaceChildren();timeline.replaceChildren();return}
   timeline.replaceChildren();x.list.replaceChildren();
@@ -330,7 +561,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
      field(sub,"Target",p.l,v=>p.l=Number(v),laneOpts());
      button(sub,"− Step",()=>remove(n.path,p));
     });
-    button(card,"+ Checkpoint",()=>{const p=n.path.at(-1)||n;n.path.push({t:p.t+.3,l:p.l===0?1:p.l-1});n.end=Math.max(n.end,p.t+.6);refreshList()});
+    button(card,"+ Checkpoint",()=>{remember();const p=n.path.at(-1)||n;n.path.push({t:p.t+.3,l:p.l===0?1:p.l-1});n.end=Math.max(n.end,p.t+.6);refreshList()});
    }
   }
   x.list.scrollTop=scroll;
@@ -345,17 +576,17 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   try{const ns=chartRules(pack(),count(),duration);return noteWarning(ns)}
   catch(e){return e.message}
  }
- return {render,pads,pack,warning,setEvents,dispose(){reset();x.audio.removeEventListener("pause",reset);x.audio.removeEventListener("seeking",reset);window.removeEventListener("keydown",key);window.removeEventListener("keyup",up);window.removeEventListener("blur",reset)}};
+ return {render,pads,pack,warning,setEvents,clearHistory,remember,dispose(){reset();x.audio.removeEventListener("timeupdate",paint);x.audio.removeEventListener("loadedmetadata",paint);x.audio.removeEventListener("pause",reset);x.audio.removeEventListener("seeking",reset);window.removeEventListener("keydown",key);window.removeEventListener("keyup",up);window.removeEventListener("blur",reset)}};
 }
 
 const mount=React.useRef(null),editor=React.useRef(null),props=React.useRef(null);
-props.current={keyCount,busy,offset};
+props.current={keyCount,busy,offset,scrollSpeed};
 React.useLayoutEffect(()=>{
  const el=mount.current;
  if(!el||!player.current)return;
  const pads=document.createElement("div"),list=document.createElement("div");
  pads.className="nl-tools";list.className="na-create-list";el.replaceChildren(pads,list);
- const x={audio:player.current,pads,list,host:el};
+ const x={audio:player.current,pads,list,host:el,get speed(){return {value:props.current.scrollSpeed}}};
  const state={draft:structuredClone(notes),last:notes};
  const sync=()=>{
   const next=state.api.pack();

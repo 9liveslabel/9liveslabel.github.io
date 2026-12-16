@@ -308,6 +308,131 @@ function drawSpecial(t,coords,done,vertical,across,remote=false){
  ctx.restore();
 }
 
+// Build the arrangement in memory. A failed check never mutates the editor.
+function arrangeDraft(source,markers,lanes,duration,from,to,style,spacing,baseSpeed,thin){
+ const notes=structuredClone(source).sort((a,b)=>a.t-b.t||a.l-b.l);
+ const events=structuredClone(markers).sort((a,b)=>a.t-b.t);
+ for(const n of notes)delete n.events;
+ const inRange=n=>n.t>=from&&n.t<to;
+ const plain=n=>!n.kind||n.kind==="tap";
+ const stats={};
+ function add(k){stats[k]=(stats[k]||0)+1}
+ if(thin){
+  const occupied=[];
+  for(const n of notes)if(!inRange(n)||!plain(n)){
+   const path=[n,...(n.path||[])];
+   path.forEach((p,i)=>occupied.push({l:p.l,s:p.t-(n.kind==="mine"?.16:i?.1:.07),f:(path[i+1]?.t??n.end??n.t)+(n.kind==="mine"?.16:path[i+1]?.1:.07),mine:n.kind==="mine"}));
+  }
+  const skip=new Set();
+  for(const n of notes){
+   if(!plain(n)||!inRange(n))continue;
+   const nearby=occupied.filter(p=>p.s<n.t+.07-1e-8&&p.f>n.t-.07+1e-8);
+   if(nearby.some(p=>p.l===n.l)||nearby.filter(p=>!p.mine).length>1){skip.add(n);add("taps removed")}
+   else occupied.push({l:n.l,s:n.t-.07,f:n.t+.07});
+  }
+  for(let i=notes.length-1;i>=0;i--)if(skip.has(notes[i]))notes.splice(i,1);
+ }
+ const pack=()=>{
+  const ordered=notes.slice().sort((a,b)=>a.t-b.t||a.l-b.l);
+  if(!ordered.length)return [];
+  if(events.length)ordered[0]={...ordered[0],events};
+  return ordered;
+ };
+ const validate=()=>{
+  const checked=chartRules(pack(),lanes,duration);
+  if(typeof noteWarning==="function"){const reason=noteWarning(checked);if(reason)throw Error(reason)}
+  return checked;
+ };
+ if(notes.length<8)throw Error("Record at least eight notes first.");
+ const mix=style==="mix",cycle=lanes>1?["slide","hold","release","hidden","mine"]:["hold","release","hidden","mine"];
+ const changes=[];
+ let next=from,turn=0;
+ const original=notes.slice();
+ if(!["speed","lanes"].includes(style))for(let i=0;i<original.length;i++){
+  const n=original[i];if(!plain(n)||!inRange(n)||n.t<next)continue;
+  const gap=Math.min(to,original[i+1]?.t??duration)-n.t;
+  const following=original.slice(i+1,i+9).find(p=>p.t>n.t+.18);
+  const limit=Math.min(to-.01,following?following.t-.16:to-.01);
+  const keys=events.filter(e=>e.type==="lanes"&&e.t<=n.t).at(-1)?.value??lanes;
+  const choices=mix?cycle.slice(turn).concat(cycle.slice(0,turn)):[style];
+  let edit;
+  for(const k of choices){
+   if(k==="mine"){
+    if(gap<.48||notes.length+changes.length>=3000)continue;
+    const obj={kind:k,t:n.t+Math.min(.6,gap/2),l:n.l};
+    edit={k,on:()=>notes.push(obj),off:()=>notes.splice(notes.indexOf(obj),1)};
+   }else{
+    const value={kind:k};
+    if(k==="slide"){
+     if(keys<2)continue;
+     // Find a free hand-off between beats, preferring the unused neighbour.
+     const near=original.slice(Math.max(0,i-8),i+20).filter(p=>p!==n);
+     const targets=[n.l-1,n.l+1].filter(l=>l>=0&&l<keys);
+     for(const step of [.32,.26,.45,.55,.7]){
+      if(n.t+step+.26>=to)continue;
+      const transfer=n.t+step;
+      if(near.some(p=>Math.abs(p.t-transfer)<.175||p.l===n.l&&p.t>=n.t&&p.t<=transfer+.18))continue;
+      const dest=targets.find(l=>!near.some(p=>p.l===l&&p.t>transfer-.18&&p.t<transfer+.43));
+      if(dest===undefined)continue;
+      value.path=[{t:transfer,l:dest}];value.end=transfer+.27;
+      if(gap>1.32&&step===.32){
+       value.path.push({t:transfer+.38,l:n.l});value.end=transfer+.75;
+      }
+      break;
+     }
+     if(!value.path)continue;
+    }else if(k!=="hidden"){
+     value.end=Math.min(to-.01,n.t+1.6,Math.max(n.t+.3,limit));
+     if(value.end-n.t<.25)continue;
+    }
+    edit={k,on:()=>Object.assign(n,value),off:()=>{delete n.kind;delete n.end;delete n.path}};
+   }
+   if(mix)turn=(cycle.indexOf(k)+1)%cycle.length;
+   break;
+  }
+  if(edit){changes.push(edit);next=n.t+spacing}
+  if(changes.length>=160)break;
+ }
+ const eventPair=(type,start,end,value,restore)=>{
+  const pair=[{t:start,type,value}];if(end<duration-.001)pair.push({t:end,type,value:restore});
+  changes.push({k:type,on:()=>events.push(...pair),off:()=>{for(const p of pair)events.splice(events.indexOf(p),1)}});
+ };
+ const span=to-from;
+ if((mix||style==="speed")&&span>=1&&!events.some(e=>e.type==="speed"&&e.t>=from&&e.t<=to)){
+  const restore=events.filter(e=>e.type==="speed"&&e.t<from).at(-1)?.value??baseSpeed;
+  const start=mix?from+span*.3:from,end=mix?from+span*.7:to;
+  eventPair("speed",start,end,restore>=2?Math.max(.75,restore-.25):Math.min(2.5,Math.round(restore*120)/100),restore);
+ }
+ // Split conflicting batches so a single invalid suggestion won't discard the rest.
+ let reason="",checks=0;
+ function apply(batch){
+  if(!batch.length||checks++>=80)return;
+  batch.forEach(c=>c.on());
+  try{validate();batch.forEach(c=>add(c.k));return}
+  catch(e){reason=e.message;batch.slice().reverse().forEach(c=>c.off())}
+  if(batch.length>1){const half=Math.floor(batch.length/2);apply(batch.slice(0,half));apply(batch.slice(half))}
+ }
+ if(!notes.some(n=>n.kind)&&!events.length){
+  // Check advanced input constraints first, including dense legacy tap charts.
+  const probe=pack();probe[0]={...probe[0],kind:"hidden"};
+  try{chartRules(probe,lanes,duration)}catch(e){throw Error(e.message+" Try thinning conflicting taps.")}
+ }
+ apply(changes);changes.length=0;checks=0;
+ if((mix||style==="lanes")&&lanes>1&&span>=1.2&&!events.some(e=>e.type==="lanes"&&e.t>=from&&e.t<=to)){
+  const restore=events.filter(e=>e.type==="lanes"&&e.t<from).at(-1)?.value??lanes;
+  let best=null;
+  for(let start=from;start<to-1;start+=.5){
+   const end=Math.min(start+8,to),section=notes.filter(n=>n.t<=end+.25&&(n.end??n.t)>=start-.25);
+   const need=1+Math.max(-1,...section.flatMap(n=>[n.l,...(n.path||[]).map(p=>p.l)]));
+   if(need>0&&need<restore&&(!best||section.length>best.size))best={start,end,need,size:section.length};
+  }
+  if(best)eventPair("lanes",best.start,best.end,best.need,restore);
+ }
+ apply(changes);
+ if(!Object.keys(stats).some(k=>k!=="taps removed"))throw Error(reason||"No safe changes here. Try a wider section or another tool.");
+ const checked=validate();
+ return {notes:checked,summary:Object.entries(stats).map(([k,v])=>v+" "+({hidden:"hidden",speed:"speed change",lanes:"lane change"}[k]||k)+(v>1&&!["hidden","taps removed"].includes(k)?"s":"")).join(" · ")};
+}
 function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const tools=document.createElement("section"),typeNames=["tap","hold","slide","release","mine","hidden"];
  const hints=["Press once on the beat.","Hold a key, then lift to set its length.","Hold one key, press the next before lifting the first. Release the final key to finish.","Hold and lift exactly on the beat. Both ends are judged.","Place an × where players must avoid pressing.","Place a ? tap that fades before the hit line."];
@@ -320,6 +445,18 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const [buttons,hint,actions,timeline]=tools.children;
  if(!document.querySelector("#nl-studio-css")){
   const css=document.createElement("style");css.id="nl-studio-css";css.textContent=`
+  #nine-arcade .nl-assist{padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid #333}
+  #nine-arcade .nl-summary,#nine-arcade .nl-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between}
+  #nine-arcade .nl-summary strong{font-size:15px}
+  #nine-arcade .nl-summary span{font-size:12px;color:#bbb;font-variant-numeric:tabular-nums}
+  #nine-arcade .nl-assist canvas{display:block;position:static;width:100%;height:76px;max-width:none;aspect-ratio:auto;cursor:crosshair;touch-action:pan-y;margin:9px 0;border:1px solid #333;border-radius:9px;background:#070707}
+  #nine-arcade .nl-controls :is(button,select){min-height:39px;flex:1;padding:6px 10px;border-radius:22px;font-size:13px!important;white-space:nowrap;width:auto}
+  #nine-arcade .nl-controls [data-auto]{background:white!important;color:black!important;flex:2}
+  #nine-arcade .nl-controls select{max-width:108px}
+  #nine-arcade .nl-assist summary{cursor:pointer;color:#ccc;margin-top:12px;font-size:13px}
+  #nine-arcade .nl-opt{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:9px}
+  #nine-arcade .nl-opt input{width:17px;height:17px;min-height:0;accent-color:white}
+  #nine-arcade .nl-assist p:empty{display:none}
   #nine-arcade .nl-studio{margin:12px 0;border-block:1px solid #333;padding:12px 0}
   #nine-arcade .nl-studio p{font-size:13px;margin:9px 0;color:#ccc;line-height:1.4}
   #nine-arcade .nl-tools{display:flex;flex-wrap:wrap;gap:5px}
@@ -340,10 +477,96 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const button=(parent,label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;parent.append(b);return b};
  const choose=k=>{
   if(pending.size||slide)return;
-  tool=k;hint.textContent=hints[typeNames.indexOf(k)];
-  [...buttons.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(k===typeNames[i])));
+  tool=k;hint.textContent=(k==="smart"?"Tap for a single note. Hold for 0.24s or more to record a hold.":hints[typeNames.indexOf(k)])+"  ·  Keys 1–7 switch tools.";
+  [...buttons.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(k===b.dataset.mode)));
  };
- typeNames.forEach(k=>button(buttons,k[0].toUpperCase()+k.slice(1),()=>choose(k)));choose(tool);
+ typeNames.forEach(k=>button(buttons,k[0].toUpperCase()+k.slice(1),()=>choose(k)));
+ const assist=document.createElement("div");
+ assist.className="nl-assist";
+ assist.innerHTML=`
+ <div class="nl-summary"><strong>Chart assist</strong><span></span></div>
+ <canvas height="160" aria-label="Song timeline. Click to seek."></canvas>
+ <div class="nl-controls"><button type="button" data-auto>Auto arrange</button><button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button>
+ <select aria-label="Practice playback speed"><option value="1">1×</option><option value=".85">0.85×</option><option value=".75">0.75×</option><option value=".5">0.5×</option></select></div>
+ <details><summary>Customize arrangement</summary>
+ <div class="nl-line"><label>Pattern<select data-style><option value="mix">Mixed</option><option value="hold">Holds</option><option value="slide">Slides</option><option value="release">Releases</option><option value="hidden">Hidden</option><option value="mine">Mines</option><option value="speed">Speed change</option><option value="lanes">Fit active lanes</option></select></label>
+ <label>Frequency<select data-freq><option value="3">Light</option><option value="1.5" selected>Balanced</option><option value=".65">Frequent</option></select></label></div>
+ <div class="nl-line"><label>From (s)<input type="number" min="0" step="any" placeholder="Start"></label><label>To (s)<input type="number" min="0" step="any" placeholder="End"></label>
+ <button type="button" data-all>Whole track</button></div>
+ <label class="nl-opt"><input type="checkbox"> Thin conflicting taps in this section</label>
+ <p>Uses your tap timings. Existing special notes stay in place. Thinning can remove taps to fit two fingers. Review the draft before saving.</p>
+ </details><p role="status" aria-live="polite"></p>`;
+ tools.prepend(assist);
+ const find=s=>assist.querySelector(s),bar=find("canvas"),summary=find("span"),result=find('[role="status"]'),auto=find("[data-auto]"),back=find("[data-undo]"),forward=find("[data-redo]"),rate=find("select");
+ const [from,to]=assist.querySelectorAll("input[type=number]");
+ const history=[],future=[];
+ const length=()=>Number.isFinite(x.audio.duration)&&x.audio.duration>0?Math.min(240,x.audio.duration):x.chartDuration||Math.min(240,Math.max(1,...getNotes().map(n=>(n.end??n.t)+.6)));
+ const snapshotDraft=()=>({notes:structuredClone(getNotes()),events:structuredClone(events)});
+ function remember(){
+  history.push(snapshotDraft());if(history.length>16)history.shift();future.length=0;
+  result.textContent="";
+ }
+ function restoreDraft(src,dst){
+  if(!src.length||locked()||!x.audio.paused)return;
+  dst.push(snapshotDraft());
+  const state=src.pop();getNotes().splice(0,getNotes().length,...state.notes);events=state.events;
+  result.textContent=src===history?"Undone.":"Redone.";refreshList();
+ }
+ back.onclick=()=>restoreDraft(history,future);
+ forward.onclick=()=>restoreDraft(future,history);
+ const setRange=()=>{from.value=to.value="";paint()};
+ find("[data-all]").onclick=setRange;
+ rate.onchange=()=>{x.audio.playbackRate=Number(rate.value);rate.blur()};
+ from.oninput=to.oninput=()=>paint();
+ const clearHistory=()=>{history.length=future.length=0;result.textContent="";setRange()};
+ function paint(){
+  const width=bar.width=Math.max(480,Math.round(bar.clientWidth*2)),c=bar.getContext("2d"),len=length(),X=t=>t/len*width;
+  const rows=count(),h=160/rows;
+  c.fillStyle="#070707";c.fillRect(0,0,width,160);
+  c.fillStyle="#222";for(let i=1;i<rows;i++)c.fillRect(0,i*h,width,2);
+  if(from.value||to.value){c.fillStyle="#ffffff1f";c.fillRect(X(+from.value),0,X(to.value?+to.value:len)-X(+from.value),160)}
+  for(const n of getNotes()){
+   if(n.end){
+    c.strokeStyle="#aaa";c.lineWidth=7;c.beginPath();c.moveTo(X(n.t),(n.l+.5)*h);
+    for(const p of n.path||[])c.lineTo(X(p.t),(p.l+.5)*h);
+    c.lineTo(X(n.end),((n.path?.at(-1)?.l??n.l)+.5)*h);c.stroke();
+   }
+   c.fillStyle=n.kind?"white":"#aaa";c.fillRect(X(n.t),(n.l+.5)*h-10,n.kind?8:4,20);
+  }
+  c.fillStyle="#ddd";for(const e of events)c.fillRect(X(e.t),0,3,16);
+  c.fillStyle="white";c.fillRect(X(x.audio.currentTime),0,3,160);
+  summary.textContent=x.audio.currentTime.toFixed(1)+"s · "+getNotes().length+" notes";
+ }
+ bar.onclick=e=>{
+  if(locked()||!x.audio.readyState)return;
+  const t=length()*e.offsetX/bar.clientWidth;
+  x.audio.currentTime=t;paint();
+  if(x.audio.paused){
+   const order=getNotes().filter(n=>n.t<t).length;
+   index=Math.floor(order/30);render();
+   const card=x.list.querySelectorAll(".nl-entry")[order%30];
+   if(card)x.list.scrollTop=card.getBoundingClientRect().top-x.list.getBoundingClientRect().top+x.list.scrollTop;
+  }
+ };
+ x.audio.addEventListener("timeupdate",paint);x.audio.addEventListener("loadedmetadata",paint);
+ auto.onclick=()=>{
+  if(locked()||!x.audio.paused)return;
+  const start=Number(from.value),end=to.value?Number(to.value):length();
+  try{
+   if(!(start>=0&&end>start&&end<=length()+.001))throw Error("Select a section inside the song.");
+   const draft=arrangeDraft(getNotes(),events,count(),length(),start,end,find("[data-style]").value,Number(find("[data-freq]").value),Number(x.speed?.value)||1,find("input[type=checkbox]").checked);
+   remember();events=structuredClone(draft.notes[0].events||[]);
+   getNotes().splice(0,getNotes().length,...draft.notes);
+   result.textContent="Draft · "+draft.summary+". Undo to try a different pattern.";
+   index=Math.floor(getNotes().filter(n=>n.t<start).length/30);refreshList();
+  }catch(e){result.textContent=e.message}
+ };
+ rate.value=String(x.audio.playbackRate);
+ const smart=button(buttons,"Smart",()=>choose("smart"));
+ buttons.prepend(smart);
+ for(const [i,b] of [...buttons.children].entries())b.dataset.mode=["smart",...typeNames][i];
+ choose("smart");
+
  const at=()=>Math.round(x.audio.currentTime*1e6)/1e6;
  const editType=(n,k)=>{
   if(k==="slide"&&count()<2){hint.textContent="Select at least two keys for a slide.";return false}
@@ -354,8 +577,9 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   return true;
  };
  const active=()=>!locked()&&!x.audio.paused&&!x.audio.ended;
- const append=n=>{
+ let recorded=false;const append=n=>{
   if(getNotes().length>=3000)return;
+  if(x.audio.paused)remember();else if(!recorded){remember();recorded=true}
   getNotes().push(n);refreshList();
  };
  function press(l){
@@ -369,7 +593,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   if(getNotes().some(n=>n.l===l&&Math.abs(n.t-t)<.035))return;
   const n={t,l};
   if(tool==="slide"){if(count()<2){hint.textContent="Select at least two keys.";return}slide={t,l,kind:tool,path:[]}}
-  else if(tool==="hold"||tool==="release")pending.set(l,{...n,kind:tool});
+  else if(tool==="hold"||tool==="release"||tool==="smart")pending.set(l,{...n,kind:tool});
   else{if(tool!=="tap")n.kind=tool;append(n)}
  }
  function lift(l,cancel=false){
@@ -377,13 +601,19 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   if(!n)return;
   if(n===slide)slide=null;else pending.delete(l);
   n.end=at();
+  if(n.kind==="smart"&&!cancel&&active()){
+   if(n.end-n.t<.239999){delete n.end;delete n.kind}else n.kind="hold";
+   append(n);return;
+  }
   if(cancel||!active()||n.end-(n.path?.at(-1)||n).t<.239999||n.path&&!n.path.length){hint.textContent="Incomplete note discarded. Hold each step at least 0.24s.";return}
   append(n);choose(tool);
  }
- const reset=()=>{if(pending.size||slide)hint.textContent="Unfinished notes discarded.";pending.clear();slide=null};
+ const reset=()=>{recorded=false;if(pending.size||slide)hint.textContent="Unfinished notes discarded.";pending.clear();slide=null};
  const key=e=>{
   if(!active()||e.repeat||e.metaKey||e.altKey||e.ctrlKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
-  const l=bindingLane(e.code,saved.bindings);if(l>=0&&l<count()){e.preventDefault();press(l)}
+  const l=bindingLane(e.code,saved.bindings);
+  if(/^Digit[1-7]$/.test(e.code)&&(l<0||l>=count())){e.preventDefault();choose(buttons.children[Number(e.code.slice(-1))-1].dataset.mode);return}
+  if(l>=0&&l<count()){e.preventDefault();press(l)}
  };
  const up=e=>lift(bindingLane(e.code,saved.bindings));
  window.addEventListener("keydown",key);window.addEventListener("keyup",up);window.addEventListener("blur",reset);
@@ -398,13 +628,13 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  }
  actions.children[0].onclick=()=>{
   if(locked()||!x.audio.paused)return;
-  const n={t:at(),l:0};if(!editType(n,tool))return;
+  const n={t:at(),l:0};if(!editType(n,tool==="smart"?"tap":tool))return;
   const order=getNotes().filter(a=>a.t<n.t||a.t===n.t&&a.l===0).length,page=Math.floor(order/30);
   append(n);index=page;refreshList();x.list.querySelectorAll(".nl-entry")[order%30]?.scrollIntoView({block:"nearest"});
  };
  ["speed","lanes"].forEach((type,i)=>actions.children[i+1].onclick=()=>{
   if(locked()||events.length>=128)return;
-  events.push({type,t:at(),value:type==="lanes"?count():1});hint.textContent=(type==="lanes"?"Lane count":"Speed")+" marker added at "+at()+"s. Pause to edit.";refreshList();
+  remember();events.push({type,t:at(),value:type==="lanes"?count():1});hint.textContent=(type==="lanes"?"Lane count":"Speed")+" marker added at "+at()+"s. Pause to edit.";refreshList();
  });
  function line(parent){const row=document.createElement("section");row.className="nl-line";parent.append(row);return row}
  function field(parent,title,value,change,options){
@@ -413,14 +643,15 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   if(options)options.forEach(([v,name])=>el.add(new Option(name,String(v))));
   else{el.type="number";el.step="any";el.min="0"}
   el.value=options?String(value):String(Math.round(value*1e6)/1e6);
-  el.onchange=()=>{if(el.value!=="")change(options?el.value:Number(el.value));refreshList()};
+  el.onchange=()=>{if(el.value!==""){remember();change(options?el.value:Number(el.value))}refreshList()};
   label.append(el);parent.append(label);
  }
  const laneOpts=()=>Array.from({length:count()},(_,i)=>[i,keyLabels[i]]);
- const remove=(arr,item)=>{arr.splice(arr.indexOf(item),1);refreshList()};
+ const remove=(arr,item)=>{remember();arr.splice(arr.indexOf(item),1);refreshList()};
  function render(){
   const scroll=x.list.scrollTop;
   const playing=!x.audio.paused;
+  auto.disabled=playing||locked();back.disabled=auto.disabled||!history.length;forward.disabled=auto.disabled||!future.length;paint();
   actions.children[0].disabled=playing||locked();
   if(playing){x.list.replaceChildren();timeline.replaceChildren();return}
   timeline.replaceChildren();x.list.replaceChildren();
@@ -454,7 +685,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
      field(sub,"Target",p.l,v=>p.l=Number(v),laneOpts());
      button(sub,"− Step",()=>remove(n.path,p));
     });
-    button(card,"+ Checkpoint",()=>{const p=n.path.at(-1)||n;n.path.push({t:p.t+.3,l:p.l===0?1:p.l-1});n.end=Math.max(n.end,p.t+.6);refreshList()});
+    button(card,"+ Checkpoint",()=>{remember();const p=n.path.at(-1)||n;n.path.push({t:p.t+.3,l:p.l===0?1:p.l-1});n.end=Math.max(n.end,p.t+.6);refreshList()});
    }
   }
   x.list.scrollTop=scroll;
@@ -469,7 +700,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   try{const ns=chartRules(pack(),count(),duration);return noteWarning(ns)}
   catch(e){return e.message}
  }
- return {render,pads,pack,warning,setEvents,dispose(){reset();x.audio.removeEventListener("pause",reset);x.audio.removeEventListener("seeking",reset);window.removeEventListener("keydown",key);window.removeEventListener("keyup",up);window.removeEventListener("blur",reset)}};
+ return {render,pads,pack,warning,setEvents,clearHistory,remember,dispose(){reset();x.audio.removeEventListener("timeupdate",paint);x.audio.removeEventListener("loadedmetadata",paint);x.audio.removeEventListener("pause",reset);x.audio.removeEventListener("seeking",reset);window.removeEventListener("keydown",key);window.removeEventListener("keyup",up);window.removeEventListener("blur",reset)}};
 }
 
 function noteWarning(notes){
@@ -920,11 +1151,11 @@ function openCommunitySpeedEditor(i){
  x.show.onclick=()=>{x.code.type=x.code.type==="password"?"text":"password";x.show.textContent=x.code.type==="password"?"Show code":"Hide code";};
  x.copy.onclick=async()=>{if(!x.code.value)return;try{await navigator.clipboard.writeText(x.code.value);x.status.textContent="Private edit code copied.";}catch{x.code.type="text";x.code.select();x.status.textContent="Copy the selected code manually."; }};
  const renderNotes=()=>{x.count.textContent=notes.length+" / 3000 notes"+(changed()?" · Unsaved chart changes":"");studio.render()};
- const studio=chartStudio(x,()=>notes,()=>l.keyCount,renderNotes,()=>busy||dead,base);
+ x.chartDuration=duration;const studio=chartStudio(x,()=>notes,()=>l.keyCount,renderNotes,()=>busy||dead,base);
  x.prev.hidden=x.next.hidden=true;studio.pads();
  const pause=()=>{recording=false;x.audio.pause();renderNotes();};
- x.clear.onclick=()=>{if(!busy&&confirm("Clear all notes in this draft?")){pause();notes=[];studio.setEvents([]);page=0;renderNotes();}};x.restore.onclick=()=>{if(!busy){pause();notes=structuredClone(base);studio.setEvents(base);page=0;renderNotes();}};
- x.audio.onpause=()=>{recording=false;if(!dead)renderNotes();};x.audio.onended=x.audio.onpause;
+ x.clear.onclick=()=>{if(!busy&&confirm("Clear all notes in this draft?")){pause();studio.remember();notes=[];studio.setEvents([]);page=0;renderNotes();}};x.restore.onclick=()=>{if(!busy){pause();studio.remember();notes=structuredClone(base);studio.setEvents(base);page=0;renderNotes();}};
+ x.audio.onplay=()=>{recording=true;renderNotes()};x.audio.onpause=()=>{recording=false;if(!dead)renderNotes();};x.audio.onended=x.audio.onpause;
  const audioReady=(async()=>{try{const track=published.get(i),blob=await getArcadeAudio(track.url,true);if(dead)return false;audioUrl=URL.createObjectURL(blob);x.audio.src=audioUrl;return true;}catch{if(!dead)x.status.textContent="Audio could not load. You can still edit note times manually.";return false;}})();
  x.record.onclick=async()=>{if(busy||!await audioReady||dead)return;try{if(x.audio.ended)x.audio.currentTime=0;await x.audio.play();recording=true;renderNotes();}catch{x.status.textContent="Audio playback failed.";}};x.pause.onclick=pause;
  const check=submissionCaptcha(x.captcha,msg=>x.status.textContent=msg,"chart_edit");
@@ -943,14 +1174,14 @@ function openCreator(){if(loading)return;if(!accountRequired())return;if(editorC
  x.file.onchange=async()=>{
  const input=x.file.files[0];if(!input)return;
  pause();if(url)URL.revokeObjectURL(url);
- file=null;notes=[];studio.setEvents([]);x.audio.removeAttribute("src");x.audio.load();
+ file=null;notes=[];studio.setEvents([]);studio.clearHistory();x.audio.removeAttribute("src");x.audio.load();
  if(/\.wav$/i.test(input.name)){
    x.file.disabled=true;status("Converting WAV to MP3…");
    try{const converted=await (await import("/assets/wav-import.js")).importWav(input);if(dead)return;file=converted;}
    catch(e){status(e.message);return;}finally{x.file.disabled=false;x.file.value="";}
  }else if(/\.mp3$/i.test(input.name)&&input.size<=6291456)file=input;
  else return status("Choose an MP3 up to 6 MB or WAV up to 200 MB.");
- url=URL.createObjectURL(file);x.audio.src=url;if(!x.title.value)x.title.value=file.name.replace(/\.mp3$/i,"").slice(0,100);status("Ready to record.");drawNotes();};x.audio.onloadedmetadata=drawNotes;x.audio.onended=pause;x.audio.onpause=()=>{recording=false;x.count.disabled=busy;drawNotes();};x.audio.onplay=()=>{if(!busy){recording=true;x.count.disabled=true;drawNotes();}};x.count.onchange=()=>{if(notes.some(n=>n.l>=count()||n.path?.some(p=>p.l>=count()))){x.count.value=String(Math.max(...notes.flatMap(n=>[n.l,...(n.path||[]).map(p=>p.l)]))+1);status("Move notes and checkpoints before removing their lanes.");}pads();drawNotes();};x.record.onclick=async()=>{if(!file)return status("Select audio first.");try{if(x.audio.ended)x.audio.currentTime=0;await x.audio.play();recording=true;x.count.disabled=true;status("Recording — use your assigned keys or tap the pads.");}catch{status("Audio playback failed.");}};x.pause.onclick=pause;x.undo.onclick=()=>{if(!recording&&!busy){notes.pop();drawNotes();}};x.clear.onclick=()=>{if(!recording&&!busy&&confirm("Clear this chart?")){notes=[];studio.setEvents([]);drawNotes();}};const verification=submissionCaptcha(x.captcha,status,"chart_upload");editorCleanup=()=>{dead=true;pause();studio.dispose();verification.dispose();if(url)URL.revokeObjectURL(url);root.replaceChildren();};x.back.onclick=()=>{if(busy)return;editorCleanup();editorCleanup=null;menu();};x.upload.onclick=async()=>{if(busy)return;pause();const duration=x.audio.duration,title=x.title.value.trim(),speed=Number(x.speed.value);if(!x.speed.value||!Number.isFinite(speed)||speed<.75||speed>2.5)return status("Choose a scroll speed between 0.75 and 2.50.");if(!title)return status("Enter a song title.");if(!file||!Number.isFinite(duration)||duration<8||duration>240)return status("Choose an MP3 or WAV between 8 and 240 seconds.");if(notes.length<8)return status("Record at least 8 notes.");if(!x.rights.checked)return status("Confirm you have permission to share the audio.");busy=true;loading=true;refresh();for(const b of root.querySelectorAll("button,input,select"))if(!x.captcha.contains(b))b.disabled=true;try{const warning=studio.warning(duration);if(warning)return status(warning);const proof=await verification.verify();status("Publishing your song…");const form=new FormData();form.append("audio",file);form.append("captcha",proof);form.append("rights","yes");form.append("player_token",cloudToken);form.append("chart",JSON.stringify({title,creator:x.creator.value.trim(),key_count:count(),duration,notes:studio.pack(),scroll_speed:speed}));const cfg=window.SHATTER_CONFIG,r=await fetch(cfg.url+"/functions/v1/arcade-community-upload",{method:"POST",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key},body:form});const result=await r.json();if(!r.ok||!result.id){if(r.status===401){throw Error("Your sign-in expired. Return to the account screen and sign in again before publishing.");}throw Error(result.error||"Upload failed.");}if(/^[0-9a-f]{64}$/.test(result.edit_code||"")){const stored=rememberCommunityEditCode("community:"+result.id,result.edit_code);if(!stored)window.prompt("Browser storage is unavailable. Copy your private recovery code.",result.edit_code);}status("Published as N/A.");try{await loadCommunity();}catch{status("Published. Reload the site to see the song.");return;}const i=levels.findIndex(l=>l.rowId==="community:"+result.id);if(i>=0)chosen=i;editorCleanup();editorCleanup=null;collection="community";difficultyFilter="";el.communitySearch.value="";loading=false;if(i>=0){openCommunitySpeedEditor(i);const message=root.querySelector("[data-e=status]");if(message)message.textContent="Published under @"+arcadeAccount.username+"! You can edit your level from any device.";}else menu();}catch(e){status(e.message||"Upload failed.");}finally{busy=false;loading=false;if(!dead){for(const b of root.querySelectorAll("button,input,select"))b.disabled=false;drawNotes();refresh();}}};pads();drawNotes();refresh();void verification.mount();fitOnScreen();}
+ url=URL.createObjectURL(file);x.audio.src=url;if(!x.title.value)x.title.value=file.name.replace(/\.mp3$/i,"").slice(0,100);status("Ready to record.");drawNotes();};x.audio.onloadedmetadata=drawNotes;x.audio.onended=pause;x.audio.onpause=()=>{recording=false;x.count.disabled=busy;drawNotes();};x.audio.onplay=()=>{if(!busy){recording=true;x.count.disabled=true;drawNotes();}};x.count.onchange=()=>{if(notes.some(n=>n.l>=count()||n.path?.some(p=>p.l>=count()))){x.count.value=String(Math.max(...notes.flatMap(n=>[n.l,...(n.path||[]).map(p=>p.l)]))+1);status("Move notes and checkpoints before removing their lanes.");}pads();drawNotes();};x.record.onclick=async()=>{if(!file)return status("Select audio first.");try{if(x.audio.ended)x.audio.currentTime=0;await x.audio.play();recording=true;x.count.disabled=true;status("Recording — use your assigned keys or tap the pads.");}catch{status("Audio playback failed.");}};x.pause.onclick=pause;x.undo.onclick=()=>{if(!recording&&!busy){studio.remember();notes.pop();drawNotes();}};x.clear.onclick=()=>{if(!recording&&!busy&&confirm("Clear this chart?")){studio.remember();notes=[];studio.setEvents([]);drawNotes();}};const verification=submissionCaptcha(x.captcha,status,"chart_upload");editorCleanup=()=>{dead=true;pause();studio.dispose();verification.dispose();if(url)URL.revokeObjectURL(url);root.replaceChildren();};x.back.onclick=()=>{if(busy)return;editorCleanup();editorCleanup=null;menu();};x.upload.onclick=async()=>{if(busy)return;pause();const duration=x.audio.duration,title=x.title.value.trim(),speed=Number(x.speed.value);if(!x.speed.value||!Number.isFinite(speed)||speed<.75||speed>2.5)return status("Choose a scroll speed between 0.75 and 2.50.");if(!title)return status("Enter a song title.");if(!file||!Number.isFinite(duration)||duration<8||duration>240)return status("Choose an MP3 or WAV between 8 and 240 seconds.");if(notes.length<8)return status("Record at least 8 notes.");if(!x.rights.checked)return status("Confirm you have permission to share the audio.");busy=true;loading=true;refresh();for(const b of root.querySelectorAll("button,input,select"))if(!x.captcha.contains(b))b.disabled=true;try{const warning=studio.warning(duration);if(warning)return status(warning);const proof=await verification.verify();status("Publishing your song…");const form=new FormData();form.append("audio",file);form.append("captcha",proof);form.append("rights","yes");form.append("player_token",cloudToken);form.append("chart",JSON.stringify({title,creator:x.creator.value.trim(),key_count:count(),duration,notes:studio.pack(),scroll_speed:speed}));const cfg=window.SHATTER_CONFIG,r=await fetch(cfg.url+"/functions/v1/arcade-community-upload",{method:"POST",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key},body:form});const result=await r.json();if(!r.ok||!result.id){if(r.status===401){throw Error("Your sign-in expired. Return to the account screen and sign in again before publishing.");}throw Error(result.error||"Upload failed.");}if(/^[0-9a-f]{64}$/.test(result.edit_code||"")){const stored=rememberCommunityEditCode("community:"+result.id,result.edit_code);if(!stored)window.prompt("Browser storage is unavailable. Copy your private recovery code.",result.edit_code);}status("Published as N/A.");try{await loadCommunity();}catch{status("Published. Reload the site to see the song.");return;}const i=levels.findIndex(l=>l.rowId==="community:"+result.id);if(i>=0)chosen=i;editorCleanup();editorCleanup=null;collection="community";difficultyFilter="";el.communitySearch.value="";loading=false;if(i>=0){openCommunitySpeedEditor(i);const message=root.querySelector("[data-e=status]");if(message)message.textContent="Published under @"+arcadeAccount.username+"! You can edit your level from any device.";}else menu();}catch(e){status(e.message||"Upload failed.");}finally{busy=false;loading=false;if(!dead){for(const b of root.querySelectorAll("button,input,select"))b.disabled=false;drawNotes();refresh();}}};pads();drawNotes();refresh();void verification.mount();fitOnScreen();}
 
 (async()=>{loading=true;refresh();try{const cfg=window.SHATTER_CONFIG;try{const res=await fetch(cfg.url+"/rest/v1/arcade_tracks?select=*",{cache:"no-store",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key}});if(!res.ok)throw Error("Official charts unavailable ("+res.status+")");if(res.ok){for(const row of (await res.json()).sort((a,b)=>a.level-b.level)){const id=row.level;if(!Number.isSafeInteger(id)||id<0||!Array.isArray(row.notes)||!Array.isArray(row.kicks)||!Number.isFinite(row.duration)||row.duration<8||row.duration>240||!(/^[0-9]+\/[a-zA-Z0-9-]+\.mp3$/.test(row.object_path))||row.object_path.split("/")[0]!==String(id))continue;const i=id<baseCount?id:levels.length,keyCount=[1,2,3,4].includes(row.key_count)?row.key_count:(id===0?1:2);const notes=row.notes.filter(n=>Number.isFinite(n.t)&&n.t>=0&&n.t<row.duration&&Number.isInteger(n.l)&&n.l>=0&&n.l<keyCount).sort((a,b)=>a.t-b.t||a.l-b.l),kicks=row.kicks.filter(t=>Number.isFinite(t)&&t>=0&&t<row.duration).sort((a,b)=>a-b);if(notes.length<8||notes.length!==row.notes.length||!kicks.length)continue;if(id>=baseCount){levels.push({title:row.title,tag:"Custom stage",bpm:176,bars:32,win:.065,pass:.80,accent:["#d9d9d9","#cbcbcb","#cecece","#d1d1d1"][id%4],hint:"Follow the notes and keep at least 80% final accuracy.",song:"",rowId:id});}levels[i].keyCount=keyCount;levels[i].scrollSpeed=Number.isFinite(row.scroll_speed)?clamp(row.scroll_speed,.75,2.5):1;levels[i].displayOrder=Number.isSafeInteger(row.display_order)?row.display_order:Number.MAX_SAFE_INTEGER;levels[i].verified_by=row.verified_top_level?row.verified_by:"";levels[i].difficulty=typeof row.difficulty==="string"&&row.difficulty.trim()?row.difficulty.trim().slice(0,32):(id<baseCount?difficultyNames[id]:"Medium");published.set(i,{name:row.title,url:cfg.url+"/storage/v1/object/public/arcade-audio/"+row.object_path,chart:{notes,kicks,music:[],duration:row.duration,beat:.5,id:"official-"+row.updated_at,source:"published"}});}}}catch(e){el.status.textContent=e.message||"Official charts could not load. Refresh to retry."; }}catch{}finally{const entries=levels.map((l,i)=>({l,track:published.get(i)})).sort((a,b)=>(a.l.displayOrder??Number.MAX_SAFE_INTEGER)-(b.l.displayOrder??Number.MAX_SAFE_INTEGER)||a.l.rowId-b.l.rowId);levels.splice(0,levels.length,...entries.map(e=>e.l));published.clear();entries.forEach((e,i)=>{if(e.track)published.set(i,e.track);});try{await loadCommunity();}catch(e){el.status.textContent=e.message;}await restoreArcadeAccount();saved.unlocked=levels.length-1;const restored=saved.selectedId===null||saved.selectedId===undefined?-1:levels.findIndex((l,i)=>(l.rowId??i)===saved.selectedId);chosen=restored>=0?restored:Math.max(0,levels.findIndex(l=>l.rowId===saved.selected));collection=levels[chosen].community?"community":"official";loading=false;
 if(sharedCommunityParam!==null){
