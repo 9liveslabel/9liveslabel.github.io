@@ -299,7 +299,7 @@ function drawSpecial(t,coords,done,vertical,across,depth,remote=false){
  const a=run.special,ns=run.chart.notes,origin=a.distance(t);
  const pos=(l,at)=>coords(l,a.distance(at)-origin);
  const scale=saved.noteSize/100,cap=Math.min(across,depth)*scale;
- const band=saved.noteShape==="circle"?cap:across*scale;
+ const fullBand=saved.noteShape==="circle"?cap:across*scale;
  const badge=([x,y],label,invert=false)=>{
   noteGlyph(x,y,vertical?across:depth,vertical?depth:across,invert?"#080808":"#f8f8f8",invert?"white":"#080808");
   if(label)text(label,x,y,cap*.62,invert?"white":"black","center",900);
@@ -314,6 +314,9 @@ function drawSpecial(t,coords,done,vertical,across,depth,remote=false){
    const steps=[n,...(n.path||[])],last=steps.at(-1),held=!remote&&a.pending.get(i);
 
    ctx.save();
+   // Keep diagonal battle ribbons proportional to the short side of the note.
+   const battleSlide=duelLive&&steps.length>1;
+   const band=battleSlide?cap:fullBand;
    // Work in lane/time coordinates so the same ribbon also fits sidescroll.
    if(!vertical)ctx.transform(0,1,1,0,0,0);
    const xy=(lane,time)=>{const p=pos(lane,time);return vertical?p:[p[1],p[0]]};
@@ -330,18 +333,23 @@ function drawSpecial(t,coords,done,vertical,across,depth,remote=false){
     ctx.lineTo(...xy(prev.l,p.t-bend));ctx.lineTo(...xy(p.l,p.t));
    }
    ctx.lineTo(ex,ey);ctx.lineJoin="bevel";ctx.lineCap="butt";
-   ctx.lineWidth=band;ctx.strokeStyle=held?"#fff":"#c8c8c8";ctx.stroke();
-   ctx.lineWidth=band-Math.min(4,band*.1);ctx.strokeStyle=held?"#999":"#555";ctx.stroke();
+   ctx.lineWidth=band;ctx.strokeStyle=battleSlide?"#fff":held?"#fff":"#c8c8c8";ctx.stroke();
+   ctx.lineWidth=band-(battleSlide?clamp(band*.16,3,6):Math.min(4,band*.1));ctx.strokeStyle=battleSlide?(held?"#666":"#303030"):held?"#999":"#555";ctx.stroke();
    ctx.restore();
    // Keep the transfer direction visible even before its target enters the field.
    for(let j=1;j<steps.length;j++){
     const p=steps[j],prev=steps[j-1],bend=Math.min(.36,(p.t-prev.t)*.8);
     if(p.t<=t)continue;
     const [ax,ay]=xy(prev.l,p.t-bend),[bx,by]=xy(p.l,p.t);
-    if(Math.hypot(bx-ax,by-ay)<cap*1.65)continue;
+    const arrowSize=battleSlide?clamp(cap*.27,Math.min(7,cap*.32),14):cap*.19;
+    if(Math.hypot(bx-ax,by-ay)<(battleSlide?cap+arrowSize*1.6:cap*1.65))continue;
     ctx.save();ctx.translate((ax+bx)/2,(ay+by)/2);ctx.rotate(Math.atan2(by-ay,bx-ax));
-    const u=cap*.19;ctx.lineWidth=Math.max(2,cap*.09);ctx.strokeStyle="#fff";
-    ctx.beginPath();ctx.moveTo(-u,-u);ctx.lineTo(0,0);ctx.lineTo(-u,u);ctx.stroke();ctx.restore();
+    const u=arrowSize;ctx.lineWidth=battleSlide?Math.max(2,u*.45):Math.max(2,cap*.09);ctx.strokeStyle="#fff";
+    ctx.beginPath();ctx.moveTo(-u,-u);ctx.lineTo(0,0);ctx.lineTo(-u,u);
+    if(battleSlide){
+     ctx.save();ctx.lineJoin="round";ctx.lineWidth+=3;ctx.strokeStyle="#111";ctx.stroke();ctx.restore();
+    }
+    ctx.stroke();ctx.restore();
    }
    function plate(x,y,symbol){
     ctx.save();ctx.translate(x,y);
@@ -354,7 +362,11 @@ function drawSpecial(t,coords,done,vertical,across,depth,remote=false){
      ctx.moveTo(0,u);ctx.lineTo(0,-u);ctx.moveTo(-u,0);ctx.lineTo(0,-u);ctx.lineTo(u,0);
     }else if(typeof symbol==="number"){
      ctx.scale(symbol,1);
-     for(const dx of [-.6,.6]){ctx.moveTo((dx-.52)*u,-u);ctx.lineTo((dx+.52)*u,0);ctx.lineTo((dx-.52)*u,u)}
+     if(battleSlide){
+      const r=cap*.27;
+      ctx.lineWidth=Math.max(2,cap*.13);ctx.lineJoin="round";
+      ctx.moveTo(-r*.6,-r);ctx.lineTo(r*.6,0);ctx.lineTo(-r*.6,r);
+     }else for(const dx of [-.6,.6]){ctx.moveTo((dx-.52)*u,-u);ctx.lineTo((dx+.52)*u,0);ctx.lineTo((dx-.52)*u,u)}
     }
     ctx.stroke();ctx.restore();
    }
@@ -1724,11 +1736,11 @@ function drawDuel(t){
  const dir=saved.scrollDirection,vertical=dir==="up"||dir==="down",fromEnd=dir==="down"||dir==="right";
  const size=saved.noteSize/100,look=1.55/(l.scrollSpeed||1);
  // Stack sideways fields so every player has room to see upcoming notes.
- const fieldW=vertical?(W-2*pad-(count-1)*gap-(teamMode?0:112))/count:W-2*pad-224;
- const fieldH=vertical?H-142:(H-38-pad-(count-1)*gap)/count;
- const pitch=(vertical?fieldW:fieldH)/l.keyCount;
- const across=Math.min(vertical?136:68,(pitch-6)/size),depth=Math.min(50,across);
- const inset=34+depth*size/2,speed=((vertical?fieldH:fieldW)-inset)/look;
+ const available=(vertical?W-2*pad:H-38-pad)-(count-1)*gap;
+ const fieldH=(H-38-pad-gap)/2;
+ // Reserve enough space for four local lanes. Only the other panels shrink.
+ const localSpan=teamMode?(vertical?360:280):(vertical?(available-112)/2:fieldH);
+ const otherSpan=teamMode?(available-localSpan)/(count-1):localSpan;
  const localAcc=run.resolved||run.offbeat?accuracy(run,run.resolved):1,other=m?.other_state||{},otherAcc=other.resolved===0&&Number(other.accuracy)===0?1:Number(other.accuracy??1),progress=clamp(t/c.duration,0,1);
  let firstVisible=0,limit=c.notes.length;
  while(firstVisible<limit){
@@ -1736,12 +1748,18 @@ function drawDuel(t){
   if(c.notes[mid].t-t<-.18)firstVisible=mid+1;else limit=mid;
  }
  const drawSide=(slot,name,acc,remote,done,color,role=remote?"OPPONENT":"YOU")=>{
-  const x=vertical?pad+slot*(fieldW+gap+(teamMode?0:112)):pad+224;
-  const top=vertical?104:pad+slot*(fieldH+gap);
+  const span=remote?otherSpan:localSpan;
+  const offset=slot*(otherSpan+gap)+(slot>localSlot?localSpan-otherSpan:0);
+  const fieldW=vertical?span:W-2*pad-224,fieldH=vertical?H-142:span;
+  const x=vertical?pad+offset+(teamMode?0:slot*112):pad+224;
+  const top=vertical?104:pad+offset;
+  const pitch=span/l.keyCount;
+  const across=Math.min(vertical?136:68,(pitch-6)/size),depth=Math.min(50,across);
+  const inset=34+depth*size/2,speed=((vertical?fieldH:fieldW)-inset)/look;
   const hx=vertical?x:pad,hy=vertical?12:top,hw=vertical?fieldW:212,compact=teamMode||!vertical;
   rr(hx,hy,hw,vertical?80:fieldH,12,"#202020","#ffffff24");
-  text(name.length>(compact?17:24)?name.slice(0,compact?15:22)+"…":name,hx+14,hy+21,compact?13:16,color,"left",800);
-  text((100*acc).toFixed(2)+"%",hx+14,hy+53,compact?26:32,accuracyInk(acc),"left",850);
+  text(name.length>(hw<200?14:compact?17:24)?name.slice(0,hw<200?12:compact?15:22)+"…":name,hx+14,hy+21,compact?13:16,color,"left",800);
+  text((100*acc).toFixed(2)+"%",hx+14,hy+53,hw<200?21:compact?26:32,accuracyInk(acc),"left",850);
   text(role,hx+hw-12,hy+53,compact?10:11,"#b4b4b4","right",750);
   rr(x,top,fieldW,fieldH,12,"#171717","#ffffff2a");
   ctx.save();ctx.beginPath();ctx.rect(x,top,fieldW,fieldH);ctx.clip();
