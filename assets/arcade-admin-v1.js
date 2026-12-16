@@ -308,7 +308,7 @@ function arrangeDraft(source,markers,lanes,duration,from,to,style,spacing,baseSp
 function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const tools=document.createElement("section"),typeNames=["tap","hold","slide","release","mine","hidden"];
  const hints=["Press once on the beat.","Hold a key, then lift to set its length.","Hold one key, press the next before lifting the first. Release the final key to finish.","Hold and lift exactly on the beat. Both ends are judged.","Place an × where players must avoid pressing.","Place a ? tap that fades before the hit line."];
- let tool="tap",events=[],pending=new Map(),slide=null,index=0;
+ let recent=null,tool="tap",events=[],pending=new Map(),slide=null,index=0;
  const setEvents=ns=>{events=structuredClone(ns.find(n=>n.events)?.events||[])};
  setEvents(initial);
  tools.className="nl-studio";
@@ -380,7 +380,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const button=(parent,label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;parent.append(b);return b};
  const choose=k=>{
   if(pending.size||slide)return;
-  tool=k;hint.hidden=k==="smart";hint.textContent=(k==="smart"?"Tap for a single note. Hold for 0.24s or more to record a hold.":hints[typeNames.indexOf(k)])+"  ·  Keys 1–7 switch tools.";
+  if(tool!==k)recent=null;tool=k;hint.hidden=k==="smart";hint.textContent=(k==="smart"?"Tap for a single note. Hold for 0.24s or more to record a hold.":hints[typeNames.indexOf(k)])+"  ·  Keys 1–7 switch tools.";
   [...buttons.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(k===b.dataset.mode)));
  };
  typeNames.forEach(k=>button(buttons,k[0].toUpperCase()+k.slice(1),()=>choose(k)));
@@ -417,7 +417,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  <details><summary>Notes &amp; controls</summary>
  <p>Open Recording tools or press 1–7 while recording. Your assigned lane keys take priority.</p>
  <dl>
- <dt>1 · Smart</dt><dd>Release before 0.24s for a tap. Keep pressing for at least 0.24s for a hold. To slide, hold the first key for 0.24s, press its neighbor, then lift the first within 0.18s. Hold the second for at least 0.24s. Choose Hold mode for separate overlapping holds.</dd>
+ <dt>1 · Smart</dt><dd>Release before 0.24s for a tap. Keep pressing for at least 0.24s for a hold. To slide, hold the first key for 0.24s, then switch to its neighbor. A gap up to 85 ms or overlap up to 180 ms works. Hold the second for at least 0.24s. Choose Hold mode for separate holds. Pause and select a note to join nearby holds or split a new slide.</dd>
  <dt>2 · Tap</dt><dd>Press once when the note meets the line. This tool always records a single tap.</dd>
  <dt>3 · Hold</dt><dd>Press at the start of the ribbon and keep holding through its end. Let go to set its length.</dd>
  <dt>4 · Slide</dt><dd>Follow the arrows. Press the adjacent key before lifting the first. Repeat for more steps, then lift the last key to finish. Leave at least 0.24s per step, including the last one.</dd>
@@ -540,6 +540,13 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   }
   result.textContent=reason.includes("inactive")||reason.includes("lane change")?"That key is turned off here. Try another key.":"No room here. Try a note with more space around it.";
  }
+ function joinControl(parent,first,second){
+  button(parent,"Join as slide · "+keyLabels[lastPoint(first).l]+" → "+keyLabels[second.l],()=>{
+   if(locked()||!x.audio.paused)return;
+   const combined=link(first,second,true);
+   if(combined){selected=combined;refreshList();slideFeedback(combined)}
+  });
+ }
  function quickEditor(playing){
   quick.replaceChildren();
   if(!getNotes().includes(selected))selected=null;
@@ -570,6 +577,9 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
     b.setAttribute("aria-label","Slide to "+keyLabels[l]);b.setAttribute("aria-pressed",String(n.path?.at(-1)?.l===l));
    }
   }
+  const pair=canLink(n,order[i+1],true)?[n,order[i+1]]:canLink(order[i-1],n,true)?[order[i-1],n]:null;
+  if(pair)joinControl(line(quick),...pair);
+  if(originals.has(n))offerSplit(n,line(quick));
   const kinds=line(quick);kinds.classList.add("nl-kinds");
   for(const k of ["tap","hold","release","mine","hidden"]){
    const b=button(kinds,k[0].toUpperCase()+k.slice(1),()=>convert(n,k));
@@ -625,9 +635,44 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   if(x.audio.paused)remember();else if(!recorded){remember();recorded=true}
   getNotes().push(n);refreshList();
  };
+ // Only link consecutive gestures in the same Smart recording pass.
+ let sequence=0;
+ const orderOf=new WeakMap(),ambiguous=new WeakSet(),originals=new WeakMap();
+ const lastPoint=n=>n.path?.at(-1)||n;
+ function canLink(a,b,manual=false){
+  if(!a||!b||!["slide","hold"].includes(a.kind)||b.kind!=="hold"||(a.path?.length||0)>=32)return false;
+  const p=lastPoint(a),gap=b.t-a.end;
+  return Math.abs(p.l-b.l)===1&&a.end-p.t>=.24-1e-8&&b.t-p.t>=.24-1e-8&&b.end-b.t>=.24-1e-8&&
+   gap>=-.18000001&&gap<=(manual?.20:.085)+1e-8;
+ }
+ function link(a,b,manual=false){
+  const ns=getNotes();
+  if(!canLink(a,b,manual)||!ns.includes(a)||!ns.includes(b))return null;
+  const combined={t:a.t,l:a.l,kind:"slide",path:[...(a.path||[]),{t:b.t,l:b.l}],end:b.end};
+  // Check the affected interval so unrelated unfinished edits don't block repairs.
+  const local=ns.filter(p=>p!==a&&p!==b&&(p.end??p.t)>=a.t-.4&&p.t<=b.end+.4).map(({events,...p})=>p);
+  try{chartRules([{...combined,events},...local],count(),length(),true)}
+  catch(e){if(manual)result.textContent=e.message;return null}
+  if(manual)remember();
+  originals.set(combined,[a,b]);
+  ns.splice(ns.indexOf(b),1);ns[ns.indexOf(a)]=combined;
+  return combined;
+ }
+ function split(n){
+  if(locked()||!x.audio.paused||!getNotes().includes(n))return;
+  const pair=originals.get(n);if(!pair)return;
+  remember();getNotes().splice(getNotes().indexOf(n),1,...pair);
+  recent=null;selected=pair[0];refreshList();feedback("Restored the original notes.");
+ }
+ function offerSplit(n,parent){
+  if(!originals.has(n))return;
+  button(parent,"Split slide",()=>split(n));
+ }
  function press(l){
   if(!active()||l<0||l>=count())return;
   feedback("");
+  sequence++;
+  if(tool!=="smart")recent=null;
   const t=at();
   if(tool==="slide"&&slide){
    const prev=slide.path.at(-1)||slide;
@@ -637,7 +682,11 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   if(getNotes().some(n=>n.l===l&&Math.abs(n.t-t)<.035))return;
   const n={t,l};
   if(tool==="slide"){if(count()<2){hint.textContent="Select at least two keys.";return}slide={t,l,kind:tool,path:[]}}
-  else if(tool==="hold"||tool==="release"||tool==="smart")pending.set(l,{...n,kind:tool});
+  else if(tool==="hold"||tool==="release"||tool==="smart"){
+   n.kind=tool;orderOf.set(n,sequence);
+   if(pending.size>=2){for(const p of pending.values())ambiguous.add(p);ambiguous.add(n)}
+   pending.set(l,n);
+  }
   else{if(tool!=="tap")n.kind=tool;append(n)}
  }
  function lift(l,cancel=false){
@@ -646,31 +695,29 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   if(n===slide)slide=null;else pending.delete(l);
   n.end=at();
   if(n.kind==="smart"){
-   // A transfer is committed only after both legs have lasted long enough.
-   // Keep the first hold intact if the second input turns out to be a tap.
-   const prior=n.prior;delete n.prior;
-   const long=!cancel&&active()&&n.end-n.t>=.239999;
-   if(!long){
-    if(prior)append(prior);
-    if(!cancel&&active()){delete n.end;delete n.kind;append(n)}
-    return;
+   if(cancel||!active()){recent=null;return}
+   const id=orderOf.get(n);
+   if(n.end-n.t<.24-1e-8){
+    recent=null;delete n.end;delete n.kind;append(n);return;
    }
-   const piece=prior?{kind:"slide",t:prior.t,l:prior.l,path:[...(prior.path||[]),{t:n.t,l}],end:n.end}:{...n,kind:"hold"};
-   const next=pending.size===1?pending.values().next().value:null;
-   if(next&&next.kind==="smart"&&!next.prior&&Math.abs(next.l-l)===1&&next.t-n.t>=.239999&&
-      n.end>=next.t&&n.end-next.t<=.18+1e-8&&(piece.path?.length||0)<32){
-    next.prior=piece;
-    feedback("Keep holding "+keyLabels[next.l]+" to finish the slide.");
-    return;
-   }
-   append(piece);
-   if(piece.path)slideFeedback(piece);
+   n.kind="hold";
+   const previous=recent;
+   recent=null;
+   const ns=getNotes();
+   if(ns.length>=3000)return;
+   if(!recorded){remember();recorded=true}
+   ns.push(n);
+   const clean=!ambiguous.has(n)&&sequence<=id+1;
+   const joined=clean&&previous?.id===id-1?link(previous.note,n):null;
+   if(clean)recent={id,note:joined||n};
+   refreshList();
+   if(joined)slideFeedback(joined);
    return;
   }
   if(cancel||!active()||n.end-(n.path?.at(-1)||n).t<.239999||n.path&&!n.path.length){hint.textContent="Incomplete note discarded. Hold each step at least 0.24s.";return}
   append(n);choose(tool);if(n.path)slideFeedback(n);
  }
- const reset=()=>{if(pending.size||slide)feedback("Release the final key before pausing to finish recording.");recorded=false;if(pending.size||slide)hint.textContent="Unfinished notes discarded.";pending.clear();slide=null};
+ const reset=()=>{recent=null;if(pending.size||slide)feedback("Release the final key before pausing to finish recording.");recorded=false;if(pending.size||slide)hint.textContent="Unfinished notes discarded.";pending.clear();slide=null};
  const key=e=>{
   if(!active()||e.repeat||e.metaKey||e.altKey||e.ctrlKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
   const l=adminLane(e.code);
@@ -715,6 +762,11 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   const playing=!x.audio.paused;quickEditor(playing);
   auto.disabled=playing||locked();back.disabled=auto.disabled||!history.length;forward.disabled=auto.disabled||!future.length;paint();
   actions.children[0].disabled=playing||locked();
+  const latest=getNotes().findLast(n=>originals.has(n));
+  const oldSplit=tools.querySelector("[data-recent-split]");if(oldSplit)oldSplit.remove();
+  if(!playing&&latest&&notice.textContent.startsWith("Slide recorded")){
+   const action=button(notice,"Split slide",()=>split(latest));action.dataset.recentSplit="";action.style.marginLeft="8px";
+  }
   if(playing){x.list.replaceChildren();timeline.replaceChildren();return}
   timeline.replaceChildren();x.list.replaceChildren();
   for(const e of events.slice().sort((a,b)=>a.t-b.t)){
@@ -740,6 +792,9 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
    if(n.end!=null)field(row,"Length (s)",n.end-n.t,v=>n.end=n.t+v);
    button(row,"Seek",()=>{if(x.audio.readyState)x.audio.currentTime=Math.max(0,n.t-.7)});
    button(row,"Remove",()=>remove(getNotes(),n));
+   const following=ordered[ordered.indexOf(n)+1];
+   if(canLink(n,following,true))joinControl(row,n,following);
+   offerSplit(n,row);
    if(n.path){
     n.path.forEach((p,i)=>{
      const sub=line(card);
