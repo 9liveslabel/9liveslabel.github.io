@@ -1554,11 +1554,18 @@ async function social(op,arg={},token=cloudToken){
 }
 const socialStyle=document.createElement("style");
 socialStyle.textContent=`
-#arcade-mount #nine-arcade .na-top-controls .na-avatar[hidden]{display:none!important}
-#arcade-mount #nine-arcade .na-shell .na-top-controls button.na-avatar{min-height:36px!important;flex:none!important;padding:0!important;aspect-ratio:1}
-#arcade-mount #nine-arcade .na-top-controls:has(.na-avatar:not([hidden])){flex-wrap:wrap;justify-content:flex-end}
-
-#nine-arcade .na-shell button.na-avatar{height:36px!important;width:36px!important;min-width:36px!important;min-height:36px!important;padding:0!important;border-radius:50%!important;background:#242424!important;color:white!important;font-size:16px!important;overflow:hidden}
+#nine-arcade .na-shell .na-home .na-home-content{padding-block:10px}
+@media(max-width:650px) and (orientation:portrait){#nine-arcade .na-shell .na-home{min-height:550px}}
+#nine-arcade .na-shell .na-home{--avatar:clamp(60px,8vw,82px);--inset:clamp(14px,2vw,24px);padding-bottom:calc(var(--avatar) + var(--inset) + 6px)}
+#nine-arcade .na-shell .na-home button.na-avatar{position:absolute;z-index:4;left:var(--inset);bottom:var(--inset);width:var(--avatar)!important;height:var(--avatar)!important;min-height:0!important;padding:0!important;border-radius:50%!important;background:#222!important;border:1px solid #555!important;color:#fff!important;overflow:hidden;display:grid;place-items:center;transition:transform .16s,border-color .16s}
+#nine-arcade .na-shell .na-home button.na-avatar[hidden]{display:none!important}
+#nine-arcade .na-shell .na-home button.na-avatar:is(:hover,:focus-visible){transform:scale(1.04);border-color:white!important}
+.na-avatar svg,#ns .ns-pic svg{width:67%;height:67%;display:block;fill:currentColor}
+#ns img.ns-dev{display:inline-block;width:21px;height:21px;vertical-align:middle;padding:1px;margin-left:6px;background:white;border-radius:50%;filter:none!important}
+#ns button.ns-vote{display:inline-flex;align-items:center;gap:7px;min-height:40px;font-variant-numeric:tabular-nums}
+#ns .ns-vote svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+#ns .ns-vote.on svg{fill:currentColor}
+@media(max-height:480px){#nine-arcade .na-shell .na-home{--avatar:50px;--inset:10px;padding-top:8px}}
 .na-avatar img,.ns-pic img{width:100%;height:100%;display:block;object-fit:cover;filter:none!important}
 #ns{color-scheme:dark;position:fixed;inset:0;margin:auto;padding:0;width:min(550px,94vw);max-height:88dvh;overflow:auto;overscroll-behavior:contain;background:#090909;color:#f7f7f7;border:1px solid #353535;border-radius:22px;font:15px/1.45 Arial,sans-serif;text-align:left;box-shadow:0 20px 80px #0009}
 #ns::backdrop{background:#000b;backdrop-filter:blur(7px)}
@@ -1592,12 +1599,26 @@ const makeBtn=(txt,action,cls)=>{const b=makeNode("button",txt,cls);b.type="butt
 const box=(cls,...children)=>{const n=makeNode("div",null,cls);n.append(...children);return n};
 const pct=a=>(Math.floor(Number(a)*10000+1e-7)/100).toFixed(2)+"%";
 const profileBtn=makeBtn("",()=>arcadeAccount?openSocial({user:arcadeAccount.username}):openArcadeAccount(),"na-avatar");
-profileBtn.setAttribute("aria-label","My profile");profileBtn.title="My profile";el.account.after(profileBtn);
+profileBtn.setAttribute("aria-label","My profile");profileBtn.title="My profile";profileBtn.append(glyph(true));el.homeScreen.append(profileBtn);
 const dialog=makeNode("dialog");dialog.id="ns";dialog.setAttribute("aria-label","Arcade community");document.body.append(dialog);
 dialog.addEventListener("keydown",e=>e.stopPropagation());
 dialog.onclick=e=>{if(e.target===dialog&&e.clientX!==0){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}};
+function glyph(person,down=false){
+ const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+ svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");
+ const path=document.createElementNS(svg.namespaceURI,"path");
+ path.setAttribute("d",person?"M12 2a5 5 0 1 1 0 10 5 5 0 1 1 0-10 M2.5 21c0-4.6 4.1-7 9.5-7s9.5 2.4 9.5 7a1 1 0 0 1-1 1h-17a1 1 0 0 1-1-1Z":"M2 10h4v11H2z M6 10c3-2 4.5-5 5-8 3 0 4 1.8 3.4 4.5L14 9h5.7a2.3 2.3 0 0 1 2.2 2.8l-1.8 7.4A2.4 2.4 0 0 1 17.8 21H6Z");
+ if(down)path.setAttribute("transform","rotate(180 12 12)");
+ svg.append(path);return svg;
+}
+function badged(node,developer){
+ if(developer===true){
+  const mark=makeNode("img",null,"ns-dev");mark.src="/mark.svg";mark.alt="Developer";mark.title="9lives developer";node.append(mark);
+ }
+ return node;
+}
 function portrait(node,pic,user){
- node.textContent=user?user[0].toUpperCase():"◎";
+ node.replaceChildren(glyph(true));
  if(pic){const img=new Image();img.alt="";img.src="data:image/"+(pic.startsWith("/9j/")?"jpeg":"webp")+";base64,"+pic;node.replaceChildren(img)}
 }
 let iconUser=null,socialPage=0;
@@ -1635,7 +1656,7 @@ async function openSocial(scope,tab=scope.user?"profile":"leaders",back=null){
  if(back)bar.prepend(makeBtn("← Back",back));
  const body=box("ns-body");dialog.replaceChildren(bar,body);
  if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
- const playerLink=name=>makeBtn("@"+name,()=>openSocial({user:name},"profile",()=>openSocial(scope,tab,back)),"link grow");
+ const playerLink=r=>badged(makeBtn("@"+r.username,()=>openSocial({user:r.username},"profile",()=>openSocial(scope,tab,back)),"link grow"),r.developer);
  const note=t=>makeNode("small",t);
  const status=note("Loading…");
  body.append(status);
@@ -1659,7 +1680,7 @@ async function openSocial(scope,tab=scope.user?"profile":"leaders",back=null){
    if(data.pic)actions.append(makeBtn("Remove photo",()=>savePic("").catch(e=>alert(e.message))));
   }
   const stat=(n,label)=>box("ns-stat",makeNode("b",n),note(label));
-  body.replaceChildren(box("ns-row",pic,box("grow",makeNode("h3","@"+user),actions)),makeNode("h4","Community stats"),box("ns-actions",stat(data.levels,"Played"),stat(data.clears,"Cleared"),stat(data.levels?pct(data.average):"—","Avg. best")),makeNode("h4","Hardest clears"));
+  body.replaceChildren(box("ns-row",pic,box("grow",badged(makeNode("h3","@"+user),data.developer),actions)),makeNode("h4","Community stats"),box("ns-actions",stat(data.levels,"Played"),stat(data.clears,"Cleared"),stat(data.levels?pct(data.average):"—","Avg. best")),makeNode("h4","Hardest clears"));
   if(!data.hardest.length)body.append(note("No rated clears yet."));
   for(const row of data.hardest){
    const tag=note(row.difficulty);if(Object.hasOwn(difficultyColors,row.difficulty))tag.style.color=difficultyColors[row.difficulty];
@@ -1675,7 +1696,7 @@ async function openSocial(scope,tab=scope.user?"profile":"leaders",back=null){
    if(run?.submitting)await run.submitting;const data=await social("leaders",scope);if(!current())return;
    status.textContent=data.rows.length?"Top 10 · Best accuracy per player":"No scores yet. Play to set the first one.";
    data.rows.forEach((r,i)=>{const n=makeNode("b",pct(r.accuracy)+(r.historical?" *":""),"ns-num");
-    body.append(box("ns-row",makeNode("b",String(i+1).padStart(2,"0"),"ns-rank"),playerLink(r.username),n))});
+    body.append(box("ns-row",makeNode("b",String(i+1).padStart(2,"0"),"ns-rank"),playerLink(r),n))});
    if(data.rows.some(r=>r.historical))body.append(note("* Saved before timing checks were added."));
    return;
   }
@@ -1708,8 +1729,8 @@ async function openSocial(scope,tab=scope.user?"profile":"leaders",back=null){
     const date=makeNode("time",new Date(r.created).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}));
     const up=makeBtn("",()=>vote(1)),down=makeBtn("",()=>vote(-1));
     function counts(){
-     for(const [b,label,num,v] of [[up,"↑",r.ups,1],[down,"↓",r.downs,-1]]){
-      b.textContent=label+" "+num;b.setAttribute("aria-label",(v===1?"Upvote ":"Downvote ")+num);
+     for(const [b,num,v] of [[up,r.ups,1],[down,r.downs,-1]]){
+      b.classList.add("ns-vote");b.replaceChildren(glyph(false,v===-1),String(num));b.setAttribute("aria-label",(v===1?"Upvote ":"Downvote ")+num);
       b.classList.toggle("on",r.vote===v);b.setAttribute("aria-pressed",String(r.vote===v));
      }
     }
@@ -1724,7 +1745,7 @@ async function openSocial(scope,tab=scope.user?"profile":"leaders",back=null){
      if(!confirm("Delete your post?"))return;
      try{await social("delete",{...scope,id:r.id});await list()}catch(e){alert(e.message)}
     }));
-    feed.append(box("ns-post",box("ns-actions",user?makeNode("b","@"+r.username,"grow"):playerLink(r.username),date),makeNode("p",r.body),actions));
+    feed.append(box("ns-post",box("ns-actions",user?badged(makeNode("b","@"+r.username,"grow"),r.developer):playerLink(r),date),makeNode("p",r.body),actions));
    }
    const nav=box("ns-actions");
    for(const dir of [-1,1])if(dir===1?rows.length>10:page>0)nav.append(makeBtn(dir===1?"Next →":"← Previous",()=>{page+=dir;list();controls.scrollIntoView({block:"center"})}));

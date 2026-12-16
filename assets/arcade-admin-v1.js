@@ -84,9 +84,32 @@ function verifierInput(value,change,disabled){
  return h("label",{style:{display:"inline-flex",alignItems:"center",gap:6,fontSize:12,fontWeight:700,color:"#075941",background:"#ddf8eb",padding:"7px 10px",borderRadius:10,maxWidth:"100%",boxSizing:"border-box",flexWrap:"wrap"}},"Verified by:",h("input",{type:"text",list:"arcade-verifiers",maxLength:120,value,disabled,placeholder:"Player name (optional)",onChange:e=>change(e.target.value),style:{minWidth:0,width:172,maxWidth:"100%",boxSizing:"border-box",color:"#111",background:"#fff",border:"1px solid #9bcbb6",borderRadius:6,padding:7}}));
 }
 function PlayerNames(){
- const [players,setPlayers]=React.useState([]);
- React.useEffect(()=>{let active=true;getClient().from("arcade_players").select("username").order("username").then(({data})=>{if(active&&data)setPlayers(data)}).catch(()=>{});return ()=>{active=false}},[]);
- return h("datalist",{id:"arcade-verifiers"},players.map(p=>h("option",{key:p.username,value:p.username})));
+ const [players,setPlayers]=React.useState([]),[search,setSearch]=React.useState(""),[pending,setPending]=React.useState(""),[notice,setNotice]=React.useState("");
+ React.useEffect(()=>{let active=true;getClient().from("arcade_players").select("username,developer").order("username").then(({data,error})=>{if(!active)return;if(data)setPlayers(data);if(error)setNotice(error.message)}).catch(()=>{if(active)setNotice("Could not load players.")});return ()=>{active=false}},[]);
+ async function toggle(p){
+  if(pending)return;
+  setNotice("");setPending(p.username);
+  try{
+   const {data,error}=await getClient().from("arcade_players").update({developer:!p.developer}).eq("username",p.username).select("username,developer").single();
+   if(error)throw error;
+   if(data?.developer!==!p.developer)throw Error("Change could not be confirmed.");
+   setPlayers(list=>list.map(row=>row.username===p.username?data:row));
+   setNotice("@"+p.username+(data.developer?" now has the developer badge.":" no longer has the developer badge."));
+  }catch(e){setNotice(e.message||"Could not save badge.")}finally{setPending("")}
+ }
+ const matches=players.filter(p=>p.username.includes(search.trim().toLowerCase().replace(/^@/,"")));
+ return h(React.Fragment,null,
+  h("datalist",{id:"arcade-verifiers"},players.map(p=>h("option",{key:p.username,value:p.username}))),
+  h("details",{style:{padding:15,border:"1px solid #7776",borderRadius:12,marginBlock:14}},
+   h("summary",{style:{cursor:"pointer",fontWeight:700}},"Developer badges ("+players.filter(p=>p.developer).length+")"),
+   h("p",null,"Show the 9lives logo beside selected players. Badges grant no admin access."),
+   h("input",{type:"search",placeholder:"Search players",value:search,"aria-label":"Search players",onChange:e=>setSearch(e.target.value),style:{width:"100%",padding:10,boxSizing:"border-box"}}),
+   h("div",{role:"status",style:{marginBlock:8}},notice),
+   h("div",{style:{maxHeight:300,overflowY:"auto"}},matches.length?matches.map(p=>h("div",{key:p.username,style:{display:"flex",alignItems:"center",gap:6,paddingBlock:8,borderBottom:"1px solid #8884"}},
+    h("strong",{style:{overflowWrap:"anywhere"}},"@"+p.username),
+    p.developer?h("img",{src:"/mark.svg",alt:"Developer",style:{width:22,height:22,background:"white",borderRadius:"50%"}}):null,
+    h("button",{type:"button",disabled:!!pending,"aria-pressed":p.developer,style:{marginLeft:"auto",flexShrink:0},onClick:()=>toggle(p)},pending===p.username?"Saving…":p.developer?"Remove badge":"Add badge")
+   )):"No matching players.")));
 }
 function TopLevelsAdmin(){
  const [verifierDrafts,setVerifierDrafts]=React.useState({});
