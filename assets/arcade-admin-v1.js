@@ -80,7 +80,7 @@ React.useEffect(()=>{const fn=e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(
 const choose=async f=>{if(!f)return;
 if(/\.wav$/i.test(f.name)){
  setBusy(true);setStatus("Converting WAV to MP3…");
- try{f=await (await import("./wav-import.js")).importWav(f,true);}
+ try{f=await (await import("/assets/wav-import.js")).importWav(f,true);}
  catch(e){setStatus(e.message);return;}finally{setBusy(false);}
 }
 if(f.size>6291456||!(/\.mp3$/i.test(f.name))){setStatus("Choose an MP3 or WAV under 6 MB (encode at 128–192 kbps if needed).");return;}setReady(false);recordRef.current=false;setFile(f);setUrl(URL.createObjectURL(f));setTitle(f.name.replace(/\.mp3$/i,"").slice(0,150));setNotes([]);setKicks([]);setRecording(false);setStatus("Ready to record. Play the track and tap "+keyLabels.slice(0,keyCount).join(" / ")+" on the beat.");};

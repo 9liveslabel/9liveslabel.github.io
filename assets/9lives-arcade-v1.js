@@ -539,7 +539,7 @@ function openCreator(){if(loading)return;if(!accountRequired())return;if(editorC
  file=null;notes=[];x.audio.removeAttribute("src");x.audio.load();
  if(/\.wav$/i.test(input.name)){
    x.file.disabled=true;status("Converting WAV to MP3…");
-   try{const converted=await (await import("./wav-import.js")).importWav(input);if(dead)return;file=converted;}
+   try{const converted=await (await import("/assets/wav-import.js")).importWav(input);if(dead)return;file=converted;}
    catch(e){status(e.message);return;}finally{x.file.disabled=false;x.file.value="";}
  }else if(/\.mp3$/i.test(input.name)&&input.size<=6291456)file=input;
  else return status("Choose an MP3 up to 6 MB or WAV up to 200 MB.");
