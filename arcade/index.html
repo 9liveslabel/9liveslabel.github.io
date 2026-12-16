@@ -23,4 +23,42 @@
 #arcade-mount #nine-arcade [data-el="lowLag"][aria-pressed="true"]{background:white;color:black;border-color:white}
 #nine-arcade .na-save:empty,
 #nine-arcade .na-heading:has(.na-save:empty):has(+ .na-shell .na-home:not([hidden])){display:none}
+#arcade-mount #nine-arcade .na-back-list{display:none}
+@media(max-width:700px),(max-height:520px) and (pointer:coarse){
+ #arcade-mount #nine-arcade .na-picker{
+  display:block;height:clamp(260px,calc(100dvh - 100px),820px);overflow:hidden
+ }
+ #arcade-mount #nine-arcade .na-picker-list,#arcade-mount #nine-arcade .na-picker-detail{
+  display:block;height:100%;overflow-y:auto;overflow-x:hidden;padding:12px 14px 20px;border:0;
+  -webkit-overflow-scrolling:touch;scrollbar-width:thin
+ }
+ #arcade-mount #nine-arcade .na-picker:not(.show-song) .na-picker-detail,
+ #arcade-mount #nine-arcade .na-picker.show-song .na-picker-list{display:none}
+ #arcade-mount #nine-arcade .na-picker .na-levels{overflow:visible;max-height:none;padding:0;gap:7px}
+ #arcade-mount #nine-arcade .na-picker .na-levels:empty:after{content:"No levels found.";display:block;padding:24px 0;text-align:center;color:#bbb}
+ #arcade-mount #nine-arcade .na-picker .na-level{min-height:62px!important;padding:10px!important;grid-template-columns:28px minmax(0,1fr) auto;touch-action:pan-y pinch-zoom}
+ #arcade-mount #nine-arcade .na-level b{font-size:16px}
+ #arcade-mount #nine-arcade .na-level small{font-size:12px}
+ #arcade-mount #nine-arcade .na-community-tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:12px}
+ #arcade-mount #nine-arcade .na-community-tools>div:first-child{display:contents!important}
+ #arcade-mount #nine-arcade .na-community-tools [data-el=editChart]{display:none}
+ #arcade-mount #nine-arcade .na-community-tools :is(input,.na-community-filter-row,.na-difficulty-filters){grid-column:1/-1}
+ #arcade-mount #nine-arcade .na-community-tools :is(input,select){font-size:16px!important;min-height:42px}
+ #arcade-mount #nine-arcade .na-community-tools button,#arcade-mount #nine-arcade .na-top-controls button{min-height:42px!important;font-size:13px!important}
+ #arcade-mount #nine-arcade .na-community-filter-row label{font-size:14px}
+ #arcade-mount #nine-arcade .na-difficulty-filters{padding:0 0 4px;gap:7px}
+ #arcade-mount #nine-arcade .na-difficulty-filters button{padding:7px 13px!important}
+ #arcade-mount #nine-arcade .na-back-list{display:block;min-height:44px;margin:0 0 22px;padding:10px 15px;border-radius:24px;color:white;background:#171717}
+ #arcade-mount #nine-arcade .na-picker-detail .na-actions{display:grid;gap:10px}
+ #arcade-mount #nine-arcade .na-picker-detail .na-actions button{width:100%;font-size:15px!important}
+ #arcade-mount #nine-arcade .na-shell:has(.na-picker:not([hidden])) .na-brand{display:none}
+ #arcade-mount #nine-arcade .na-shell:has(.na-picker:not([hidden])) .na-top-controls{width:100%;justify-content:space-between}
+ #arcade-mount #nine-arcade .na-top-controls [data-el=account]{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-height:520px) and (min-width:620px) and (pointer:coarse){
+ #arcade-mount #nine-arcade .na-community-tools{grid-template-columns:1fr 1fr 1.65fr 1.55fr}
+ #arcade-mount #nine-arcade .na-community-tools :is(input,.na-community-filter-row){grid-column:auto;min-width:0}
+ #arcade-mount #nine-arcade .na-community-filter-row label{font-size:0}
+ #arcade-mount #nine-arcade .na-community-filter-row select{width:100%;max-width:100%}
+}
 </style><link rel="stylesheet" href="/assets/9lives-studio.css?v=1"></head><body><div class="arcade-page"><header class="arcade-nav"><a class="arcade-brand" href="../9lives.html"><img src="../mark.svg" alt="">9lives</a><nav class="arcade-nav-links" aria-label="Arcade navigation"><a href="../9lives.html">← Home</a><a href="../top-levels/">Top Levels List</a></nav></header><main id="arcade-mount"></main><footer class="arcade-foot">© 9lives LTD.</footer></div><script src="../config.js"></script><script defer src="../assets/9lives-arcade-v1.js?v=wav-path-2"></script></body></html>
