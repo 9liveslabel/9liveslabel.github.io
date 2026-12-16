@@ -67,7 +67,9 @@ html[data-maintenance] .arcade-page{display:none!important}
 #maintenance form{width:min(100%,440px);margin:auto;min-width:0}
 #maintenance .brand{display:flex;align-items:center;gap:10px;font:800 16px Syne,Arial,sans-serif}
 #maintenance img{width:34px;height:34px;filter:brightness(0) invert(1)}
-#maintenance h1{font:800 clamp(24px,5vw,38px)/1.12 Syne,Arial,sans-serif;letter-spacing:-.04em;margin:36px 0;overflow-wrap:anywhere;text-transform:none;color:white}
+#maintenance form{container-type:inline-size}
+#maintenance h1{font:800 min(8cqi,36px)/1.15 Syne,Arial,sans-serif;letter-spacing:-.04em;margin:36px 0 12px;word-break:normal;overflow-wrap:normal;text-transform:none;color:white}
+#maintenance .notice{font:400 16px/1.5 Arial,sans-serif;color:#bbb;letter-spacing:normal;margin:0 0 32px;text-wrap:pretty}
 #maintenance label{display:block;color:#ccc;font-weight:600;font-size:14px;margin-bottom:9px}
 #maintenance input,#maintenance button{display:block;width:100%;box-sizing:border-box;border-radius:30px;padding:15px 20px;font:inherit;border:1px solid #444;background:#101010;color:white}
 #maintenance button{margin-top:12px;cursor:pointer;color:black;background:white;font-weight:700}
@@ -75,7 +77,8 @@ html[data-maintenance] .arcade-page{display:none!important}
 </style>
 <section id="maintenance"><form id="playtest">
 <div class="brand"><img alt="" src="../mark.svg">9lives Arcade</div>
-<h1>sorry for the convenience, the game is being maintenancend</h1>
+<h1>Back soon.</h1>
+<p class="notice">The arcade is down for maintenance. Sorry for the inconvenience.</p>
 <label for="playpass">Playtest Password</label><input type="password" id="playpass" required maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false">
 <button type="submit">Enter arcade →</button><p role="status" aria-live="polite"></p><a href="../9lives.html">← Home</a>
 </form></section>
