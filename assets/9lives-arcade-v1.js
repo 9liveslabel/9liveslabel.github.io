@@ -317,9 +317,7 @@ function drawSpecial(t,coords,done,vertical,across,depth,remote=false){
     if(symbol==="lift"){
      if(!vertical)ctx.transform(0,1,1,0,0,0);
      ctx.moveTo(0,u);ctx.lineTo(0,-u);ctx.moveTo(-u,0);ctx.lineTo(0,-u);ctx.lineTo(u,0);
-    }else if(symbol==="hold"){
-     for(const dx of [-.48,.48]){ctx.moveTo(dx*u,-u);ctx.lineTo(dx*u,u)}
-    }else if(symbol!=="end"){
+    }else if(typeof symbol==="number"){
      ctx.scale(symbol,1);
      for(const dx of [-.6,.6]){ctx.moveTo((dx-.52)*u,-u);ctx.lineTo((dx+.52)*u,0);ctx.lineTo((dx-.52)*u,u)}
     }
@@ -482,6 +480,21 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const [buttons,hint,actions,timeline]=tools.children;
  if(!document.querySelector("#nl-studio-css")){
   const css=document.createElement("style");css.id="nl-studio-css";css.textContent=`
+  .nl-summary .nl-help{display:inline-grid!important;place-items:center;min-height:32px!important;min-width:32px!important;width:32px!important;height:32px!important;background:#181818!important;border:1px solid #666!important;border-radius:50%!important;font:600 16px/1 Arial,sans-serif!important;color:white!important;padding:0!important;cursor:pointer;margin-left:7px;vertical-align:middle}
+  dialog#nl-guide{position:fixed;inset:0;margin:auto;width:min(510px,92vw);max-width:92vw;max-height:86dvh;padding:0;overflow:hidden;border:1px solid #444;border-radius:19px;background:#090909;color:white;box-shadow:0 18px 72px #0009;text-align:left;font:15px/1.5 system-ui,sans-serif;letter-spacing:normal}
+  #nl-guide[open]{display:flex;flex-direction:column}
+  #nl-guide::backdrop{background:#000a;backdrop-filter:blur(6px)}
+  #nl-guide header{display:flex;position:static;align-items:center;justify-content:space-between;gap:8px;padding:14px 20px;border-bottom:1px solid #333;font-size:18px}
+  #nl-guide header button{border:1px solid #555;background:#191919;color:white;min-width:38px;min-height:38px;border-radius:50%;padding:0;font-size:21px!important;cursor:pointer}
+  #nl-guide article{padding:18px 20px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+  #nl-guide article h3,#nl-guide summary{font:700 16px/1.4 system-ui,sans-serif;margin:0;letter-spacing:normal;color:white}
+  #nl-guide article details{border:0;border-top:1px solid #333;border-radius:0;padding:0;margin:0;background:none}
+  #nl-guide summary{cursor:pointer;padding:14px 0}
+  #nl-guide ol{padding-left:21px;margin:12px 0 18px;list-style:decimal}
+  #nl-guide li,#nl-guide article p,#nl-guide dd{font:14px/1.55 system-ui,sans-serif;margin:0 0 10px;color:#ccc}
+  #nl-guide b,#nl-guide dt{color:white;font-weight:650}
+  #nl-guide dl{margin:0 0 15px}
+
   #nine-arcade .nl-assist{padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid #333}
   #nine-arcade .nl-summary,#nine-arcade .nl-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between}
   #nine-arcade .nl-summary strong{font-size:15px}
@@ -521,7 +534,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const assist=document.createElement("div");
  assist.className="nl-assist";
  assist.innerHTML=`
- <div class="nl-summary"><strong>Chart assist</strong><span></span></div>
+ <div class="nl-summary"><strong>Chart assist<button type="button" class="nl-help" aria-label="Level editor guide" aria-haspopup="dialog">?</button></strong><span></span></div>
  <canvas height="160" aria-label="Song timeline. Click to seek."></canvas>
  <div class="nl-controls"><button type="button" data-auto>Auto arrange</button><button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button>
  <select aria-label="Practice playback speed"><option value="1">1×</option><option value=".85">0.85×</option><option value=".75">0.75×</option><option value=".5">0.5×</option></select></div>
@@ -534,6 +547,48 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  <p>Uses your tap timings. Existing special notes stay in place. Thinning can remove taps to fit two fingers. Review the draft before saving.</p>
  </details><p role="status" aria-live="polite"></p>`;
  tools.prepend(assist);
+ const guide=document.createElement("dialog");
+ guide.id="nl-guide";
+ guide.setAttribute("aria-labelledby","nl-guide-title");
+ guide.innerHTML=`
+ <header><strong id="nl-guide-title">Level editor guide</strong><button type="button" aria-label="Close guide" autofocus>×</button></header>
+ <article>
+ <h3>Make your first level</h3>
+ <ol>
+ <li>Choose an MP3 or WAV you can share, 8–240 seconds long. Name the level and choose 1–4 keys.</li>
+ <li>Select <b>Smart</b> and press <b>Play &amp; record</b>. Tap your assigned keys or the on-screen pads to the beat. Hold longer than a quarter second for a hold note.</li>
+ <li>Pause after at least eight playable notes. Try <b>Auto arrange</b> to add variety, or edit individual notes below the timeline.</li>
+ <li>${x.host?"Choose the difficulty and press <b>Save &amp; publish</b>.":x.save?"Press <b>Save changes</b>. Changing notes resets the rating and starts fresh scores.":"Confirm your audio rights, press <b>Publish community song</b> and complete verification."}</li>
+ </ol>
+ <details open><summary>Notes &amp; controls</summary>
+ <p>Choose a tool or press 1–7 while recording. Your assigned lane keys take priority.</p>
+ <dl>
+ <dt>1 · Smart</dt><dd>Release before 0.24s for a tap. Keep pressing for at least 0.24s for a hold.</dd>
+ <dt>2 · Tap</dt><dd>Press once when the note meets the line. This tool always records a single tap.</dd>
+ <dt>3 · Hold</dt><dd>Press at the start of the ribbon and keep holding through its end. Let go to set its length.</dd>
+ <dt>4 · Slide</dt><dd>Follow the chevrons. Press the adjacent key before lifting the first. Repeat for more steps, then lift the last key to finish. Leave at least 0.24s per step, including the last one.</dd>
+ <dt>5 · Release ↑</dt><dd>Hold from the first arrow and lift exactly on the second. Both timings count.</dd>
+ <dt>6 · Mine ×</dt><dd>Tap to place a mine. Players must keep that lane clear as it crosses the line.</dd>
+ <dt>7 · Hidden ?</dt><dd>Record a tap that fades before the line. Players hit it from memory on the beat.</dd>
+ </dl></details>
+ <details><summary>Timeline &amp; lane changes</summary>
+ <p>Tap the timeline to seek. Pause and choose <b>+ Note here</b> to place the selected type. Adjust time, lane, length and slide checkpoints in the list below.</p>
+ <p><b>+ Speed</b> changes how fast notes travel from that point, between 0.75× and 2.5×. The audio stays in sync. The playback menu next to Redo slows the recording session only.</p>
+ <p><b>+ Active lanes</b> enables the first chosen number of lanes. For example, 2 keeps lanes 1 and 2 playable. Add another marker to restore all lanes.</p>
+ <p>Pause to edit marker times and values. Space changes of the same type at least 0.5s apart.</p>
+ </details>
+ <details><summary>Auto arrange &amp; fixing conflicts</summary>
+ <p>Start with taps. Open <b>Customize arrangement</b> to pick a pattern, frequency and time range. Leave both times blank for the whole song.</p>
+ <p>Press <b>Auto arrange</b> and review the draft. Use <b>Undo</b> to try another pattern. Existing special notes stay in place.</p>
+ <p>Advanced charts allow two fingers at once. A slide transfer uses both. Keep mines away from holds and finish notes before disabling their lanes. If a section is crowded, move notes or opt into <b>Thin conflicting taps</b> to remove some taps.</p>
+ </details>
+ </article>`;
+ tools.append(guide);
+ const help=assist.querySelector(".nl-help");
+ help.onclick=()=>{if(!x.audio.paused)x.audio.pause();guide.showModal();guide.querySelector("article").scrollTop=0};
+ guide.querySelector("button").onclick=()=>guide.close();
+ guide.onclick=e=>{if(e.target===guide)guide.close()};
+
  const find=s=>assist.querySelector(s),bar=find("canvas"),summary=find("span"),result=find('[role="status"]'),auto=find("[data-auto]"),back=find("[data-undo]"),forward=find("[data-redo]"),rate=find("select");
  const [from,to]=assist.querySelectorAll("input[type=number]");
  const history=[],future=[];
@@ -879,7 +934,7 @@ async function shareCommunityLevel(i,event){
  try{await navigator.clipboard.writeText(url.href);if(button?.isConnected){button.textContent="Link copied!";setTimeout(()=>{if(button.isConnected)button.textContent="Share level";},1800);}}
  catch{window.prompt("Copy this level link:",url.href);}
 }
-function menu(){mode="menu";const indices=collectionIndices();if(!indices.length){showList(true);setCard("COMMUNITY",difficultyFilter||el.communitySearch.value.trim()?"No matching levels.":myLevelsOnly?"No levels yet.":"Be the first to create a song.",difficultyFilter||el.communitySearch.value.trim()?"Try another difficulty or search term.":"Upload your own licensed audio and record a chart. New songs begin unrated (N/A).",[["Create a song",openCreator,true],...(difficultyFilter||el.communitySearch.value.trim()?[["Clear filters",()=>{difficultyFilter="";difficultySort="plays";el.levels.scrollTop=0;el.communitySearch.value="";menu();},false]]:[]),...(myLevelsOnly?[["All community levels",()=>{myLevelsOnly=false;menu();},false]]:[])],null);refresh();return;}if(!indices.includes(chosen))chosen=indices[0];const c=chart(chosen),l=levels[chosen],canResume=resumeFor(chosen),best=saved.best[stateKey(chosen,c)];setCard(l.verified_by?"Verified by: "+l.verified_by:"",stageTitle(chosen),c.notes.some(n=>n.kind)?"Ⅱ Hold · Follow the chevrons to switch lanes · ↑ Lift at the end · × Avoid · ? Fades before impact":"",[...(canResume?[["Resume saved run",()=>start(true),true]]:[]),[canResume?"Restart stage":"Play stage",()=>start(false),!canResume],...(c.source==="published"?[["Challenge a player",()=>openDuelLobby(chosen),false]]:[]),...(l.community?[["Share level",event=>shareCommunityLevel(chosen,event),false]]:[]),...(ownsLevel(l)?[["Manage level",()=>openCommunitySpeedEditor(chosen),false]]:l.community&&!l.playerId&&arcadeAccount?[["Link older level",()=>claimOlderLevel(chosen),false]]:[])],best?[["Best accuracy",accuracyText(best.acc),accuracyInk(best.acc)],["Rank",best.rank],["Status",best.clear?"Cleared":"Not cleared"]]:null);refresh();}
+function menu(){mode="menu";const indices=collectionIndices();if(!indices.length){showList(true);setCard("COMMUNITY",difficultyFilter||el.communitySearch.value.trim()?"No matching levels.":myLevelsOnly?"No levels yet.":"Be the first to create a song.",difficultyFilter||el.communitySearch.value.trim()?"Try another difficulty or search term.":"Upload your own licensed audio and record a chart. New songs begin unrated (N/A).",[["Create a song",openCreator,true],...(difficultyFilter||el.communitySearch.value.trim()?[["Clear filters",()=>{difficultyFilter="";difficultySort="plays";el.levels.scrollTop=0;el.communitySearch.value="";menu();},false]]:[]),...(myLevelsOnly?[["All community levels",()=>{myLevelsOnly=false;menu();},false]]:[])],null);refresh();return;}if(!indices.includes(chosen))chosen=indices[0];const c=chart(chosen),l=levels[chosen],canResume=resumeFor(chosen),best=saved.best[stateKey(chosen,c)];setCard(l.verified_by?"Verified by: "+l.verified_by:"",stageTitle(chosen),c.notes.some(n=>n.kind)?"Hold through ribbons · Follow the chevrons to switch lanes · ↑ Lift at the end · × Avoid · ? Fades before impact":"",[...(canResume?[["Resume saved run",()=>start(true),true]]:[]),[canResume?"Restart stage":"Play stage",()=>start(false),!canResume],...(c.source==="published"?[["Challenge a player",()=>openDuelLobby(chosen),false]]:[]),...(l.community?[["Share level",event=>shareCommunityLevel(chosen,event),false]]:[]),...(ownsLevel(l)?[["Manage level",()=>openCommunitySpeedEditor(chosen),false]]:l.community&&!l.playerId&&arcadeAccount?[["Link older level",()=>claimOlderLevel(chosen),false]]:[])],best?[["Best accuracy",accuracyText(best.acc),accuracyInk(best.acc)],["Rank",best.rank],["Status",best.clear?"Cleared":"Not cleared"]]:null);refresh();}
 el.home.onclick=()=>{if(!accountBusy)home();};el.play.onclick=()=>{collection="official";run=null;showList(true);menu();const current=el.levels.querySelector('[aria-current="true"]');if(current&&!compactPicker.matches){const a=current.getBoundingClientRect(),b=el.levels.getBoundingClientRect();if(a.top<b.top)el.levels.scrollTop+=a.top-b.top;else if(a.bottom>b.bottom)el.levels.scrollTop+=a.bottom-b.bottom;}fitOnScreen();};el.community.onclick=async()=>{collection="community";difficultySort="plays";showList(true);myLevelsOnly=false;difficultyFilter="";el.communitySearch.value="";run=null;loading=true;refresh();try{await loadCommunity();}catch(e){el.status.textContent=e.message;}finally{loading=false;menu();fitOnScreen();}};el.communitySearch.oninput=()=>{showList(true);menu();};el.difficultySort.onchange=()=>{difficultySort=el.difficultySort.value;showList(true);menu();};el.createChart.onclick=openCreator;el.editChart.onclick=()=>openCommunitySpeedEditor(chosen);el.myLevels.onclick=()=>{if(!accountRequired())return;myLevelsOnly=!myLevelsOnly;showList(true);menu();};el.settings.onclick=el.settingsTop.onclick=()=>{
  if(loading||duelLive||accountBusy)return;
  if(mode==="playing")pause();
