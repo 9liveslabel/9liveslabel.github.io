@@ -134,13 +134,13 @@ function chartRules(input,keys,duration,draft=false){
   if(!["tap","hidden","hold","slide","release","mine"].includes(kind))fail("Unknown note tool",t);
   if(kind!=="tap"){n.kind=kind;advanced=true}
   if(["hold","slide","release"].includes(kind)){
-   if(!time(a.end)||round(a.end)-t<.24-1e-8)fail("Hold for at least 0.24s within the song",t);
+   if(!time(a.end)||round(a.end)-t<.12-1e-8)fail("Hold for at least 0.12s within the song",t);
    n.end=round(a.end);
    if(kind==="slide"){
     if(!Array.isArray(a.path)||!a.path.length||a.path.length>32)fail("Add 1–32 slide checkpoints",t);
     let prev=n;n.path=[];
     for(const p of a.path){
-     if(!p||!lane(p.l)||Math.abs(p.l-prev.l)!==1||!time(p.t)||round(p.t)-prev.t<.24-1e-8||n.end-round(p.t)<.24-1e-8)fail("Slide to an adjacent lane with 0.24s between steps",t);
+     if(!p||!lane(p.l)||Math.abs(p.l-prev.l)!==1||!time(p.t)||round(p.t)-prev.t<.12-1e-8||n.end-round(p.t)<.12-1e-8)fail("Slide to an adjacent lane with 0.12s between steps",t);
      prev={t:round(p.t),l:p.l};n.path.push(prev);
      if(++steps>3000)fail("Too many checkpoints");
     }
@@ -164,9 +164,9 @@ function chartRules(input,keys,duration,draft=false){
   const points=[n,...(n.path||[])];
   for(let i=0;i<points.length;i++){
    const p=points[i],next=points[i+1];
-   const start=p.t-(mine?.16:i?.10:.07),stop=(next?.t??end)+(mine?.16:next?.10:.07);
+   const start=p.t-(mine?.16:i?.055:.045),stop=(next?.t??end)+(mine?.16:next?.055:.045);
    slots.push({start,stop,l:p.l,t:p.t});
-   if(!mine)fingers.push([start,1],[stop,-1]);
+   if(!mine)fingers.push([round(start),1],[round(stop),-1]);
    let active=keys;
    for(const e of events){
     if(e.type!=="lanes")continue;
@@ -412,7 +412,7 @@ function arrangeDraft(source,markers,lanes,duration,from,to,style,spacing,baseSp
   const occupied=[];
   for(const n of notes)if(!inRange(n)||!plain(n)){
    const path=[n,...(n.path||[])];
-   path.forEach((p,i)=>occupied.push({l:p.l,s:p.t-(n.kind==="mine"?.16:i?.1:.07),f:(path[i+1]?.t??n.end??n.t)+(n.kind==="mine"?.16:path[i+1]?.1:.07),mine:n.kind==="mine"}));
+   path.forEach((p,i)=>occupied.push({l:p.l,s:p.t-(n.kind==="mine"?.16:i?.055:.045),f:(path[i+1]?.t??n.end??n.t)+(n.kind==="mine"?.16:path[i+1]?.055:.045),mine:n.kind==="mine"}));
   }
   const skip=new Set();
   for(const n of notes){
@@ -443,7 +443,7 @@ function arrangeDraft(source,markers,lanes,duration,from,to,style,spacing,baseSp
   const n=original[i];if(!plain(n)||!inRange(n)||n.t<next)continue;
   const gap=Math.min(to,original[i+1]?.t??duration)-n.t;
   const following=original.slice(i+1,i+9).find(p=>p.t>n.t+.18);
-  const limit=Math.min(to-.01,following?following.t-.16:to-.01);
+  const limit=Math.min(to-.01,following?following.t-.09:to-.01);
   const keys=events.filter(e=>e.type==="lanes"&&e.t<=n.t).at(-1)?.value??lanes;
   const choices=mix?cycle.slice(turn).concat(cycle.slice(0,turn)):[style];
   let edit;
@@ -459,13 +459,14 @@ function arrangeDraft(source,markers,lanes,duration,from,to,style,spacing,baseSp
      // Find a free hand-off between beats, preferring the unused neighbour.
      const near=original.slice(Math.max(0,i-8),i+20).filter(p=>p!==n);
      const targets=[n.l-1,n.l+1].filter(l=>l>=0&&l<keys);
-     for(const step of [.32,.26,.45,.55,.7]){
-      if(n.t+step+.26>=to)continue;
+     for(const step of [.32,.26,.45,.55,.7,.18,.12]){
+      const tail=Math.min(.27,step);
+      if(n.t+step+tail>=to)continue;
       const transfer=n.t+step;
-      if(near.some(p=>Math.abs(p.t-transfer)<.175||p.l===n.l&&p.t>=n.t&&p.t<=transfer+.18))continue;
-      const dest=targets.find(l=>!near.some(p=>p.l===l&&p.t>transfer-.18&&p.t<transfer+.43));
+      if(near.some(p=>Math.abs(p.t-transfer)<.10||p.l===n.l&&p.t>=n.t&&p.t<transfer+.10))continue;
+      const dest=targets.find(l=>!near.some(p=>p.l===l&&p.t>transfer-.10&&p.t<transfer+tail+.09));
       if(dest===undefined)continue;
-      value.path=[{t:transfer,l:dest}];value.end=transfer+.27;
+      value.path=[{t:transfer,l:dest}];value.end=transfer+tail;
       if(gap>1.32&&step===.32){
        value.path.push({t:transfer+.38,l:n.l});value.end=transfer+.75;
       }
@@ -473,8 +474,8 @@ function arrangeDraft(source,markers,lanes,duration,from,to,style,spacing,baseSp
      }
      if(!value.path)continue;
     }else if(k!=="hidden"){
-     value.end=Math.min(to-.01,n.t+1.6,Math.max(n.t+.3,limit));
-     if(value.end-n.t<.25)continue;
+     value.end=Math.min(to-.01,n.t+1.6,limit);
+     if(value.end-n.t<.12-1e-8)continue;
     }
     edit={k,on:()=>Object.assign(n,value),off:()=>{delete n.kind;delete n.end;delete n.path}};
    }
@@ -524,6 +525,62 @@ function arrangeDraft(source,markers,lanes,duration,from,to,style,spacing,baseSp
  const checked=validate();
  return {notes:checked,summary:Object.entries(stats).map(([k,v])=>v+" "+({hidden:"hidden",speed:"speed change",lanes:"lane change"}[k]||k)+(v>1&&!["hidden","taps removed"].includes(k)?"s":"")).join(" · ")};
 }
+// Prefer the recorded slide path. Try trimming tails and tiny timing changes before removing a note.
+function repairDraft(input,keys,duration){
+ const events=input.flatMap(n=>n.events||[]);
+ const round=t=>Math.round(t*1e6)/1e6;
+ const priority=n=>n.kind==="slide"?0:n.end!=null?1:n.kind==="mine"?3:2;
+ const kept=[],removed=[],changed=new Set();
+ const tail=n=>n.path?.at(-1)||n;
+ const order=(a,b)=>priority(a)-priority(b)||a.t-b.t||a.l-b.l;
+ const work=input.map(({events,...n})=>n).sort(order);
+ const pack=ns=>ns.map((n,i)=>i||!events.length?n:{...n,events});
+ // Only repair timing collisions. Leave incomplete paths and timeline errors for manual edits.
+ try{chartRules(input,keys,duration,true);return {notes:input,removed,changed:0}}
+ catch(e){if(!/Conflicting inputs|Keep to two fingers/.test(e.message))throw e}
+ function fits(n,near){
+  try{chartRules(pack([n.kind?n:{...n,kind:"hidden"},...near]),keys,duration,true);return true}
+  catch(e){return false}
+ }
+ function trim(n,before){
+  if(n.end==null)return null;
+  const end=round(before-.09);
+  return end<n.end&&end>=round(tail(n).t+.12)?{...n,end}:null;
+ }
+ for(const n of work){
+  const near=kept.filter(p=>(p.end??p.t)>=n.t-.45&&p.t<=(n.end??n.t)+.45);
+  if(fits(n,near)){kept.push(n);continue}
+  let fixed;
+  for(const p of near){
+   const cut=trim(p,n.t-(n.kind==="mine"?.115:0));
+   if(cut&&fits(n,near.map(a=>a===p?cut:a))){
+    p.end=cut.end;changed.add(p);fixed=n;break;
+   }
+  }
+  if(!fixed&&n.end!=null){
+   for(const p of near.slice().sort((a,b)=>b.t-a.t)){
+    const cut=trim(n,p.t-(p.kind==="mine"?.115:0));
+    if(cut&&fits(cut,near)){fixed=cut;break}
+   }
+  }
+  if(!fixed){
+   offsets:for(let ms=10;ms<=60;ms+=10)for(const dt of [ms/1000,-ms/1000]){
+    const move=p=>({...p,t:round(p.t+dt)});
+    const candidate=move(n);
+    if(n.end!=null)candidate.end=round(n.end+dt);
+    if(n.path)candidate.path=n.path.map(move);
+    if(fits(candidate,near)){fixed=candidate;break offsets}
+   }
+  }
+  if(!fixed)removed.push(n);
+  else{kept.push(fixed);if(fixed!==n)changed.add(fixed)}
+ }
+ const notes=chartRules(pack(kept),keys,duration,true);
+ const reason=noteWarning(notes.flatMap(n=>[n,...(n.path||[])]));
+ if(reason)throw Error(reason);
+ return {notes,removed,changed:changed.size};
+}
+
 function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const tools=document.createElement("section"),typeNames=["tap","hold","slide","release","mine","hidden"];
  const hints=["Press once on the beat.","Hold a key, then lift to set its length.","Hold one key, press the next before lifting the first. Release the final key to finish.","Hold and lift at the second ↑. Both ends are judged.","Place an × where players must avoid pressing.","Place a ? tap that fades before the hit line."];
@@ -601,7 +658,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const button=(parent,label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;parent.append(b);return b};
  const choose=k=>{
   if(pending.size||slide||legacy&&k!=="tap")return;
-  if(tool!==k)recent=null;tool=k;hint.hidden=k==="smart";hint.textContent=(k==="smart"?"Tap for a single note. Hold for 0.24s or more to record a hold.":hints[typeNames.indexOf(k)])+"  ·  Keys 1–7 switch tools.";
+  if(tool!==k)recent=null;tool=k;hint.hidden=k==="smart";hint.textContent=(k==="smart"?"Tap for a single note. Hold for 0.12s or more to record a hold.":hints[typeNames.indexOf(k)])+"  ·  Keys 1–7 switch tools.";
   [...buttons.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(k===b.dataset.mode)));
  };
  typeNames.forEach(k=>button(buttons,k[0].toUpperCase()+k.slice(1),()=>choose(k)));
@@ -610,7 +667,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  assist.innerHTML=`
  <div class="nl-summary"><strong>Chart assist</strong><span></span></div>
  <canvas height="160" aria-label="Song timeline. Click to seek."></canvas>
- <div class="nl-controls"><button type="button" data-auto>Auto arrange</button><button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button>
+ <div class="nl-controls"><button type="button" data-fix title="Repair timing conflicts across the whole chart">Auto-fix</button><button type="button" data-auto>Auto arrange</button><button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button>
  <select aria-label="Practice playback speed"><option value="1">1×</option><option value=".85">0.85×</option><option value=".75">0.75×</option><option value=".5">0.5×</option></select></div>
  <details><summary>Customize arrangement</summary>
  <div class="nl-line"><label>Pattern<select data-style><option value="mix">Mixed</option><option value="hold">Holds</option><option value="slide">Slides</option><option value="release">Releases</option><option value="hidden">Hidden</option><option value="mine">Mines</option><option value="speed">Speed change</option><option value="lanes">Fit active lanes</option></select></label>
@@ -639,10 +696,10 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  <details><summary>Notes &amp; controls</summary>
  <p>Open Recording tools or press 1–7 while recording. Your assigned lane keys take priority.</p>
  <dl>
- <dt>1 · Smart</dt><dd>Release before 0.24s for a tap. Keep pressing for at least 0.24s for a hold. To slide, hold the first key for 0.24s, then switch to its neighbor. A gap up to 85 ms or overlap up to 180 ms works. Hold the second for at least 0.24s. Choose Hold mode for separate holds. Pause and select a note to join nearby holds or split a new slide.</dd>
+ <dt>1 · Smart</dt><dd>Release before 0.12s for a tap. Keep pressing for at least 0.12s for a hold. To slide, hold the first key for 0.12s, then switch to its neighbor. A gap up to 85 ms or overlap up to 180 ms works. Hold the second for at least 0.12s. Choose Hold mode for separate holds. Pause and choose Auto-fix to repair conflicts across the song. You can undo changes and confirm any deletions. Pause and select a note to join nearby holds or split a new slide.</dd>
  <dt>2 · Tap</dt><dd>Press once when the note meets the line. This tool always records a single tap.</dd>
  <dt>3 · Hold</dt><dd>Press at the start of the ribbon and keep holding through its end. Let go to set its length.</dd>
- <dt>4 · Slide</dt><dd>Follow the arrows. Press the adjacent key before lifting the first. Repeat for more steps, then lift the last key to finish. Leave at least 0.24s per step, including the last one.</dd>
+ <dt>4 · Slide</dt><dd>Follow the arrows. Press the adjacent key before lifting the first. Repeat for more steps, then lift the last key to finish. Leave at least 0.12s per step, including the last one.</dd>
  <dt>5 · Release ↑</dt><dd>Hold from the first arrow and lift exactly on the second. Both timings count.</dd>
  <dt>6 · Mine ×</dt><dd>Tap to place a mine. Players must keep that lane clear as it crosses the line.</dd>
  <dt>7 · Hidden ?</dt><dd>Record a tap that fades before the line. Players hit it from memory on the beat.</dd>
@@ -694,7 +751,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  guide.querySelector("button").onclick=()=>guide.close();
  guide.onclick=e=>{if(e.target===guide)guide.close()};
 
- const find=s=>assist.querySelector(s),bar=find("canvas"),summary=find("span"),result=find('[role="status"]'),auto=find("[data-auto]"),back=find("[data-undo]"),forward=find("[data-redo]"),rate=find("select");
+ const find=s=>assist.querySelector(s),bar=find("canvas"),summary=find("span"),result=find('[role="status"]'),fix=find("[data-fix]"),auto=find("[data-auto]"),back=find("[data-undo]"),forward=find("[data-redo]"),rate=find("select");
  const [from,to]=assist.querySelectorAll("input[type=number]");
  const history=[],future=[];
  const length=()=>Number.isFinite(x.audio.duration)&&x.audio.duration>0?Math.min(240,x.audio.duration):x.chartDuration||Math.min(240,Math.max(1,...getNotes().map(n=>(n.end??n.t)+.6)));
@@ -774,13 +831,13 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   delete item.kind;delete item.path;delete item.end;
   if(k!=="tap")item.kind=k;
   const timed=["slide","hold","release"].includes(k);
-  const choices=timed?[.4,.3,.5,.25,.6,.75,.7,.28,.35,.45,.55,.65,.8]:[0];
+  const choices=timed?[.4,.3,.5,.25,.6,.75,.7,.28,.35,.45,.55,.65,.8,.18,.15,.12]:[0];
   let reason="";
-  for(const [step,span] of choices.flatMap(step=>k==="slide"&&Math.abs(target-n.l)>1?[.28,.5,.38,.65].map(span=>[step,span]):[[step,.28]])){
+  for(const [step,span] of choices.flatMap(step=>k==="slide"&&Math.abs(target-n.l)>1?[.28,.5,.38,.65,.18,.12].map(span=>[step,span]):[[step,.28]])){
    if(k==="slide"){
     const dir=Math.sign(target-n.l),hops=Math.abs(target-n.l);
     item.path=Array.from({length:hops},(_,i)=>({l:n.l+(i+1)*dir,t:item.t+step+i*span}));
-    item.end=item.t+step+(hops-1)*span+.25;
+    item.end=item.t+step+(hops-1)*span+Math.min(.25,step);
    }else if(timed)item.end=item.t+step;
    try{chartRules(ns,count(),length(),true)}
    catch(e){reason=e.message;continue}
@@ -806,7 +863,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   const ready=getNotes().length>=8&&!playing;
   slides.hidden=auto.hidden=!ready;
   find("details").hidden=!ready;
-  intro.textContent=playing?(tool==="smart"&&count()>1?"For a slide, hold "+keyLabels[0]+", press "+keyLabels[1]+", then quickly lift "+keyLabels[0]+". Hold each for at least 0.24s.":"Tap to the beat. Pause to edit."):!getNotes().length?"Press Play & record. Tap to the beat or hold a key for a long note.":ready?"Tap a note to change it or let Add slides pick the notes for you.":"Tap a note to change it. Record eight notes to unlock automatic tools.";
+  intro.textContent=playing?(tool==="smart"&&count()>1?"For a slide, hold "+keyLabels[0]+", press "+keyLabels[1]+", then quickly lift "+keyLabels[0]+". Hold each for at least 0.12s.":"Tap to the beat. Pause to edit."):!getNotes().length?"Press Play & record. Tap to the beat or hold a key for a long note.":ready?"Tap a note to change it or let Add slides pick the notes for you.":"Tap a note to change it. Record eight notes to unlock Auto arrange.";
   if(ready&&count()<2)intro.textContent="Tap a note to change it, or use Auto arrange to add variety.";
   slides.hidden=!ready||count()<2;
   quick.hidden=playing||!n;
@@ -854,6 +911,24 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   if(!best&&x.audio.readyState)x.audio.currentTime=time;
  };
  x.audio.addEventListener("timeupdate",paint);x.audio.addEventListener("loadedmetadata",paint);
+ fix.onclick=()=>{
+  if(locked()||!x.audio.paused)return;
+  try{
+   const {notes,removed,changed}=repairDraft(pack(),count(),length());
+   if(!removed.length&&!changed){result.textContent="No input conflicts found.";return}
+   const summary=changed+" adjusted · "+removed.length+" removed";
+   const left=notes.filter(n=>n.kind!=="mine").length;
+   const more=left<8?" Add "+(8-left)+" more playable notes before publishing.":"";
+   if(removed.length&&!confirm("Auto-fix will adjust "+changed+" and delete "+removed.length+" conflicting note(s).\n"+removed.slice(0,6).map(n=>(n.kind||"tap")+" · "+keyLabels[n.l]+" at "+n.t.toFixed(3)+"s").join("\n")+(removed.length>6?"\n…":"")+"\nApply changes?"+more)){
+    result.textContent="Cancelled. No notes changed.";return;
+   }
+   remember();selected=null;recent=null;
+   getNotes().splice(0,getNotes().length,...notes);
+   refreshList();feedback("");
+   result.textContent="Auto-fix · "+summary+". Undo to restore."+more;
+   if(x.status&&/Conflicting inputs|Keep to two fingers/.test(x.status.textContent))x.status.textContent=result.textContent;
+  }catch(e){result.textContent="No changes. "+e.message}
+ };
  auto.onclick=()=>{
   if(locked()||!x.audio.paused)return;
   const start=Number(from.value),end=to.value?Number(to.value):length();
@@ -894,7 +969,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  function canLink(a,b,manual=false){
   if(!a||!b||!["slide","hold"].includes(a.kind)||b.kind!=="hold"||(a.path?.length||0)>=32)return false;
   const p=lastPoint(a),gap=b.t-a.end;
-  return Math.abs(p.l-b.l)===1&&a.end-p.t>=.24-1e-8&&b.t-p.t>=.24-1e-8&&b.end-b.t>=.24-1e-8&&
+  return Math.abs(p.l-b.l)===1&&a.end-p.t>=.12-1e-8&&b.t-p.t>=.12-1e-8&&b.end-b.t>=.12-1e-8&&
    gap>=-.18000001&&gap<=(manual?.20:.085)+1e-8;
  }
  function link(a,b,manual=false){
@@ -928,7 +1003,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   const t=at();
   if(tool==="slide"&&slide){
    const prev=slide.path.at(-1)||slide;
-   if(Math.abs(prev.l-l)!==1||t-prev.t<.239999){hint.textContent="Use the next lane, at least 0.24s later.";return}
+   if(Math.abs(prev.l-l)!==1||t-prev.t<.11999999){hint.textContent="Use the next lane, at least 0.12s later.";return}
    slide.path.push({t,l});hint.textContent="Slide · "+slide.path.length+" transfers";return;
   }
   if(getNotes().some(n=>n.l===l&&Math.abs(n.t-t)<.035))return;
@@ -949,7 +1024,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   if(n.kind==="smart"){
    if(cancel||!active()){recent=null;return}
    const id=orderOf.get(n);
-   if(n.end-n.t<.24-1e-8){
+   if(n.end-n.t<.12-1e-8){
     recent=null;delete n.end;delete n.kind;append(n);return;
    }
    n.kind="hold";
@@ -966,7 +1041,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
    if(joined)slideFeedback(joined);
    return;
   }
-  if(cancel||!active()||n.end-(n.path?.at(-1)||n).t<.239999||n.path&&!n.path.length){hint.textContent="Incomplete note discarded. Hold each step at least 0.24s.";return}
+  if(cancel||!active()||n.end-(n.path?.at(-1)||n).t<.11999999||n.path&&!n.path.length){hint.textContent="Incomplete note discarded. Hold each step at least 0.12s.";return}
   append(n);choose(tool);if(n.path)slideFeedback(n);
  }
  const reset=()=>{recent=null;if(pending.size||slide)feedback("Release the final key before pausing to finish recording.");recorded=false;if(pending.size||slide)hint.textContent="Unfinished notes discarded.";pending.clear();slide=null};
@@ -1014,7 +1089,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   const playing=!x.audio.paused;
   showMode();
   if(!legacy)quickEditor(playing);
-  auto.disabled=playing||locked();back.disabled=auto.disabled||!history.length;forward.disabled=auto.disabled||!future.length;if(!legacy)paint();
+  auto.disabled=playing||locked();fix.disabled=auto.disabled||!getNotes().length;back.disabled=auto.disabled||!history.length;forward.disabled=auto.disabled||!future.length;if(!legacy)paint();
   actions.children[0].disabled=playing||locked();
   const latest=getNotes().findLast(n=>originals.has(n));
   const oldSplit=tools.querySelector("[data-recent-split]");if(oldSplit)oldSplit.remove();

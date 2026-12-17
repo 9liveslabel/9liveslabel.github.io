@@ -99,7 +99,7 @@ async function unlock(body){
   try{sessionStorage.setItem(key,data.ticket)}catch{}
   input.value="";msg.textContent="Loading arcade…";
   const game=document.createElement("script");
-  game.src="../assets/9lives-arcade-v1.js?v=battle-parity-1";
+  game.src="../assets/9lives-arcade-v1.js?v=fast-fix-1";
   game.onerror=()=>{button.disabled=false;msg.textContent="Could not load the arcade. Try again."};
   game.onload=()=>{document.documentElement.removeAttribute("data-maintenance");document.getElementById("maintenance").remove();window.dispatchEvent(new Event("resize"))};
   document.querySelector(".arcade-page").hidden=false;document.head.append(game);

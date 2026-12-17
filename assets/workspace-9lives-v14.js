@@ -1,4 +1,4 @@
-import {makeArcadeAdmin} from "./arcade-admin-v1.js?rev=badge-save-1";
+import {makeArcadeAdmin} from "./arcade-admin-v1.js?rev=fast-fix-1";
 import {makePromoAdmin} from "./promo-admin-v10.js";
 import {makeStaffPhoto} from "./staff-photo-v13.js";
 import {makeStats} from "./stats-stage-v3.js?v=roster-1";
