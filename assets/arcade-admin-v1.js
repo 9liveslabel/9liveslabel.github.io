@@ -90,12 +90,13 @@ function PlayerNames(){
   if(pending)return;
   setNotice("");setPending(p.username);
   try{
-   const {data,error}=await getClient().from("arcade_players").update({developer:!p.developer}).eq("username",p.username).select("username,developer").single();
+   const target=!p.developer;
+   const {data,error}=await getClient().rpc("arcade_set_developer_badge",{p_username:p.username,p_enabled:target});
    if(error)throw error;
-   if(data?.developer!==!p.developer)throw Error("Change could not be confirmed.");
+   if(data?.username!==p.username||data.developer!==target)throw Error("Change could not be confirmed.");
    setPlayers(list=>list.map(row=>row.username===p.username?data:row));
    setNotice("@"+p.username+(data.developer?" now has the developer badge.":" no longer has the developer badge."));
-  }catch(e){setNotice(e.message||"Could not save badge.")}finally{setPending("")}
+  }catch(e){setNotice(e.message||"Could not save badge.");window.alert(e.message||"Could not save badge.")}finally{setPending("")}
  }
  const matches=players.filter(p=>p.username.includes(search.trim().toLowerCase().replace(/^@/,"")));
  return h(React.Fragment,null,
