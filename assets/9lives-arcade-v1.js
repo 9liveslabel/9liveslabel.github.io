@@ -53,9 +53,12 @@ const shell=section.querySelector(".na-shell");const topLevelsFooter=document.cr
 function lanePitch(size){return Math.max(96,Math.ceil(76*size+12));}
 const boardWidth=960;
 let boardHeight=0;
-function fitCanvas(){
+function soloHeight(){
  const mobile=window.innerWidth<520;
- const H=duelLive?720:["up","down"].includes(saved.scrollDirection)?(mobile?790:720):(mobile?740:650)+Math.max(0,levels[chosen].keyCount-2)*96+Math.max(0,lanePitch(saved.noteSize/100)-96)*Math.max(1,levels[chosen].keyCount-1)+Math.max(0,saved.noteSize/100-1)*72;
+ return ["up","down"].includes(saved.scrollDirection)?(mobile?790:720):(mobile?740:650)+Math.max(0,levels[chosen].keyCount-2)*96+Math.max(0,lanePitch(saved.noteSize/100)-96)*Math.max(1,levels[chosen].keyCount-1)+Math.max(0,saved.noteSize/100-1)*72;
+}
+function fitCanvas(){
+ const H=duelLive?720:soloHeight();
  const scale=lowLag ? .75 : 1;
  if(boardHeight===H&&canvas.width===boardWidth*scale)return H;
  boardHeight=H;
@@ -1260,7 +1263,7 @@ function award(closest,t,delta,lane,win){
   const evidence=log.heads.get(closest)||[closest,t,t];
   evidence[2]=t;log.events.push(evidence);log.heads.delete(closest);
  }
- let perfect=delta<=win*.40,good=delta<=win*.72,weight=perfect?1:good?.75:.5;run.done[closest]=1;run.resolved++;run.points+=weight;run.combo++;run.bestCombo=Math.max(run.combo,run.bestCombo);run.score+=Math.round(1000*weight*(1+Math.min(2,Math.floor(run.combo/10)*.15)));if(perfect)run.perfect++;judgement={text:perfect?"PERFECT":good?"GREAT":"GOOD",until:t+.55,lane};if(!lowLag&&!duelLive)fx.push({t,lane,perfect});while(run.head<run.done.length&&run.done[run.head])run.head++;}
+ let perfect=delta<=win*.40,good=delta<=win*.72,weight=perfect?1:good?.75:.5;run.done[closest]=1;run.resolved++;run.points+=weight;run.combo++;run.bestCombo=Math.max(run.combo,run.bestCombo);run.score+=Math.round(1000*weight*(1+Math.min(2,Math.floor(run.combo/10)*.15)));if(perfect)run.perfect++;judgement={text:perfect?"PERFECT":good?"GREAT":"GOOD",until:t+.55,lane};if(!lowLag)fx.push({t,lane,perfect});while(run.head<run.done.length&&run.done[run.head])run.head++;}
 function miss(i,t){const log=evidenceLog();if(log){log.events.push([i]);log.heads.delete(i);}run.done[i]=2;run.resolved++;run.miss++;run.combo=0;judgement={text:"MISS",until:t+.55,lane:run.chart.notes[i].l};}
 function pause(){if(mode!=="playing"||!run)return;if(duelLive){void duelForfeit();return;}const t=clamp(now(),run.startOffset,run.chart.duration);run.offset=t;snapshot();stopAudio();mode="paused";refresh();setCard("Stage "+pad(chosen+1),"Paused","Your run is saved. Resume with a short count-in.",[["Resume",()=>start(true),true],["Restart",()=>start(false),false],["Stage select",()=>{run=null;menu();showList();},false]]);draw(t);}
 function end(){if(mode!=="playing"||!run)return;if(duelLive){duelEnd();return;}stopAudio();submitRecord(levels[chosen],run);const indices=collectionIndices(),next=indices[indices.indexOf(chosen)+1],c=run.chart,acc=accuracy(run,c.notes.length),clear=passesRound(run,levels[chosen].pass),grade=rank(acc,clear),key=stateKey(chosen,c),best=saved.best[key];if(!best||clear&&!best.clear||clear===best.clear&&(acc>best.acc||acc===best.acc&&run.score>best.score))saved.best[key]={score:run.score,acc,rank:grade,clear,combo:run.bestCombo};saved.resume=null;save();mode="result";refresh();setCard(clear?"Stage cleared · rank "+grade:"Stage failed",clear?"Level complete.":"Run it back.",clear?"":"Song finished. You need at least 80% final accuracy to clear. Retry whenever you like.",[...(clear&&next!==undefined?[["Next stage",()=>{chosen=next;saved.selected=chosen;saved.selectedId=levels[chosen].rowId??chosen;save();run=null;menu();},true]]:[]),["Retry",()=>start(false),!clear],...(levels[chosen].community?[["Leaderboard",()=>openSocial({level:levels[chosen].rowId.slice(10)}),false]]:[]),["Stage select",()=>{run=null;menu();showList();},false]],[["Accuracy",accuracyText(acc),accuracyInk(acc)],["Perfect",run.perfect+" / "+c.notes.length],["Off-beat",run.offbeat]]);draw(c.duration);}
@@ -1376,24 +1379,17 @@ function drawStreak(x,y,width,height,t,combo){
  ctx.fillText(label,0,size*.68,span);
  ctx.restore();
 }
-function draw(t){
- if(run?.special){
-  const n=run.special.lanes(t);
-  let nextLane=-1;
-  if(mode==="playing")for(const [i,h] of run.special.pending){
-   const p=run.chart.notes[i].path?.[h.step];
-   if(p&&Math.abs(p.t-t)<=SLIDE_WINDOW){nextLane=p.l;break}
-  }
-  keys.forEach((b,i)=>{b.style.opacity=i<n?"1":".22";b.style.outline=i===nextLane?"3px solid white":""});
- }
- if(duelLive&&run){drawDuel(t);return;}
- const l={...levels[chosen],accent:"#ffffff"},c=run?.chart||chart(chosen),active=mode==="playing",H=fitCanvas(),W=boardWidth;
- const size=saved.noteSize/100,vertical=["up","down"].includes(saved.scrollDirection),up=saved.scrollDirection==="up",right=saved.scrollDirection==="right",placement=vertical?saved.verticalPlacement:saved.horizontalPlacement,g=arcadeGeometry(W,H,l.keyCount,size,vertical,placement),f=g.field,look=(l.rowId<2?1.9:l.rowId<4?1.65:1.45)/(l.scrollSpeed||1);
- beginFrame();
+function travelTime(l){
+ const id=l.sourceRow??l.rowId;
+ return (id<2?1.9:id<4?1.65:1.45)/(l.scrollSpeed||1);
+}
+function applyBeat(c,t,active){
  const kick=lowLag?null:pulseAt(c.kicks,t),p=active&&kick?Math.exp(-Math.max(0,kick.delta)*12):0,shake=active&&kick&&saved.motion&&!matchMedia("(prefers-reduced-motion: reduce)").matches?p*Math.sin(kick.delta*24):0;
- ctx.save();if(kick){ctx.translate(shake*5*(kick.i%2?1:-1),shake*4);ctx.scale(1+p*.003,1+p*.003);}
- const acc=run&&(run.resolved||run.offbeat)?accuracy(run,run.resolved):1,progress=clamp(t/c.duration,0,1);
- drawArcadeHud(g.hud,l,c,t,acc,progress);
+ if(kick){ctx.translate(shake*5*(kick.i%2?1:-1),shake*4);ctx.scale(1+p*.003,1+p*.003);}
+}
+function drawField(t,l,c,g,active,remote=false,done=run?.done,firstVisible=0){
+ const f=g.field,vertical=["up","down"].includes(saved.scrollDirection),up=saved.scrollDirection==="up",right=saved.scrollDirection==="right";
+ const size=saved.noteSize/100,look=travelTime(l);
  rr(f.x-3,f.y-3,f.w+6,f.h+6,12,"#050505","#ffffff30");
  ctx.save();ctx.beginPath();ctx.rect(f.x,f.y,f.w,f.h);ctx.clip();
  const inset=vertical?Math.max(58,26*size+20):Math.max(112,30*size+76),hit=vertical?(up?f.y+inset:f.y+f.h-inset):(right?f.x+f.w-inset:f.x+inset);
@@ -1402,7 +1398,7 @@ function draw(t){
  const distance=vertical?f.h-inset:f.w-inset,speed=distance*size/look;
  const coords=(lane,delta)=>vertical?[laneCenter(lane),hit+(up?1:-1)*delta*speed]:[hit+(right?-1:1)*delta*speed,laneCenter(lane)];
  for(let lane=0;lane<l.keyCount;lane++){
-  const center=laneCenter(lane),pressed=keys[lane].classList.contains("na-pressed"),x=vertical?f.x+g.laneW*lane:f.x,y=vertical?f.y:f.y+g.laneH*lane,w=vertical?g.laneW:f.w,h=vertical?f.h:g.laneH;
+  const center=laneCenter(lane),pressed=!remote&&keys[lane].classList.contains("na-pressed"),x=vertical?f.x+g.laneW*lane:f.x,y=vertical?f.y:f.y+g.laneH*lane,w=vertical?g.laneW:f.w,h=vertical?f.h:g.laneH;
   ctx.fillStyle=run?.special&&lane>=run.special.lanes(t)?"#242424":pressed?l.accent+"24":"#030303";ctx.fillRect(x,y,w,h);
   ctx.strokeStyle="#ffffff19";ctx.strokeRect(x+.5,y+.5,w-1,h-1);
   ctx.fillStyle=hitColor;
@@ -1415,17 +1411,18 @@ function draw(t){
  if(run){
   const ns=c.notes;
   const across=vertical?Math.min(128,(g.laneW-16)/size):Math.min(62,(g.laneH-16)/size),depth=42;
-  if(run.special)drawSpecial(t,coords,run.done,vertical,across,depth);else for(let i=Math.max(0,run.head-4);i<ns.length;i++){
+  if(run.special)drawSpecial(t,coords,done,vertical,across,depth,remote);else for(let i=remote?firstVisible:Math.max(0,run.head-4);i<ns.length;i++){
    const n=ns[i],delta=n.t-t;
-   if(delta>look+.12)break;
-   if(run.done[i]||delta<-.25)continue;
+   if(delta>look/size+.15)break;
+   if(done?.[i]||delta<-.25)continue;
    const [x,y]=coords(n.l,delta);
 
    const ink=Math.abs(delta)<.045?hitColor:"#f8f8f8";
    noteGlyph(x,y,vertical?across:depth,vertical?depth:across,ink,"#080808");
-   if(!vertical)text(keyLabels[n.l],x,y,(keyLabels[n.l].length>3?11:15)*size,"#101010","center",900);
+   if(!vertical&&!remote)text(keyLabels[n.l],x,y,(keyLabels[n.l].length>3?11:15)*size,"#101010","center",900);
   }
  }
+ if(remote){ctx.restore();return;}
  fx=fx.filter(a=>t-a.t<.5);for(const e of fx){const q=clamp((t-e.t)/.5,0,1),[x,y]=coords(e.lane,0);ctx.globalAlpha=(1-q)*.85;ctx.strokeStyle=e.perfect?"#fff":l.accent;ctx.lineWidth=2;ctx.beginPath();const rad=(24+q*24)*size;if(saved.noteShape==="circle")ctx.arc(x,y,rad,0,Math.PI*2);else ctx.roundRect(x-rad,y-rad,rad*2,rad*2,8);ctx.stroke();
   if(saved.motion&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
    ctx.fillStyle=l.accent;
@@ -1446,6 +1443,25 @@ function draw(t){
   drawStreak(sx,sy,vertical?f.w:f.w*.41,f.h,t,run.combo);
  }
  ctx.restore();
+}
+function draw(t){
+ if(run?.special){
+  const n=run.special.lanes(t);
+  let nextLane=-1;
+  if(mode==="playing")for(const [i,h] of run.special.pending){
+   const p=run.chart.notes[i].path?.[h.step];
+   if(p&&Math.abs(p.t-t)<=SLIDE_WINDOW){nextLane=p.l;break}
+  }
+  keys.forEach((b,i)=>{b.style.opacity=i<n?"1":".22";b.style.outline=i===nextLane?"3px solid white":""});
+ }
+ if(duelLive&&run){drawDuel(t);return;}
+ const l={...levels[chosen],accent:"#ffffff"},c=run?.chart||chart(chosen),active=mode==="playing",H=fitCanvas(),W=boardWidth;
+ const size=saved.noteSize/100,vertical=["up","down"].includes(saved.scrollDirection),placement=vertical?saved.verticalPlacement:saved.horizontalPlacement,g=arcadeGeometry(W,H,l.keyCount,size,vertical,placement),f=g.field;
+ beginFrame();
+ ctx.save();applyBeat(c,t,active);
+ const acc=run&&(run.resolved||run.offbeat)?accuracy(run,run.resolved):1,progress=clamp(t/c.duration,0,1);
+ drawArcadeHud(g.hud,l,c,t,acc,progress);
+ drawField(t,l,c,g,active);
  if(active&&t<run.startOffset-.55){const n=Math.max(1,Math.ceil(run.startOffset-t));text(n===1?"READY":"GET READY",f.x+f.w/2,f.y+f.h/2,36,"#fff","center",800);}
  ctx.restore();
 }
@@ -1965,7 +1981,7 @@ async function duelReady(m){
  const cfg=window.SHATTER_CONFIG,url=cfg.url+(c.community?"/storage/v1/object/authenticated/arcade-community/":"/storage/v1/object/public/arcade-audio/")+c.object_path;
  const blob=await getArcadeAudio(url,c.community);
  const buffer=await audio.decodeAudioData(await blob.arrayBuffer());if(buffer.duration+.05<c.duration)throw Error("Audio duration mismatch.");
- duelPrepared={id:m.id,chart:{id:"duel:"+m.id,source:"published",notes:c.notes.slice().sort((a,b)=>a.t-b.t||a.l-b.l),kicks:c.kicks,duration:c.duration,beat:.5,music:[]},buffer,keys:c.keys,speed:c.speed||1,community:c.community,levelKey:m.level_key,title:m.title};
+ duelPrepared={id:m.id,chart:{id:"duel:"+m.id,source:"published",notes:c.notes.slice().sort((a,b)=>a.t-b.t||a.l-b.l),kicks:c.kicks,duration:c.duration,beat:.5,music:[]},buffer,keys:c.keys,speed:Number.isFinite(Number(c.speed))&&Number(c.speed)>0?clamp(Number(c.speed),.75,2.5):1,community:c.community,levelKey:m.level_key,title:m.title};
  const ready=await duelRequest("ready",{id:m.id,protocol:2});duelError="";await handleDuel(ready.match);
  }catch(e){duelPrepared=null;duelError=e.message||"Could not prepare the battle.";}finally{duelBusy=false;renderDuelLobby(true);}
 }
@@ -1987,7 +2003,7 @@ async function launchDuel(m){
  if(delay<-.9||!Number.isFinite(delay)){duelError="The shared start was missed. Forfeit and challenge again.";duelPrepared=null;renderDuelLobby(true);return;}
  if(!audio||audio.state!=="running"){duelError="Audio is suspended. Reopen the match and try again.";duelPrepared=null;renderDuelLobby(true);return;}
  const previous=chosen,index=levels.length;
- levels.push({rowId:"duel:"+m.id,removed:true,community:false,title:prepared.title,keyCount:prepared.keys,scrollSpeed:prepared.speed,win:.065,pass:.8,accent:"#dcdcdc",song:""});
+ levels.push({rowId:"duel:"+m.id,sourceRow:prepared.levelKey?.startsWith("official:")?Number(prepared.levelKey.slice(9)):prepared.levelKey,removed:true,community:false,title:prepared.title,keyCount:prepared.keys,scrollSpeed:prepared.speed,win:.065,pass:.8,accent:"#dcdcdc",song:""});
  published.set(index,{name:prepared.title,buffer:prepared.buffer,chart:prepared.chart});
  chosen=index;duelLive={id:m.id,index,previous,win:.065,lastOk:Date.now(),graded:!!m.graded,events:[],acked:0,heads:new Map()};shell.classList.add("na-duel-live");const c=prepared.chart;
  run={chart:c,done:Array(c.notes.length).fill(0),offset:0,score:0,combo:0,bestCombo:0,offbeat:0,points:0,resolved:0,perfect:0,miss:0,head:0,lastSave:0,startOffset:0};fx=[];judgement={text:"",until:0,lane:0};mode="playing";el.overlay.hidden=true;refresh();fitOnScreen();
@@ -2030,13 +2046,13 @@ function drawDuel(t){
  beginFrame();
 
  const teamMode=m?.format>=3,count=teamMode?m.format:2,gap=12,pad=12;
- const dir=saved.scrollDirection,vertical=dir==="up"||dir==="down",fromEnd=dir==="down"||dir==="right";
- const size=saved.noteSize/100,look=1.55/(l.scrollSpeed||1);
+ const vertical=["up","down"].includes(saved.scrollDirection);
  const mobile=window.innerWidth<680,rail=174;
  const fieldW=mobile?W-24:W-2*(rail+24),top=mobile?166:100,fieldH=H-top-38,x=(W-fieldW)/2;
- const pitch=(vertical?fieldW:fieldH)/l.keyCount;
- const across=Math.min(vertical?136:68,(pitch-6)/size),depth=Math.min(50,across);
- const inset=34+depth*size/2,speed=((vertical?fieldH:fieldW)-inset)/look;
+ // Scale the entire time axis together, including hit targets and ribbons.
+ const zoom=vertical?fieldH/(soloHeight()-36):fieldW/(W-36);
+ const field={x:0,y:0,w:fieldW/zoom,h:fieldH/zoom};
+ const geometry={field,laneW:field.w/l.keyCount,laneH:field.h/l.keyCount};
  const localAcc=run.resolved||run.offbeat?accuracy(run,run.resolved):1,other=m?.other_state||{},otherAcc=other.resolved===0&&Number(other.accuracy)===0?1:Number(other.accuracy??1),progress=clamp(t/c.duration,0,1);
  let firstVisible=0,limit=c.notes.length;
  while(firstVisible<limit){
@@ -2050,30 +2066,10 @@ function drawDuel(t){
   text(name.slice(0,n)+(n<name.length?"…":""),x,y,size,color,"left",800);
  };
  const board=(remote,done,color)=>{
-  rr(x,top,fieldW,fieldH,12,"#171717","#ffffff2a");
-  ctx.save();ctx.beginPath();ctx.rect(x,top,fieldW,fieldH);ctx.clip();
-  const start=vertical?top:x,length=vertical?fieldH:fieldW;
-  const hit=start+(fromEnd?length-inset:inset),label=start+(fromEnd?length-16:16);
-  const center=i=>(vertical?x:top)+pitch*(i+.5);
-  const coords=(lane,d)=>{
-   const pos=hit+(fromEnd?-1:1)*d*speed;
-   return vertical?[center(lane),pos]:[pos,center(lane)];
-  };
-  for(let i=0;i<l.keyCount;i++){
-   const lane=vertical?[x+i*pitch,top,pitch,fieldH]:[x,top+i*pitch,fieldW,pitch];
-   ctx.fillStyle=run.special&&i>=run.special.lanes(t)?"#242424":!remote&&keys[i].classList.contains("na-pressed")?color+"26":"#040404";
-   ctx.fillRect(...lane);ctx.strokeStyle="#ffffff17";ctx.strokeRect(...lane);
-   noteGlyph(...coords(i,0),vertical?across:depth,vertical?depth:across,color+"15",color);
-  }
-  ctx.fillStyle=color;
-  if(vertical)ctx.fillRect(x,hit-1,fieldW,2);else ctx.fillRect(hit-1,top,2,fieldH);
-  // Keep the solo 42:50 note-to-receiver ratio even when the lane caps the size.
-  const w=across*.84,h=depth*.84;
-  if(run.special)drawSpecial(t,coords,done,vertical,w,h,remote);else for(let i=firstVisible;i<c.notes.length;i++){
-   const n=c.notes[i],d=n.t-t;if(d>look+.15)break;if(d<-.18||done?.[i])continue;
-   noteGlyph(...coords(n.l,d),vertical?w:h,vertical?h:w,Math.abs(d)<.045?color:"#f8f8f8","#080808");
-  }
-  if(!remote)for(let i=0;i<l.keyCount;i++)text(keyLabels[i],vertical?center(i):label,vertical?label:center(i),15,"#fff","center",800);
+  ctx.save();
+  ctx.translate(x,top);ctx.scale(zoom,zoom);
+  if(!remote)applyBeat(c,t,true);
+  drawField(t,{...l,accent:color},c,geometry,!remote,remote,done,firstVisible);
   ctx.restore();
  };
  // The same full-size camera is used for all previews. Only their output is scaled.
@@ -2087,7 +2083,7 @@ function drawDuel(t){
  ctx.save();ctx.font="800 "+(mobile?40:32)+"px Arial, sans-serif";
  ctx.fillStyle=accuracyInk(localAcc);ctx.textAlign="right";ctx.textBaseline="middle";
  ctx.fillText((100*localAcc).toFixed(2)+"%",x+fieldW-16,50,fieldW*.32);ctx.restore();
- if(t>=0)drawStreak(W/2,41,fieldW*.32,122,t,run.combo);
+ if(t>=0)text(Math.floor(t)+" / "+Math.round(c.duration)+"s",W/2,50,mobile?25:18,"#bbb","center",800);
  board(false,run.done,"#ffffff");
  peers.forEach((player,i)=>{
   const state=player.state||{},acc=Number(player.final??(state.resolved?state.accuracy:state.forfeited?0:1)??1);
@@ -2102,7 +2098,7 @@ function drawDuel(t){
   if(mobile)return;
   ctx.save();
   ctx.translate(left,y+90);ctx.scale(w/fieldW,w/fieldW);ctx.translate(-x,-top);
-  board(true,state.done,ally?"#ddd":"#ccc");
+  board(true,state.done,ally?"#dddddd":"#cccccc");
   ctx.fillStyle="rgba(0,0,0,.55)";ctx.fillRect(x,top,fieldW,fieldH);
   ctx.restore();
  });
@@ -2110,7 +2106,7 @@ function drawDuel(t){
   const cx=W-pad-rail/2;
   text("VS",cx,H/2-34,26,"#bbb","center",800);
   text(localAcc>otherAcc?"YOU LEAD":localAcc<otherAcc?"RIVAL LEADS":"TIED",cx,H/2+2,16,"#fff","center",800);
-  text(Math.max(0,Math.floor(t))+" / "+Math.round(c.duration)+"s",cx,H/2+36,15,"#bbb","center",700);
+
  }
  rr(pad,H-22,W-pad*2,7,3,"#383838");rr(pad,H-22,(W-pad*2)*progress,7,3,"#ffffff");
  if(t<-.55){rr(W/2-72,H/2-36,144,72,12,"#171717ee","#ffffff24");text(Math.max(1,Math.ceil(-t)),W/2,H/2,44,"#fff","center",800);}
