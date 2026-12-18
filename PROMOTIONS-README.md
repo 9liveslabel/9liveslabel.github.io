@@ -1,7 +1,17 @@
-# Promotions update
+# 9lives promotions
 
-This package is based on the supplied Navigation Fixes ZIP. Upload its contents to the existing GitHub Pages repository, preserving existing repository-only files (especially CNAME). Do not delete old files or change DNS. The required additive database migration has been applied to the configured Supabase project.
+Open **Workspace → Promotions**, choose a campaign and select **+ Add video**. Paste a public video link, choose the platform and set **Delivery status** to **Published**. Select **Save video**. Share the existing report link or choose **Generate shareable link**.
 
-Open the existing master admin workspace, choose Promotions, create a campaign, add videos, enter actual statistics, then generate and copy the report link. The link uses `/promo/#` followed by a 256-bit random token; keep the entire link including the fragment. No account is required for viewing. Only published videos and explicitly selected report fields are returned. Disable or regenerate a link to revoke access on subsequent requests; already viewed or copied data cannot be recalled. Statistics are entered manually; reports recheck every minute while visible. Cover uploads use the existing public artwork bucket; do not upload confidential images. Currency defaults to USD and may be changed before priced videos exist. Budget warnings are administrator UI confirmations, not a payment processor. No paid API is needed.
+## Budget
 
-The existing site files are unchanged except for the small admin navigation/component integration in `assets/workspace-nav-v6.js`. New files are isolated. JavaScript syntax and backend projection/revocation/anonymous table permissions were checked; full interactive browser login and production deployment have not been tested.
+Everyone with the report link can view the amount paid and the campaign budget in the selected currency. For example, a CAD campaign with a $40 budget and two $5 payments shows **$10 / $40 CAD**. The calculation includes all campaign videos marked **Paid**, even before publication. Refunded, unpaid and free work contribute nothing to paid spending. The admin commitment total also accounts for outstanding orders.
+
+The report lists published videos only. Individual prices, payment states, notes and private creator data stay out of the report. Anyone with the entire link can open it without an account. Disable or regenerate a link to revoke future access. Cover uploads use the public artwork bucket.
+
+## View tracking
+
+New videos default to **Automatic**. For published videos, the scheduled worker checks public TikTok posts via [TikWM](https://www.tikwm.com/) and YouTube videos and Shorts via [Return YouTube Dislike](https://returnyoutubedislike.com/). It sends just the public video ID or normalized TikTok share link. These providers can cache results. A successful check records the time and updates the view count if it changed. The report sums published views and refreshes once a minute while visible.
+
+The first check normally takes a few minutes, with subsequent checks about hourly. Timeouts, missing counts and mismatched video IDs keep the last saved count and trigger a retry. For unavailable links or other platforms, select **Edit / update stats → View tracking → Manual** and save a count. Likes, comments and shares remain manual. Changing the link or switching to Manual cancels the previous tracking job.
+
+The Supabase migration `promo_report_paid_budget_and_scheduled_view_counts` configures the report, the admin-only status table and the scheduled worker. The `nine-promo-view-refresh` job processes queued responses and starts due requests every minute. Only changes to video records trigger view history snapshots. Report viewers do not trigger external lookups.

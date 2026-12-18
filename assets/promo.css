@@ -40,3 +40,32 @@ html body .workspace .sm-promo .sm-promo-campaign>div{min-width:0}
 html body .workspace .sm-promo .sm-promo-campaign>div:last-of-type{overflow-wrap:anywhere}
 html body .workspace .sm-promo .sm-promo-actions> :is(input,select,button,a){min-width:0;max-width:100%}
 @media(max-width:600px){html body .workspace .sm-promo .sm-promo-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}html body .workspace .sm-promo .sm-promo-metric{padding:12px;gap:8px}html body .workspace .sm-promo .sm-promo-metric small{font-size:11px}html body .workspace .sm-promo .sm-promo-metric strong{font-size:clamp(14px,12cqi,23px)}}
+
+/* The report exposes the campaign total only. */
+#promo-report .sm-promo-budget {
+  display:grid; grid-template-columns:1fr auto; gap:16px 24px;
+  align-items:center; min-width:0; padding:0 0 4px;
+}
+#promo-report .sm-promo-budget h2 {font-size:clamp(19px,2vw,26px);margin:0 0 5px}
+#promo-report .sm-promo-budget-amount {display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;justify-content:flex-end}
+#promo-report .sm-promo-budget-amount strong {
+  color:white;font:700 clamp(24px,3.1vw,42px)/1.12 var(--code);
+  font-variant-numeric:tabular-nums;letter-spacing:-.035em;overflow-wrap:anywhere
+}
+#promo-report .sm-promo-budget-amount small {font-weight:600;letter-spacing:.08em}
+#promo-report .sm-promo-paid-progress {
+  grid-column:1/-1;appearance:none;display:block;height:8px;border:0;border-radius:8px;
+  background:#333;overflow:hidden;color:#fff
+}
+#promo-report .sm-promo-paid-progress::-webkit-progress-bar {background:#333}
+#promo-report .sm-promo-paid-progress::-webkit-progress-value {background:white;border-radius:8px}
+#promo-report .sm-promo-paid-progress::-moz-progress-bar {background:white;border-radius:8px}
+#promo-report .sm-promo-provider {color:inherit;text-underline-offset:3px}
+#promo-report .sm-promo-video-main .sm-promo-btn {justify-self:start}
+@media(max-width:620px){
+  #promo-report .sm-promo-budget {grid-template-columns:minmax(0,1fr);gap:10px}
+  #promo-report .sm-promo-budget-head {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px}
+  #promo-report .sm-promo-budget h2 {margin:0}
+  #promo-report .sm-promo-budget-amount {justify-content:flex-start}
+  #promo-report .sm-promo-budget-amount strong {font-size:clamp(23px,7vw,32px)}
+}
