@@ -6,7 +6,6 @@ html body #root .nine-public :is(.reading,.lead,.cards,.detail,.filter,.fine,.me
 html body #root .nine-public :is(.reading,.wrap.section,.detail) :is(.textlink,.back,.muted,.meta,.lead,.fine,.eyebrow){color:#ccc}
 html body #root .nine-public .reading a{color:white;text-underline-offset:4px}
 html body #root .nine-public :is(.reading,.wrap.section) h1{line-height:1!important;overflow-wrap:anywhere}
-html body #root .nine-public .cards :is(.sleeve,img){filter:grayscale(1)}
 html body #root .nine-public .cards a{color:var(--nine-paper)}
 html body #root .nine-public .filter :is(input,select){background:#111;color:white;border:1px solid #555;border-radius:10px}
 html body #root>p:has(#home){margin:0;min-height:100vh;background:black;color:#fff;padding:12vh 6vw;font:800 clamp(26px,4vw,70px)/1.12 var(--wide)}
@@ -76,7 +75,7 @@ body #promo-report .sm-promo-metric:first-child small{color:#333}
 html body #promo-report .sm-promo-metric strong{font-family:var(--wide)!important;font-size:clamp(13px,11cqw,27px);letter-spacing:-.025em;line-height:1.2;color:inherit}
 body #promo-report :is(.sm-promo-status,.sm-promo-btn){background:white;color:black;border-radius:40px;border-color:white;font-weight:600}
 body #promo-report .sm-promo-btn:hover{background:black;color:white}
-body #promo-report :is(img,.sm-promo-chart svg){filter:grayscale(1)}
+body #promo-report :is(.sm-promo-thumb,.sm-promo-chart svg){filter:grayscale(1)}
 body #promo-report .sm-promo-chart svg{color:white}
 body #promo-report .sm-promo-best{color:white}
 @media(max-width:640px){
