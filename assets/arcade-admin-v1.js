@@ -423,6 +423,16 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const [buttons,hint,actions,timeline]=tools.children;
  if(!document.querySelector("#nl-admin-css")){
   const css=document.createElement("style");css.id="nl-admin-css";css.textContent=`
+  #nl-admin .nl-smart:not([hidden]){display:grid;gap:8px;margin:10px 0 6px;padding:11px;border:1px solid #3c3c3c;border-radius:13px;background:#101010;color:#fff;font:14px/1.3 system-ui,sans-serif}
+  #nl-admin .nl-smart header{position:static;display:flex;align-items:center;justify-content:space-between;gap:6px;background:none;padding:0;border:0}
+  #nl-admin .nl-smart header span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;color:#ddd;letter-spacing:normal}
+  #nl-admin .nl-smart div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #nl-admin .nl-smart button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:5px 2px!important;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;flex-wrap:wrap;border-radius:9px;font:600 13px/1.25 system-ui,sans-serif!important}
+  #nl-admin .nl-smart kbd{padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:600 11px/1.1 system-ui,sans-serif;opacity:.78}
+  #nl-admin .nl-smart button[aria-pressed=true]{background:#fff!important;color:#080808!important;border-color:white}
+  #nl-admin .nl-smart small{font:400 13px/1.35 system-ui,sans-serif;color:#ccc;min-height:2.7em}
+  @media(max-width:480px){#nl-admin .nl-smart button{flex-direction:column;gap:3px;font-size:12px!important}}
+  @media(pointer:coarse) and (hover:none){#nl-admin .nl-smart kbd{display:none}}
   .nl-studio .nl-quick:not([hidden]){display:grid;gap:4px;margin:10px 0;padding:9px;border:1px solid #404040;border-radius:12px;background:#101010;color:#eee;font-size:14px}
   .nl-studio .nl-quick .nl-line{align-items:center;margin:1px 0}
   .nl-studio .nl-quick .nl-kinds button{flex:1 0 68px}
@@ -490,9 +500,74 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  }
  x.list.classList.add("nl-list");
  const button=(parent,label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;parent.append(b);return b};
+ // A tap arms just the next lane. A held shortcut applies until it is released.
+ const laneFor=adminLane;
+ const specials=[
+  ["release","↑ Release","Hold a lane for at least 0.12s. Lift on the beat."],
+  ["mine","× Mine","Tap a lane to place a mine. Players must avoid it."],
+  ["hidden","? Hidden","Tap a lane. The note fades before the hit line."]
+ ];
+ const smartBar=document.createElement("section");
+ smartBar.className="nl-smart";
+ smartBar.setAttribute("aria-label","Smart recording");
+ smartBar.innerHTML='<header><strong>Smart</strong><span role="status"></span></header><div></div><small></small>';
+ x.pads.before(smartBar);
+ const readout=smartBar.querySelector("span"),tip=smartBar.querySelector("small");
+ const shortcuts=new Map();
+ let armed=null,source=null,used=false,last="";
+ function showSmart(){
+  smartBar.hidden=legacy||tool!=="smart";
+  if(smartBar.hidden)return;
+  const item=specials.find(([kind])=>kind===armed);
+  for(const b of smartBar.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.special===armed));
+  readout.textContent=item?(used?"Repeat · ":"Next · ")+item[1]:last;
+  tip.textContent=item?item[2]:"Tap a type, then a lane. Hold the button or key to repeat.";
+ }
+ function clearSpecial(message=""){
+  armed=source=null;used=false;last=message;showSmart();
+ }
+ function arm(kind,id){
+  if(locked()||legacy||tool!=="smart")return;
+  if(armed===kind){clearSpecial();return}
+  armed=kind;source=id;used=false;last="";showSmart();
+ }
+ function finishSpecial(id,cancel=false){
+  if(id!==source)return;
+  source=null;
+  if(cancel||used)clearSpecial(cancel?"":last);
+ }
+ function takeKind(){
+  if(tool!=="smart"||!armed)return tool;
+  const kind=armed;
+  if(source===null)clearSpecial();
+  else{used=true;showSmart()}
+  return kind;
+ }
+ function reportSpecial(kind,l){
+  last=specials.find(([k])=>k===kind)[1]+" · "+keyLabels[l];
+  showSmart();
+ }
+ for(const [i,[kind,label,helpText]] of specials.entries()){
+  // Keep the other two defaults stable when a player binds a shortcut to a lane.
+  const letter=("QWE"[i]+"ZXCVB").split("").find(c=>laneFor("Key"+c)<0&&!shortcuts.has("Key"+c));
+  shortcuts.set("Key"+letter,kind);
+  const b=button(smartBar.querySelector("div"),label,e=>{if(!e.detail)arm(kind,null)});
+  b.dataset.special=kind;b.title=helpText;
+  b.setAttribute("aria-keyshortcuts",letter);
+  const cap=document.createElement("kbd");cap.textContent=letter;cap.setAttribute("aria-hidden","true");b.append(cap);
+  b.onpointerdown=e=>{
+   if(e.button!==0)return;
+   e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}
+   arm(kind,e.pointerId);
+  };
+  b.onpointerup=e=>finishSpecial(e.pointerId);
+  b.onpointercancel=b.onlostpointercapture=e=>finishSpecial(e.pointerId,true);
+ }
  const choose=k=>{
   if(pending.size||slide||legacy&&k!=="tap")return;
-  if(tool!==k)recent=null;tool=k;hint.hidden=k==="smart";hint.textContent=(k==="smart"?"Tap for a single note. Hold for 0.12s or more to record a hold.":hints[typeNames.indexOf(k)])+"  ·  Keys 1–7 switch tools.";
+  if(tool!==k)recent=null;
+  tool=k;clearSpecial();
+  hint.hidden=k==="smart";hint.textContent=k==="smart"?"":hints[typeNames.indexOf(k)]+"  ·  Keys 1–7 switch tools.";
   [...buttons.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(k===b.dataset.mode)));
  };
  typeNames.forEach(k=>button(buttons,k[0].toUpperCase()+k.slice(1),()=>choose(k)));
@@ -523,9 +598,17 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  <ol>
  <li>Choose an MP3 or WAV you can share, 8–240 seconds long. Name the level and choose 1–4 keys.</li>
  <li>Press <b>Play &amp; record</b>. Tap for a beat. In the modern editor, hold for a long note, or switch to the next key just before lifting the first to make a slide.</li>
+ <li>In <b>Smart</b>, tap a type above the pads or press its shortcut, then play a lane. Hold the button or shortcut to repeat. Tap the selected type again to cancel.</li>
  <li>Pause and tap a note on the timeline. Under <b>Slide to</b>, choose the key you want to end on. The editor adds the arrows and timing for you.</li>
  <li>${x.host?"Choose the difficulty and press <b>Save &amp; publish</b>.":x.save?"Press <b>Save changes</b>. Changing notes resets the rating and starts fresh scores.":"Confirm your audio rights, press <b>Publish community song</b> and complete verification."}</li>
  </ol>
+ <h3>Special notes in Smart</h3>
+ <dl>
+ <dt>↑ Release</dt><dd>Hold a lane for at least 0.12s, then lift on the beat. Players must time both ends.</dd>
+ <dt>× Mine</dt><dd>Tap the lane players must avoid on that beat.</dd>
+ <dt>? Hidden</dt><dd>Tap on the beat. The note fades before the line, so players hit it from memory.</dd>
+ </dl>
+ <p>The lane press sets the time. Each note keeps its type until you let go. Your lane bindings take priority over the shortcuts shown above the pads.</p>
  <p>Want to skip editing? Record eight notes, then choose <b>Add slides</b>. Use <b>Undo</b> to go back.</p>
  <details><summary>Notes &amp; controls</summary>
  <p>Open Recording tools or press 1–7 while recording. Your assigned lane keys take priority.</p>
@@ -606,7 +689,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  find("[data-all]").onclick=setRange;
  rate.onchange=()=>{x.audio.playbackRate=Number(rate.value);rate.blur()};
  from.oninput=to.oninput=()=>paint();
- const clearHistory=()=>{feedback("");history.length=future.length=0;result.textContent="";setRange()};
+ const clearHistory=()=>{clearSpecial();feedback("");history.length=future.length=0;result.textContent="";setRange()};
  function paint(){
   if(legacy)return;
   const width=bar.width=Math.max(480,Math.round(bar.clientWidth*2)),c=bar.getContext("2d"),len=length(),X=t=>t/len*width;
@@ -629,7 +712,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  }
  // Default to recording the rhythm. Detailed controls stay available on demand.
  const advanced=document.createElement("details"),manual=document.createElement("details");
- advanced.innerHTML="<summary>Recording tools &amp; speed changes</summary>";
+ advanced.innerHTML="<summary>Recording tools, speed &amp; active lanes</summary>";
  manual.innerHTML="<summary>Edit exact times and keys</summary>";
  advanced.append(buttons,actions,timeline);
  tools.append(hint,advanced);
@@ -637,7 +720,12 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const notice=document.createElement("p");
  notice.setAttribute("role","status");notice.hidden=true;tools.append(notice);
  function feedback(message){notice.textContent=message;notice.hidden=!message}
- function slideFeedback(n){feedback("Slide recorded · "+[n,...n.path].map(p=>keyLabels[p.l]).join(" → "))}
+ function slideFeedback(n){
+  const path=[n,...n.path].map(p=>keyLabels[p.l]).join(" → ");
+  feedback("Slide recorded · "+path);
+  // Keep the pads still while playing. Show the full path and split action on pause.
+  if(tool==="smart"&&!x.audio.paused){notice.hidden=true;last="Slide · "+path;showSmart()}
+ }
  const intro=document.createElement("p");
  intro.className="nl-intro";bar.before(intro);
  const quick=document.createElement("section");quick.className="nl-quick";bar.after(quick);
@@ -697,7 +785,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   const ready=getNotes().length>=8&&!playing;
   slides.hidden=auto.hidden=!ready;
   find("details").hidden=!ready;
-  intro.textContent=playing?(tool==="smart"&&count()>1?"For a slide, hold "+keyLabels[0]+", press "+keyLabels[1]+", then quickly lift "+keyLabels[0]+". Hold each for at least 0.12s.":"Tap to the beat. Pause to edit."):!getNotes().length?"Press Play & record. Tap to the beat or hold a key for a long note.":ready?"Tap a note to change it or let Add slides pick the notes for you.":"Tap a note to change it. Record eight notes to unlock Auto arrange.";
+  intro.textContent=playing?(tool==="smart"&&count()>1?"For a slide, hold "+keyLabels[0]+", press "+keyLabels[1]+", then quickly lift "+keyLabels[0]+". Hold each for at least 0.12s.":"Tap to the beat. Pause to edit."):!getNotes().length?"Press Play & record. Tap for a beat or hold for a long note. Add releases, mines and hidden notes above the pads.":ready?"Tap a note to change it or let Add slides pick the notes for you.":"Tap a note to change it. Record eight notes to unlock Auto arrange.";
   if(ready&&count()<2)intro.textContent="Tap a note to change it, or use Auto arrange to add variety.";
   slides.hidden=!ready||count()<2;
   quick.hidden=playing||!n;
@@ -792,9 +880,9 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  };
  const active=()=>!locked()&&!x.audio.paused&&!x.audio.ended;
  let recorded=false;const append=n=>{
-  if(getNotes().length>=3000)return;
+  if(getNotes().length>=3000){clearSpecial("3,000 note limit");return false}
   if(x.audio.paused)remember();else if(!recorded){remember();recorded=true}
-  getNotes().push(n);refreshList();
+  getNotes().push(n);refreshList();return true;
  };
  // Only link consecutive gestures in the same Smart recording pass.
  let sequence=0;
@@ -832,23 +920,29 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  function press(l){
   if(!active()||l<0||l>=count())return;
   feedback("");
-  sequence++;
-  if(tool!=="smart")recent=null;
   const t=at();
   if(tool==="slide"&&slide){
    const prev=slide.path.at(-1)||slide;
    if(Math.abs(prev.l-l)!==1||t-prev.t<.11999999){hint.textContent="Use the next lane, at least 0.12s later.";return}
    slide.path.push({t,l});hint.textContent="Slide · "+slide.path.length+" transfers";return;
   }
-  if(getNotes().some(n=>n.l===l&&Math.abs(n.t-t)<.035))return;
-  const n={t,l};
-  if(tool==="slide"){if(count()<2){hint.textContent="Select at least two keys.";return}slide={t,l,kind:tool,path:[]}}
-  else if(tool==="hold"||tool==="release"||tool==="smart"){
-   n.kind=tool;orderOf.set(n,sequence);
+  if(getNotes().length>=3000){clearSpecial("3,000 note limit");return}
+  if(pending.has(l)||getNotes().some(n=>n.l===l&&Math.abs(n.t-t)<.035))return;
+  sequence++;
+  const kind=takeKind(),n={t,l};
+  if(kind!=="smart")recent=null;
+  else if(last){last="";showSmart()}
+  if(kind==="slide"){if(count()<2){hint.textContent="Select at least two keys.";return}slide={t,l,kind,path:[]}}
+  else if(kind==="hold"||kind==="release"||kind==="smart"){
+   n.kind=kind;orderOf.set(n,sequence);
+   if(tool==="smart"&&kind==="release"){last="Lift "+keyLabels[l]+" on the beat";showSmart()}
    if(pending.size>=2){for(const p of pending.values())ambiguous.add(p);ambiguous.add(n)}
    pending.set(l,n);
   }
-  else{if(tool!=="tap")n.kind=tool;append(n)}
+  else{
+   if(kind!=="tap")n.kind=kind;
+   if(append(n)&&tool==="smart")reportSpecial(kind,l);
+  }
  }
  function lift(l,cancel=false){
   const n=slide&&(slide.path.at(-1)||slide).l===l?slide:pending.get(l);
@@ -875,20 +969,28 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
    if(joined)slideFeedback(joined);
    return;
   }
-  if(cancel||!active()||n.end-(n.path?.at(-1)||n).t<.11999999||n.path&&!n.path.length){hint.textContent="Incomplete note discarded. Hold each step at least 0.12s.";return}
+  if(cancel||!active()||n.end-(n.path?.at(-1)||n).t<.11999999||n.path&&!n.path.length){
+   if(tool==="smart"){last=cancel?"Cancelled":"Hold for at least 0.12s";showSmart()}
+   else hint.textContent="Incomplete note discarded. Hold each step at least 0.12s.";
+   return;
+  }
+  if(tool==="smart"){if(append(n))reportSpecial(n.kind,l);return}
   append(n);choose(tool);if(n.path)slideFeedback(n);
  }
- const reset=()=>{recent=null;if(pending.size||slide)feedback("Release the final key before pausing to finish recording.");recorded=false;if(pending.size||slide)hint.textContent="Unfinished notes discarded.";pending.clear();slide=null};
+ const reset=()=>{clearSpecial();recent=null;if(pending.size||slide)feedback("Release the final key before pausing to finish recording.");recorded=false;if(pending.size||slide)hint.textContent="Unfinished notes discarded.";pending.clear();slide=null};
  const key=e=>{
-  if(!active()||e.repeat||e.metaKey||e.altKey||e.ctrlKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
-  const l=adminLane(e.code);
+  if(!active()||e.repeat||e.isComposing||e.metaKey||e.altKey||e.ctrlKey||e.target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  const l=laneFor(e.code);
+  if(tool==="smart"&&l<0&&shortcuts.has(e.code)){e.preventDefault();arm(shortcuts.get(e.code),e.code);return}
   if(!legacy&&/^Digit[1-7]$/.test(e.code)&&(l<0||l>=count())){e.preventDefault();choose(buttons.children[Number(e.code.slice(-1))-1].dataset.mode);return}
   if(l>=0&&l<count()){e.preventDefault();press(l)}
  };
- const up=e=>lift(adminLane(e.code));
+ const up=e=>{finishSpecial(e.code);lift(laneFor(e.code))};
  window.addEventListener("keydown",key);window.addEventListener("keyup",up);window.addEventListener("blur",reset);
  x.audio.addEventListener("pause",reset);x.audio.addEventListener("seeking",reset);
  function pads(){
+  // Refreshing another lane must not detach a pad holding pointer capture.
+  if(x.pads.childElementCount===count())return;
   x.pads.replaceChildren();
   for(let i=0;i<count();i++){
    const b=button(x.pads,keyLabels[i],()=>{});
@@ -898,13 +1000,17 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  }
  actions.children[0].onclick=()=>{
   if(locked()||!x.audio.paused)return;
-  const n={t:at(),l:0};if(!editType(n,tool==="smart"?"tap":tool))return;
+  const kind=takeKind(),n={t:at(),l:0};if(!editType(n,kind==="smart"?"tap":kind))return;
   const order=getNotes().filter(a=>a.t<n.t||a.t===n.t&&a.l===0).length,page=Math.floor(order/30);
   manual.open=true;append(n);index=page;refreshList();x.list.querySelectorAll(".nl-entry")[order%30]?.scrollIntoView({block:"nearest"});
  };
  ["speed","lanes"].forEach((type,i)=>actions.children[i+1].onclick=()=>{
   if(locked()||events.length>=128)return;
-  remember();events.push({type,t:at(),value:type==="lanes"?count():1});hint.textContent=(type==="lanes"?"Lane count":"Speed")+" marker added at "+at()+"s. Pause to edit.";refreshList();
+  const t=at(),label=type==="lanes"?"Lane count":"Speed";
+  remember();events.push({type,t,value:type==="lanes"?count():1});
+  if(tool==="smart"){last=label+" marker · "+t.toFixed(2)+"s";showSmart()}
+  else hint.textContent=label+" marker added at "+t+"s. Pause to edit.";
+  refreshList();
  });
  function line(parent){const row=document.createElement("section");row.className="nl-line";parent.append(row);return row}
  function field(parent,title,value,change,options){
@@ -930,7 +1036,10 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   if(!playing&&latest&&notice.textContent.startsWith("Slide recorded")){
    const action=button(notice,"Split slide",()=>split(latest));action.dataset.recentSplit="";action.style.marginLeft="8px";
   }
-  if(playing){x.list.replaceChildren();timeline.replaceChildren();return}
+  if(playing){
+   if(tool==="smart"&&notice.textContent.startsWith("Slide recorded"))notice.hidden=true;
+   x.list.replaceChildren();timeline.replaceChildren();return;
+  }
   timeline.replaceChildren();x.list.replaceChildren();
   if(!legacy)for(const e of events.slice().sort((a,b)=>a.t-b.t)){
    const row=line(timeline);
