@@ -423,16 +423,21 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const [buttons,hint,actions,timeline]=tools.children;
  if(!document.querySelector("#nl-admin-css")){
   const css=document.createElement("style");css.id="nl-admin-css";css.textContent=`
-  #nl-admin .nl-smart:not([hidden]){display:grid;gap:8px;margin:10px 0 6px;padding:11px;border:1px solid #3c3c3c;border-radius:13px;background:#101010;color:#fff;font:14px/1.3 system-ui,sans-serif}
+  #nl-admin .nl-smart:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:10px 0 6px;padding:11px;border:1px solid #3c3c3c;border-radius:13px;background:#101010;color:#fff;font:14px/1.3 system-ui,sans-serif}
   #nl-admin .nl-smart header{position:static;display:flex;align-items:center;justify-content:space-between;gap:6px;background:none;padding:0;border:0}
-  #nl-admin .nl-smart header span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;color:#ddd;letter-spacing:normal}
+  #nl-admin .nl-smart header span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;color:#ddd;letter-spacing:normal}
   #nl-admin .nl-smart div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   #nl-admin .nl-smart button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:5px 2px!important;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;flex-wrap:wrap;border-radius:9px;font:600 13px/1.25 system-ui,sans-serif!important}
   #nl-admin .nl-smart kbd{padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:600 11px/1.1 system-ui,sans-serif;opacity:.78}
   #nl-admin .nl-smart button[aria-pressed=true]{background:#fff!important;color:#080808!important;border-color:white}
   #nl-admin .nl-smart small{font:400 13px/1.35 system-ui,sans-serif;color:#ccc;min-height:2.7em}
-  @media(max-width:480px){#nl-admin .nl-smart button{flex-direction:column;gap:3px;font-size:12px!important}}
-  @media(pointer:coarse) and (hover:none){#nl-admin .nl-smart kbd{display:none}}
+  @media(max-width:480px){#nl-admin .nl-smart button{flex-direction:column;gap:3px;min-height:52px;font-size:12px!important}}
+  @media(pointer:coarse) and (hover:none){#nl-admin .nl-smart:not([data-keyboard]) kbd{display:none}}
+  #nl-admin .nl-smart[hidden]{display:none!important}
+  #nl-admin div.nl-pads{display:grid;gap:6px;scroll-margin-block:12px}
+  #nl-admin .nl-pads button[data-down]{width:100%;min-width:0;padding:5px!important;min-height:56px;font-size:19px!important;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  #nl-admin .nl-pads button[data-long]{font-size:clamp(11px,3vw,14px)!important;white-space:nowrap}
+  #nl-admin .nl-pads button[data-down=true]{background:white!important;color:black!important;border-color:white;transition:none}
   .nl-studio .nl-quick:not([hidden]){display:grid;gap:4px;margin:10px 0;padding:9px;border:1px solid #404040;border-radius:12px;background:#101010;color:#eee;font-size:14px}
   .nl-studio .nl-quick .nl-line{align-items:center;margin:1px 0}
   .nl-studio .nl-quick .nl-kinds button{flex:1 0 68px}
@@ -514,14 +519,20 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  x.pads.before(smartBar);
  const readout=smartBar.querySelector("span"),tip=smartBar.querySelector("small");
  const shortcuts=new Map();
+ const specialButtons=smartBar.querySelector("div");
  let armed=null,source=null,used=false,last="";
  function showSmart(){
   smartBar.hidden=legacy||tool!=="smart";
   if(smartBar.hidden)return;
   const item=specials.find(([kind])=>kind===armed);
-  for(const b of smartBar.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.special===armed));
-  readout.textContent=item?(used?"Repeat · ":"Next · ")+item[1]:last;
-  tip.textContent=item?item[2]:"Tap a type, then a lane. Hold the button or key to repeat.";
+  for(const b of specialButtons.children){
+   const pressed=String(b.dataset.special===armed);
+   if(b.getAttribute("aria-pressed")!==pressed)b.setAttribute("aria-pressed",pressed);
+  }
+  const message=item?(used?"Repeat · ":"Next · ")+item[1]:last;
+  const how=item?item[2]:"Tap a type, then a lane. Hold the button or key to repeat.";
+  if(readout.textContent!==message)readout.textContent=message;
+  if(tip.textContent!==how)tip.textContent=how;
  }
  function clearSpecial(message=""){
   armed=source=null;used=false;last=message;showSmart();
@@ -551,17 +562,11 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   // Keep the other two defaults stable when a player binds a shortcut to a lane.
   const letter=("QWE"[i]+"ZXCVB").split("").find(c=>laneFor("Key"+c)<0&&!shortcuts.has("Key"+c));
   shortcuts.set("Key"+letter,kind);
-  const b=button(smartBar.querySelector("div"),label,e=>{if(!e.detail)arm(kind,null)});
+  const b=button(specialButtons,label,e=>{if(!e.detail&&!e.pointerType)arm(kind,null)});
   b.dataset.special=kind;b.title=helpText;
   b.setAttribute("aria-keyshortcuts",letter);
   const cap=document.createElement("kbd");cap.textContent=letter;cap.setAttribute("aria-hidden","true");b.append(cap);
-  b.onpointerdown=e=>{
-   if(e.button!==0)return;
-   e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}
-   arm(kind,e.pointerId);
-  };
-  b.onpointerup=e=>finishSpecial(e.pointerId);
-  b.onpointercancel=b.onlostpointercapture=e=>finishSpecial(e.pointerId,true);
+  wirePointer(b,id=>arm(kind,id));
  }
  const choose=k=>{
   if(pending.size||slide||legacy&&k!=="tap")return;
@@ -598,7 +603,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  <ol>
  <li>Choose an MP3 or WAV you can share, 8–240 seconds long. Name the level and choose 1–4 keys.</li>
  <li>Press <b>Play &amp; record</b>. Tap for a beat. In the modern editor, hold for a long note, or switch to the next key just before lifting the first to make a slide.</li>
- <li>In <b>Smart</b>, tap a type above the pads or press its shortcut, then play a lane. Hold the button or shortcut to repeat. Tap the selected type again to cancel.</li>
+ <li>In <b>Smart</b>, tap a type above the pads or press its shortcut, then play a lane. Hold the button or shortcut to repeat. Tap the selected type again or press <b>Esc</b> to cancel it.</li>
  <li>Pause and tap a note on the timeline. Under <b>Slide to</b>, choose the key you want to end on. The editor adds the arrows and timing for you.</li>
  <li>${x.host?"Choose the difficulty and press <b>Save &amp; publish</b>.":x.save?"Press <b>Save changes</b>. Changing notes resets the rating and starts fresh scores.":"Confirm your audio rights, press <b>Publish community song</b> and complete verification."}</li>
  </ol>
@@ -608,7 +613,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  <dt>× Mine</dt><dd>Tap the lane players must avoid on that beat.</dd>
  <dt>? Hidden</dt><dd>Tap on the beat. The note fades before the line, so players hit it from memory.</dd>
  </dl>
- <p>The lane press sets the time. Each note keeps its type until you let go. Your lane bindings take priority over the shortcuts shown above the pads.</p>
+ <p>The lane press sets the time. Each note keeps its type until you let go. Use the shortcuts printed on the buttons.</p>
  <p>Want to skip editing? Record eight notes, then choose <b>Add slides</b>. Use <b>Undo</b> to go back.</p>
  <details><summary>Notes &amp; controls</summary>
  <p>Open Recording tools or press 1–7 while recording. Your assigned lane keys take priority.</p>
@@ -692,7 +697,9 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  const clearHistory=()=>{clearSpecial();feedback("");history.length=future.length=0;result.textContent="";setRange()};
  function paint(){
   if(legacy)return;
-  const width=bar.width=Math.max(480,Math.round(bar.clientWidth*2)),c=bar.getContext("2d"),len=length(),X=t=>t/len*width;
+  const width=Math.max(480,Math.round(bar.clientWidth*2));
+  if(bar.width!==width)bar.width=width;
+  const c=bar.getContext("2d"),len=length(),X=t=>t/len*width;
   const rows=count(),h=160/rows;
   c.fillStyle="#070707";c.fillRect(0,0,width,160);
   c.fillStyle="#222";for(let i=1;i<rows;i++)c.fillRect(0,i*h,width,2);
@@ -832,7 +839,6 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   selectNote(best);
   if(!best&&x.audio.readyState)x.audio.currentTime=time;
  };
- x.audio.addEventListener("timeupdate",paint);x.audio.addEventListener("loadedmetadata",paint);
  fix.onclick=()=>{
   if(locked()||!x.audio.paused)return;
   try{
@@ -878,7 +884,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   if(k==="slide")n.path=[{t:n.t+.5,l:n.l===0?1:n.l-1}];
   return true;
  };
- const active=()=>!locked()&&!x.audio.paused&&!x.audio.ended;
+ const active=()=>!locked()&&!document.hidden&&!x.audio.paused&&!x.audio.ended;
  let recorded=false;const append=n=>{
   if(getNotes().length>=3000){clearSpecial("3,000 note limit");return false}
   if(x.audio.paused)remember();else if(!recorded){remember();recorded=true}
@@ -917,22 +923,40 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   if(!originals.has(n))return;
   button(parent,"Split slide",()=>split(n));
  }
- function press(l){
-  if(!active()||l<0||l>=count())return;
-  feedback("");
+ // One input owns a lane until it lifts. Aliases and other fingers cannot cut it short.
+ const owners=new Map();
+ function claim(l,id){
+  owners.set(l,id);
+  x.pads.children[l]?.setAttribute("data-down","true");
+ }
+ function releaseInput(id,cancel=false){
+  finishSpecial(id,cancel);
+  for(const [l,owner] of owners){
+   if(owner!==id)continue;
+   owners.delete(l);
+   x.pads.children[l]?.setAttribute("data-down","false");
+   lift(l,cancel);
+   return;
+  }
+ }
+ function press(l,id){
+  if(!active()||l<0||l>=count()||owners.has(l))return;
   const t=at();
+  feedback("");
   if(tool==="slide"&&slide){
    const prev=slide.path.at(-1)||slide;
    if(Math.abs(prev.l-l)!==1||t-prev.t<.11999999){hint.textContent="Use the next lane, at least 0.12s later.";return}
-   slide.path.push({t,l});hint.textContent="Slide · "+slide.path.length+" transfers";return;
+   claim(l,id);slide.path.push({t,l});hint.textContent="Slide · "+slide.path.length+" transfers";return;
   }
   if(getNotes().length>=3000){clearSpecial("3,000 note limit");return}
   if(pending.has(l)||getNotes().some(n=>n.l===l&&Math.abs(n.t-t)<.035))return;
+  if(tool==="slide"&&count()<2){hint.textContent="Select at least two keys.";return}
+  claim(l,id);
   sequence++;
   const kind=takeKind(),n={t,l};
   if(kind!=="smart")recent=null;
-  else if(last){last="";showSmart()}
-  if(kind==="slide"){if(count()<2){hint.textContent="Select at least two keys.";return}slide={t,l,kind,path:[]}}
+  else if(last){last="";readout.textContent=""}
+  if(kind==="slide")slide={t,l,kind,path:[]};
   else if(kind==="hold"||kind==="release"||kind==="smart"){
    n.kind=kind;orderOf.set(n,sequence);
    if(tool==="smart"&&kind==="release"){last="Lift "+keyLabels[l]+" on the beat";showSmart()}
@@ -953,13 +977,15 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
    if(cancel||!active()){recent=null;return}
    const id=orderOf.get(n);
    if(n.end-n.t<.12-1e-8){
-    recent=null;delete n.end;delete n.kind;append(n);return;
+    recent=null;delete n.end;delete n.kind;
+    if(append(n)){last="Tap · "+keyLabels[l];showSmart()}
+    return;
    }
    n.kind="hold";
    const previous=recent;
    recent=null;
    const ns=getNotes();
-   if(ns.length>=3000)return;
+   if(ns.length>=3000){clearSpecial("3,000 note limit");return}
    if(!recorded){remember();recorded=true}
    ns.push(n);
    const clean=!ambiguous.has(n)&&sequence<=id+1;
@@ -967,6 +993,7 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
    if(clean)recent={id,note:joined||n};
    refreshList();
    if(joined)slideFeedback(joined);
+   else{last="Hold · "+keyLabels[l];showSmart()}
    return;
   }
   if(cancel||!active()||n.end-(n.path?.at(-1)||n).t<.11999999||n.path&&!n.path.length){
@@ -977,25 +1004,75 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   if(tool==="smart"){if(append(n))reportSpecial(n.kind,l);return}
   append(n);choose(tool);if(n.path)slideFeedback(n);
  }
- const reset=()=>{clearSpecial();recent=null;if(pending.size||slide)feedback("Release the final key before pausing to finish recording.");recorded=false;if(pending.size||slide)hint.textContent="Unfinished notes discarded.";pending.clear();slide=null};
+ function reset(){
+  clearSpecial();recent=null;recorded=false;
+  for(const l of owners.keys())x.pads.children[l]?.setAttribute("data-down","false");
+  owners.clear();
+  if(pending.size||slide){
+   feedback("Release the final key before pausing to finish recording.");
+   hint.textContent="Unfinished notes discarded.";
+  }
+  pending.clear();slide=null;
+ }
  const key=e=>{
-  if(!active()||e.repeat||e.isComposing||e.metaKey||e.altKey||e.ctrlKey||e.target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  if(guide.open||e.isComposing||e.metaKey||e.altKey||e.ctrlKey||e.target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  if(e.code==="Escape"&&armed&&!locked()){e.preventDefault();clearSpecial();return}
+  if(!active())return;
   const l=laneFor(e.code);
-  if(tool==="smart"&&l<0&&shortcuts.has(e.code)){e.preventDefault();arm(shortcuts.get(e.code),e.code);return}
-  if(!legacy&&/^Digit[1-7]$/.test(e.code)&&(l<0||l>=count())){e.preventDefault();choose(buttons.children[Number(e.code.slice(-1))-1].dataset.mode);return}
-  if(l>=0&&l<count()){e.preventDefault();press(l)}
+  // Even a binding outside this chart's lane count is reserved for the player.
+  const action=l<0&&tool==="smart"&&shortcuts.get(e.code);
+  const modeKey=l<0&&!legacy&&/^Digit[1-7]$/.test(e.code);
+  if(!action&&!modeKey&&(l<0||l>=count()))return;
+  e.preventDefault(); // A repeated Space or arrow must not scroll or toggle playback.
+  if(e.repeat)return;
+  if(!smartBar.hasAttribute("data-keyboard"))smartBar.setAttribute("data-keyboard","");
+  if(action)arm(action,e.code);
+  else if(modeKey)choose(buttons.children[Number(e.code.slice(-1))-1].dataset.mode);
+  else press(l,e.code);
  };
- const up=e=>{finishSpecial(e.code);lift(laneFor(e.code))};
- window.addEventListener("keydown",key);window.addEventListener("keyup",up);window.addEventListener("blur",reset);
- x.audio.addEventListener("pause",reset);x.audio.addEventListener("seeking",reset);
+ const up=e=>releaseInput(e.code);
+ function endPointer(e){releaseInput(e.pointerId,e.type!=="pointerup")}
+ function wirePointer(b,start){
+  b.onpointerdown=e=>{
+   if(e.button!==0||locked())return;
+   e.preventDefault();
+   try{b.setPointerCapture(e.pointerId)}catch{}
+   start(e.pointerId);
+  };
+  b.onpointerup=b.onpointercancel=b.onlostpointercapture=endPointer;
+  b.oncontextmenu=e=>e.preventDefault();
+ }
+ const visibility=()=>{if(document.hidden)reset()};
+ let focusFrame=0;
+ function revealPads(){
+  if(focusFrame)cancelAnimationFrame(focusFrame);
+  focusFrame=requestAnimationFrame(()=>{
+   focusFrame=0;
+   if(!active()||!x.pads.isConnected)return;
+   x.pads.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+   if(!smartBar.hidden)smartBar.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+  });
+ }
+ // Window listeners also cover pointers released outside a pad if capture failed.
+ const listeners=[
+  [window,"keydown",key],[window,"keyup",up],[window,"blur",reset],
+  [window,"pointerup",endPointer],[window,"pointercancel",endPointer],
+  [document,"visibilitychange",visibility],[x.audio,"play",revealPads],
+  [x.audio,"pause",reset],[x.audio,"seeking",reset],[x.audio,"ended",reset],
+  [x.audio,"timeupdate",paint],[x.audio,"loadedmetadata",paint]
+ ];
+ for(const [target,name,fn] of listeners)target.addEventListener(name,fn);
  function pads(){
   // Refreshing another lane must not detach a pad holding pointer capture.
   if(x.pads.childElementCount===count())return;
+  x.pads.classList.add("nl-pads");
+  x.pads.style.gridTemplateColumns="repeat("+count()+",minmax(0,1fr))";
   x.pads.replaceChildren();
   for(let i=0;i<count();i++){
    const b=button(x.pads,keyLabels[i],()=>{});
-   b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}press(i)};
-   b.onpointerup=()=>lift(i);b.onpointercancel=()=>lift(i,true);
+   if(keyLabels[i].length>2)b.setAttribute("data-long","");
+   b.setAttribute("data-down","false");
+   wirePointer(b,id=>press(i,id));
   }
  }
  actions.children[0].onclick=()=>{
@@ -1024,9 +1101,17 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
  }
  const laneOpts=()=>Array.from({length:count()},(_,i)=>[i,keyLabels[i]]);
  const remove=(arr,item)=>{remember();arr.splice(arr.indexOf(item),1);refreshList()};
+ // Save every input immediately. Coalesce visual work during fast chords.
+ let viewTool=null,paintFrame=0;
+ function queuePaint(){
+  if(!paintFrame&&!legacy)paintFrame=requestAnimationFrame(()=>{paintFrame=0;paint()});
+ }
  function render(){
-  const scroll=x.list.scrollTop;
   const playing=!x.audio.paused;
+  if(playing&&viewTool===tool){queuePaint();return}
+  viewTool=playing?tool:null;
+  if(paintFrame){cancelAnimationFrame(paintFrame);paintFrame=0}
+  const scroll=x.list.scrollTop;
   showMode();
   if(!legacy)quickEditor(playing);
   auto.disabled=playing||locked();fix.disabled=auto.disabled||!getNotes().length;back.disabled=auto.disabled||!history.length;forward.disabled=auto.disabled||!future.length;if(!legacy)paint();
@@ -1089,7 +1174,12 @@ function chartStudio(x,getNotes,count,refreshList,locked,initial=[]){
   try{const ns=chartRules(pack(),count(),duration);return noteWarning(ns)}
   catch(e){return e.message}
  }
- return {render,pads,pack,warning,setEvents,clearHistory,remember,dispose(){reset();toolbar.remove();x.audio.removeEventListener("timeupdate",paint);x.audio.removeEventListener("loadedmetadata",paint);x.audio.removeEventListener("pause",reset);x.audio.removeEventListener("seeking",reset);window.removeEventListener("keydown",key);window.removeEventListener("keyup",up);window.removeEventListener("blur",reset)}};
+ return {render,pads,pack,warning,setEvents,clearHistory,remember,dispose(){
+  reset();toolbar.remove();
+  if(paintFrame)cancelAnimationFrame(paintFrame);
+  if(focusFrame)cancelAnimationFrame(focusFrame);
+  for(const [target,name,fn] of listeners)target.removeEventListener(name,fn);
+ }};
 }
 
 const switchMount=React.useRef(null),modeRef=React.useRef(false),mount=React.useRef(null),editor=React.useRef(null),props=React.useRef(null);
