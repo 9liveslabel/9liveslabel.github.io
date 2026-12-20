@@ -61,4 +61,21 @@
  #arcade-mount #nine-arcade .na-community-filter-row label{font-size:0}
  #arcade-mount #nine-arcade .na-community-filter-row select{width:100%;max-width:100%}
 }
-</style><link rel="stylesheet" href="/assets/9lives-studio.css?v=1"></head><body><div class="arcade-page"><header class="arcade-nav"><a class="arcade-brand" href="../9lives.html"><img src="../mark.svg" alt="">9lives</a><nav class="arcade-nav-links" aria-label="Arcade navigation"><a href="../9lives.html">← Home</a><a href="../top-levels/">Top Levels List</a></nav></header><main id="arcade-mount"></main><footer class="arcade-foot">© 9lives LTD.</footer></div><script src="../config.js"></script><script src="../assets/9lives-arcade-v1.js?v=smart-notes-2"></script></body></html>
+
+#arcade-mount #nine-arcade .na-draft-links{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+#arcade-mount #nine-arcade .na-draft-links button{min-width:0;padding-inline:5px;white-space:normal}
+#nine-arcade .na-private-controls,#nine-arcade .na-publish{margin:14px 0;padding:12px;border:1px solid #454545;border-radius:14px}
+#nine-arcade .na-private-controls p{margin:6px 0 0;font-size:13px}
+#nine-arcade .na-publish summary{cursor:pointer;font-weight:750;padding:5px}
+#nine-arcade .na-draft-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:15px 0;border-top:1px solid #474747}
+#nine-arcade .na-draft-row strong,#nine-arcade .na-draft-row small{display:block;overflow-wrap:anywhere}
+#nine-arcade .na-draft-row small{margin-top:5px;opacity:.8}
+#nine-arcade .na-draft-row button{min-height:42px}
+#nine-arcade .na-community-editor label[hidden]{display:none!important}
+@media(max-width:700px){
+ #arcade-mount #nine-arcade .na-draft-links{display:contents}
+ #arcade-mount #nine-arcade [data-el=createChart]{grid-column:1/-1}
+ #nine-arcade .na-draft-row{grid-template-columns:1fr 1fr}
+ #nine-arcade .na-draft-row>div{grid-column:1/-1}
+}
+</style><link rel="stylesheet" href="/assets/9lives-studio.css?v=1"></head><body><div class="arcade-page"><header class="arcade-nav"><a class="arcade-brand" href="../9lives.html"><img src="../mark.svg" alt="">9lives</a><nav class="arcade-nav-links" aria-label="Arcade navigation"><a href="../9lives.html">← Home</a><a href="../top-levels/">Top Levels List</a></nav></header><main id="arcade-mount"></main><footer class="arcade-foot">© 9lives LTD.</footer></div><script src="../config.js"></script><script src="../assets/9lives-arcade-v1.js?v=private-drafts-1"></script></body></html>
