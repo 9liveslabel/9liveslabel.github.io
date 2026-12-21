@@ -1443,7 +1443,66 @@ backList.onclick=()=>{
  el.levels.querySelector('[aria-current="true"]')?.focus({preventScroll:true});
 };
 compactPicker.addEventListener("change",()=>showList(true));
-function renderDifficultyFilters(){if(collection!=="community")return;normalizeCommunityFilter();const ratings=existingCommunityRatings(levels);el.difficultySort.value=difficultySort;el.difficultyFilters.replaceChildren();for(const name of ["",...ratings]){const b=document.createElement("button");b.type="button";b.textContent=name||"All";b.setAttribute("aria-pressed",String(name===difficultyFilter));b.disabled=loading;if(name&&Object.hasOwn(difficultyColors,name))b.style.setProperty("--rating-color",difficultyColors[name]);b.onclick=()=>{difficultyFilter=name;if(!name)difficultySort="plays";showList(true);menu();};el.difficultyFilters.append(b);}}function refresh(){renderIcon();el.home.textContent=preview?"Back to editor":"Main menu";el.myDrafts.disabled=loading;const c=preview?.chart||chart(chosen),l=playLevel(),indices=collectionIndices();const cleared=indices.filter(i=>saved.best[stateKey(i,chart(i))]?.clear).length;el.cleared.textContent=cleared+" / "+indices.length;el.pickerTitle.textContent=collection==="community"?"COMMUNITY SONGS":"SELECT A STAGE";el.communityTools.hidden=collection!=="community";renderDifficultyFilters();el.difficultySort.disabled=loading;el.editor.hidden=mode!=="creator"&&mode!=="account"&&mode!=="duelLobby";el.settingsTop.hidden=!!preview||!!duelLive||["settings","account","creator","duelLobby"].includes(mode);el.settingsTop.disabled=loading||accountBusy;el.duelHome.disabled=loading;el.account.textContent=arcadeAccount?"@"+arcadeAccount.username:"Sign in / Register";el.account.hidden=!!preview||mode==="playing";el.account.disabled=loading||accountBusy||!!duelLive||!!(duelMatch&&["ready","playing"].includes(duelMatch.status));const listY=pickerList.scrollTop,scroll=el.levels.scrollTop;el.levels.replaceChildren();indices.forEach((i,index)=>{const lv=levels[i];let b=document.createElement("button");b.type="button";b.className="na-level";b.disabled=i>saved.unlocked||mode==="playing"||loading;b.setAttribute("aria-current",String(i===chosen));let best=saved.best[stateKey(i,chart(i))];b.innerHTML='<span class="na-num">'+pad(index+1)+'</span><span><b>'+''+'</b><small class="na-difficulty"></small></span><span class="na-rank">'+(i>saved.unlocked?"LOCK":best?.rank||"—")+'</span>';b.querySelector("b").textContent=stageTitle(i);b.querySelector("b").title=stageTitle(i);const d=b.querySelector(".na-difficulty");showRating(d,stageDifficulty(i),lv.verified_by,lv.community?" · "+lv.creator:"");if(lv.community){const plays=document.createElement("small");plays.className="na-play-count";plays.textContent=playCountText(lv);b.querySelector("b").parentElement.append(plays);}d.style.setProperty("color",Object.hasOwn(difficultyColors,stageDifficulty(i))?difficultyColors[stageDifficulty(i)]:lv.accent,"important");d.style.fontWeight="750";d.style.letterSpacing=".02em";b.onclick=()=>{if(mode==="playing")return;chosen=i;saved.selected=i;saved.selectedId=levels[i].rowId??i;run=null;mode="menu";save();menu();showSong();};el.levels.append(b);});el.levels.scrollTop=scroll;pickerList.scrollTop=listY;el.spotify.href="https://open.spotify.com/track/"+l.song;const emptyList=collection==="community"&&!indices.length;
+// The manual button and minute timer share one request. Keep the picker usable while it loads.
+const refreshLevels=document.createElement("button");
+refreshLevels.type="button";
+refreshLevels.className="na-refresh-levels";
+refreshLevels.innerHTML='<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v6h-6M4 19v-6h6M4.8 8a8 8 0 0 1 14.8 1.4L20 11M4 13l.4 1.6A8 8 0 0 0 19.2 16"/></svg><span>Refresh</span>';
+const refreshLabel=refreshLevels.querySelector("span");
+const refreshNotice=document.createElement("span");
+refreshNotice.className="na-refresh-notice";
+refreshNotice.setAttribute("role","status");
+el.cleared.after(refreshLevels,refreshNotice);
+let pendingLevels=null,refreshFeedbackTimer=0;
+function refreshFeedback(state="idle"){
+ clearTimeout(refreshFeedbackTimer);
+ const busy=state==="busy",failed=state==="failed",done=state==="done";
+ refreshLevels.dataset.state=state;
+ refreshLevels.disabled=busy||loading;
+ refreshLevels.setAttribute("aria-busy",String(busy));
+ refreshLevels.title=failed?"Refresh failed. Click to retry.":"Refresh community levels and ratings";
+ refreshLabel.textContent=busy?"Updating…":failed?"Retry":done?"Updated":"Refresh";
+ refreshNotice.textContent=busy?"Refreshing community levels and ratings.":failed?"Could not refresh. Your list is unchanged. Try again.":done?"Community levels and ratings updated.":"";
+ if(done)refreshFeedbackTimer=setTimeout(()=>refreshFeedback(),1800);
+}
+function syncRefreshButton(){
+ const visible=collection==="community"&&mode==="menu";
+ refreshLevels.hidden=!visible;
+ if(!visible||loading){
+  pendingLevels?.controller.abort();
+  pendingLevels=null;
+  refreshFeedback();
+ }else refreshLevels.disabled=!!pendingLevels?.manual;
+}
+async function refreshCommunityLevels(manual){
+ if(loading||mode!=="menu"||collection!=="community"||dialog.open)return;
+ if(pendingLevels){
+  if(manual&&!pendingLevels.manual){pendingLevels.manual=true;refreshFeedback("busy")}
+  return;
+ }
+ const request={controller:new AbortController(),manual};
+ pendingLevels=request;
+ if(manual)refreshFeedback("busy");
+ const timeout=setTimeout(()=>request.controller.abort(),15000);
+ try{
+  await loadCommunity(request.controller.signal);
+  if(pendingLevels!==request)return;
+  const left=el.difficultyFilters.scrollLeft,top=pickerDetail.scrollTop;
+  menu();
+  el.difficultyFilters.scrollLeft=left;
+  pickerDetail.scrollTop=top;
+  if(request.manual)refreshFeedback("done");
+  else if(refreshLevels.dataset.state==="failed")refreshFeedback();
+ }catch{
+  if(pendingLevels===request&&request.manual)refreshFeedback("failed");
+ }finally{
+  clearTimeout(timeout);
+  if(pendingLevels===request)pendingLevels=null;
+ }
+}
+refreshLevels.onclick=()=>refreshCommunityLevels(true);
+refreshFeedback();
+function renderDifficultyFilters(){if(collection!=="community")return;normalizeCommunityFilter();const ratings=existingCommunityRatings(levels);el.difficultySort.value=difficultySort;el.difficultyFilters.replaceChildren();for(const name of ["",...ratings]){const b=document.createElement("button");b.type="button";b.textContent=name||"All";b.setAttribute("aria-pressed",String(name===difficultyFilter));b.disabled=loading;if(name&&Object.hasOwn(difficultyColors,name))b.style.setProperty("--rating-color",difficultyColors[name]);b.onclick=()=>{difficultyFilter=name;if(!name)difficultySort="plays";showList(true);menu();};el.difficultyFilters.append(b);}}function refresh(){syncRefreshButton();renderIcon();el.home.textContent=preview?"Back to editor":"Main menu";el.myDrafts.disabled=loading;const c=preview?.chart||chart(chosen),l=playLevel(),indices=collectionIndices();const cleared=indices.filter(i=>saved.best[stateKey(i,chart(i))]?.clear).length;el.cleared.textContent=cleared+" / "+indices.length;el.pickerTitle.textContent=collection==="community"?"COMMUNITY SONGS":"SELECT A STAGE";el.communityTools.hidden=collection!=="community";renderDifficultyFilters();el.difficultySort.disabled=loading;el.editor.hidden=mode!=="creator"&&mode!=="account"&&mode!=="duelLobby";el.settingsTop.hidden=!!preview||!!duelLive||["settings","account","creator","duelLobby"].includes(mode);el.settingsTop.disabled=loading||accountBusy;el.duelHome.disabled=loading;el.account.textContent=arcadeAccount?"@"+arcadeAccount.username:"Sign in / Register";el.account.hidden=!!preview||mode==="playing";el.account.disabled=loading||accountBusy||!!duelLive||!!(duelMatch&&["ready","playing"].includes(duelMatch.status));const listY=pickerList.scrollTop,scroll=el.levels.scrollTop;el.levels.replaceChildren();indices.forEach((i,index)=>{const lv=levels[i];let b=document.createElement("button");b.type="button";b.className="na-level";b.disabled=i>saved.unlocked||mode==="playing"||loading;b.setAttribute("aria-current",String(i===chosen));let best=saved.best[stateKey(i,chart(i))];b.innerHTML='<span class="na-num">'+pad(index+1)+'</span><span><b>'+''+'</b><small class="na-difficulty"></small></span><span class="na-rank">'+(i>saved.unlocked?"LOCK":best?.rank||"—")+'</span>';b.querySelector("b").textContent=stageTitle(i);b.querySelector("b").title=stageTitle(i);const d=b.querySelector(".na-difficulty");showRating(d,stageDifficulty(i),lv.verified_by,lv.community?" · "+lv.creator:"");if(lv.community){const plays=document.createElement("small");plays.className="na-play-count";plays.textContent=playCountText(lv);b.querySelector("b").parentElement.append(plays);}d.style.setProperty("color",Object.hasOwn(difficultyColors,stageDifficulty(i))?difficultyColors[stageDifficulty(i)]:lv.accent,"important");d.style.fontWeight="750";d.style.letterSpacing=".02em";b.onclick=()=>{if(mode==="playing")return;chosen=i;saved.selected=i;saved.selectedId=levels[i].rowId??i;run=null;mode="menu";save();menu();showSong();};el.levels.append(b);});el.levels.scrollTop=scroll;pickerList.scrollTop=listY;el.spotify.href="https://open.spotify.com/track/"+l.song;const emptyList=collection==="community"&&!indices.length;
 el.spotify.hidden=emptyList||c.source==="published"||!l.song;
 el.track.hidden=emptyList||l.community;
 el.track.parentElement.hidden=el.track.hidden&&el.spotify.hidden;
@@ -2056,15 +2115,25 @@ async function openSocial(scope,tab=scope.user?"profile":"leaders",back=null){
 }
 
 let haveCommunity=false;
-async function loadCommunity(){const cfg=window.SHATTER_CONFIG;try{const orderResponse=await fetch(cfg.url+"/rest/v1/arcade_rating_order?select=ratings,colors&id=eq.1",{cache:"no-store",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key}});if(orderResponse.ok){const orderRows=await orderResponse.json();if(Array.isArray(orderRows[0]?.ratings))communityRatingOrder=orderRows[0].ratings;
-for(const key of Object.keys(difficultyColors))delete difficultyColors[key];Object.assign(difficultyColors,defaultPalette);
-for(const [name,color] of Object.entries(orderRows[0]?.colors||{}))if(/^#[0-9a-f]{6}$/i.test(color))difficultyColors[name]=color;}}catch(e){console.warn("Rating order unavailable",e);}const r=await fetch(cfg.url+"/rest/v1/arcade_community?select="+(haveCommunity?"id,chart_revision,title,difficulty,verified_top_level,verified_by,key_count,duration,scroll_speed,creator,player_id,created_at,play_count,object_path":"*")+"&published=eq.true&order=created_at.desc&limit=60",{cache:"no-store",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key}});if(!r.ok)throw Error("Community songs could not load.");const rows=await r.json();
+async function loadCommunity(signal){
+ const cfg=window.SHATTER_CONFIG;
+ const get=path=>fetch(cfg.url+"/rest/v1/"+path,{signal,cache:"no-store",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key}});
+ let order=null;
+ try{
+  const response=await get("arcade_rating_order?select=ratings,colors&id=eq.1");
+  if(response.ok)order=(await response.json())[0]||{};
+ }catch(e){if(signal?.aborted)throw e;console.warn("Rating order unavailable",e)}
+ const fields=haveCommunity?"id,chart_revision,title,difficulty,verified_top_level,verified_by,key_count,duration,scroll_speed,creator,player_id,created_at,play_count,object_path":"*";
+ const r=await get("arcade_community?select="+fields+"&published=eq.true&order=created_at.desc&limit=60");
+ if(!r.ok)throw Error("Community songs could not load.");
+ const rows=await r.json();
+ if(!Array.isArray(rows))throw Error("Invalid community list.");
 if(sharedCommunityId&&!rows.some(row=>row.id===sharedCommunityId)){
  try{
-  const shared=await fetch(cfg.url+"/rest/v1/arcade_community?select=*&published=eq.true&id=eq."+encodeURIComponent(sharedCommunityId)+"&limit=1",{cache:"no-store",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key}});
+  const shared=await get("arcade_community?select=*&published=eq.true&id=eq."+encodeURIComponent(sharedCommunityId)+"&limit=1");
   if(!shared.ok)throw Error("Shared level could not load.");
   const extra=await shared.json();if(Array.isArray(extra))rows.push(...extra.filter(row=>row.id===sharedCommunityId));
- }catch(e){console.warn("Shared community level unavailable",e);}
+ }catch(e){if(signal)throw e;console.warn("Shared community level unavailable",e);}
 }
 if(haveCommunity){
  const changed=[];
@@ -2075,10 +2144,18 @@ if(haveCommunity){
   if(cached){row.notes=cached.notes;row.kicks=cached.kicks}else changed.push(row.id);
  }
  if(changed.length){
-  const update=await fetch(cfg.url+"/rest/v1/arcade_community?select=*&published=eq.true&id=in.("+changed.join(",")+")",{cache:"no-store",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key}});
+  const update=await get("arcade_community?select=*&published=eq.true&id=in.("+changed.join(",")+")");
   if(!update.ok)throw Error("Could not refresh changed charts.");
   for(const newer of await update.json())Object.assign(rows.find(r=>r.id===newer.id),newer);
  }
+}
+// Apply the palette and level changes together, only if this view is still current.
+if(signal?.aborted)throw Error("Refresh cancelled.");
+if(order){
+ if(Array.isArray(order.ratings))communityRatingOrder=order.ratings;
+ for(const key of Object.keys(difficultyColors))delete difficultyColors[key];
+ Object.assign(difficultyColors,defaultPalette);
+ for(const [name,color] of Object.entries(order.colors||{}))if(/^#[0-9a-f]{6}$/i.test(color))difficultyColors[name]=color;
 }
 haveCommunity=true;
 const visible=new Set(rows.map(row=>"community:"+row.id));for(const l of levels)if(l.community)l.removed=!visible.has(l.rowId);for(const row of rows){const id="community:"+row.id;if(!/^[0-9a-f-]{36}$/i.test(row.id)||row.object_path!==row.id+".mp3"||![1,2,3,4].includes(row.key_count)||!Number.isFinite(row.duration)||row.duration<8||row.duration>240||!Array.isArray(row.notes)||row.notes.length<8||row.notes.length>3000||!Array.isArray(row.kicks)||!row.kicks.length||row.notes.some(n=>!Number.isFinite(n.t)||n.t<0||n.t>=row.duration||!Number.isInteger(n.l)||n.l<0||n.l>=row.key_count)||row.kicks.some(t=>!Number.isFinite(t)||t<0||t>=row.duration))continue;const existing=levels.findIndex(l=>l.rowId===id);const speed=Number.isFinite(row.scroll_speed)?clamp(row.scroll_speed,.75,2.5):1,revision=Number.isInteger(row.chart_revision)?row.chart_revision:1,chartId=revision===1?id:id+":r"+revision;if(existing>=0){levels[existing].removed=false;levels[existing].createdAt=row.created_at;levels[existing].title=row.title;published.get(existing).name=row.title;levels[existing].verified_by=row.verified_top_level?row.verified_by:"";levels[existing].difficulty=row.difficulty||"N/A";levels[existing].scrollSpeed=speed;levels[existing].revision=revision;levels[existing].creator=row.creator||"Anonymous";levels[existing].playerId=row.player_id||null;levels[existing].playCount=Math.max(levels[existing].playCount||0,Number(row.play_count)||0);const track=published.get(existing);if(track.chart.id!==chartId)track.chart={...track.chart,id:chartId,notes:row.notes.slice().sort((a,b)=>a.t-b.t||a.l-b.l),kicks:row.kicks.slice().sort((a,b)=>a-b)};continue;}const i=levels.length;levels.push({rowId:id,verified_by:row.verified_top_level?row.verified_by:"",community:true,createdAt:row.created_at,creator:row.creator||"Anonymous",playerId:row.player_id||null,playCount:Math.max(0,Number(row.play_count)||0),title:row.title,difficulty:row.difficulty||"N/A",keyCount:row.key_count,scrollSpeed:speed,revision,bpm:176,bars:32,win:.065,pass:.80,accent:"#dcdcdc",song:""});published.set(i,{community:true,name:row.title,url:cfg.url+"/storage/v1/object/authenticated/arcade-community/"+row.object_path,chart:{source:"published",id:chartId,notes:row.notes.slice().sort((a,b)=>a.t-b.t||a.l-b.l),kicks:row.kicks.slice().sort((a,b)=>a-b),duration:row.duration,beat:.5,music:[]}});}saved.unlocked=levels.length-1;}
@@ -2564,7 +2641,10 @@ function drawDuel(t){
  rr(pad,H-22,W-pad*2,7,3,"#383838");rr(pad,H-22,(W-pad*2)*progress,7,3,"#ffffff");
  if(t<-.55){rr(W/2-72,H/2-36,144,72,12,"#171717ee","#ffffff24");text(Math.max(1,Math.ceil(-t)),W/2,H/2,44,"#fff","center",800);}
 }
-let communityRefreshBusy=false;const communityRefreshTimer=setInterval(async()=>{if(!section.isConnected){clearInterval(communityRefreshTimer);return;}if(dialog.open||mode!=="menu"||collection!=="community"||loading||communityRefreshBusy||document.hidden)return;communityRefreshBusy=true;try{await loadCommunity();if(mode==="menu"&&collection==="community"&&!loading)menu();}catch{}finally{communityRefreshBusy=false;}},60000);
+const communityRefreshTimer=setInterval(()=>{
+ if(!section.isConnected){clearInterval(communityRefreshTimer);pendingLevels?.controller.abort();return}
+ if(!document.hidden)void refreshCommunityLevels(false);
+},60000);
 
 refresh();raf=requestAnimationFrame(tick);
 })();
