@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Recover a chart · 9lives Arcade</title>
+<style>
+*{box-sizing:border-box}
+body{background:#080808;color:#fafafa;margin:0;font:16px/1.5 system-ui,-apple-system,sans-serif;min-height:100vh;color-scheme:dark}
+main{margin:0 auto;width:min(100%,655px);padding:clamp(24px,6vh,72px) 20px}
+header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-bottom:20px;border-bottom:1px solid #383838;font-size:14px;font-weight:850;letter-spacing:.055em}
+header span{color:#aaa;font-weight:600;font-size:12px}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.08;letter-spacing:-.05em;margin:32px 0 18px}
+h2{font-size:24px;letter-spacing:-.025em;line-height:1.15;margin:0 0 12px;overflow-wrap:anywhere}
+p,li{color:#ccc}
+b{color:white}
+ol{padding-left:24px}
+li{padding:4px 0 4px 6px}
+li::marker{font-weight:800;color:white}
+.zone{background:#121212;border:1px dashed #545454;border-radius:18px;text-align:center;padding:20px;margin:18px 0}
+a{color:inherit}
+.action,button{display:inline-flex;align-items:center;justify-content:center;min-height:50px;background:#f8f8f8;color:#141414;padding:12px 24px;border:0;border-radius:13px;font:750 16px/1.3 system-ui;text-decoration:none;cursor:pointer}
+#bookmark{cursor:grab;gap:10px}
+#bookmark:before{content:"⠿";font-size:24px;line-height:1}
+.action:hover,button:hover{background:#ccc}
+.zone p{font-size:14px;margin:12px 0 0}
+button:disabled{opacity:.65;cursor:default}
+summary{cursor:pointer}
+details,footer{font-size:14px;color:#aaa}
+details button{font-size:14px;min-height:36px;padding:8px 14px}
+#state{padding:16px 0;border-top:1px solid #383838;font-weight:600;overflow-wrap:anywhere}
+footer{margin-top:14px}
+#result{margin:24px 0}
+audio{display:block;width:100%;margin:22px 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header>9LIVES / ARCADE <span>PRIVATE RECOVERY</span></header>
+<h1 id="heading">Recover a chart</h1>
+<div id="setup">
+<p><b>Keep the original editor open.</b> Leave your song paused. Don’t refresh that tab or press Publish.</p>
+<ol>
+<li>Drag the button below to your browser’s bookmarks bar.</li>
+<li>Switch to the tab with your chart and click the new <b>Copy 9lives chart</b> bookmark.</li>
+<li>Come back here. Check the note count and choose <b>Save private draft</b>.</li>
+</ol>
+<div class="zone"><a class="action" id="bookmark" draggable="true">Copy 9lives chart</a>
+<p>Drag to the bookmarks bar ↑</p></div>
+<details><summary>Can’t drag it?</summary>
+<p>Show the bookmarks bar in your browser’s View or Bookmarks menu. You can also add a bookmark manually and use the copied address as its URL. Use it only on your 9lives chart tab.</p>
+<button id="copy">Copy bookmark address</button>
+</details>
+</div>
+<div hidden id="result">
+<h2 id="song"></h2>
+<p id="details"></p>
+<audio id="listen" preload="metadata" controls></audio>
+<p id="owner"></p>
+<button id="save" disabled>Save private draft</button>
+<a id="open" class="action" href="../" target="_blank" rel="noopener" hidden>Open Arcade ↗</a>
+<p><a id="backup" download="9lives-chart.json">Download a local copy of the notes</a></p>
+</div>
+<p id="state" role="status">Waiting for your chart…</p>
+<footer id="foot">This bookmark copies your chart and audio between two 9lives tabs in the same browser. Only Save private draft uploads them. Nothing is published.</footer>
+</main>
+<script src="../../config.js"></script>
+<script>
+"use strict";
+// This function runs only when the creator clicks the bookmark in their original tab.
+// Read the editor's rendered controls, including all note pages. Leave chart data unchanged.
+async function copyChart(origin,room){
+ if(location.origin!==origin||!/^\/arcade(?:\/(?:index\.html)?)?$/.test(location.pathname))return alert("Click this bookmark on the original 9lives chart tab.");
+ const q=name=>document.querySelector('[data-c="'+name+'"]'),a=q("audio"),list=q("list");
+ if(!a||!list||!a.paused||!Number.isFinite(a.duration)||!a.src.startsWith("blob:"+origin+"/"))return alert("Open the original chart and pause the song first.");
+ const ch=new BroadcastChannel(room);
+ let timer;
+ try{
+  const total=parseInt(q("stats").textContent,10),notes=[],events=[];
+  const rows=e=>Array.from(e.children).filter(n=>n.className==="nl-line");
+  const fields=e=>Array.from(e.querySelectorAll("label"),n=>n.firstElementChild.value);
+  const num=v=>{if(v===""||!Number.isFinite(+v))throw Error("A note has an empty or invalid value.");return +v};
+  const move=name=>{
+   const b=Array.from(list.querySelectorAll("button")).find(n=>n.textContent===name);
+   if(!b||b.disabled)return false;
+   b.click();return true;
+  };
+  const timeline=document.querySelector(".nl-events");
+  if(!timeline||!Number.isInteger(total)||total<1||total>3000)throw Error("Check the note count and use the modern editor.");
+  for(const row of rows(timeline)){
+   const [t,value]=fields(row);
+   events.push({t:num(t),type:row.querySelector("select")?"lanes":"speed",value:num(value)});
+  }
+  const scroll=list.scrollTop;
+  let initial=0,page=0;
+  try{
+   while(initial<100&&move("Previous"))initial++;
+   do{
+    for(const card of list.querySelectorAll(".nl-entry")){
+     const [first,...steps]=rows(card);
+     const [kind,t,l,length]=fields(first);
+     if(!["tap","mine","hidden","release","hold","slide"].includes(kind))throw Error("Use the modern editor to include every note.");
+     const n={t:num(t),l:num(l)};
+     if(kind!=="tap")n.kind=kind;
+     if(["slide","release","hold"].includes(kind))n.end=Math.round((n.t+num(length))*1e6)/1e6;
+     if(kind==="slide")n.path=steps.map(r=>{const [t,l]=fields(r);return {t:num(t),l:num(l)}});
+     notes.push(n);
+    }
+    if(page>=99||!move("Next"))break;
+    page++;
+   }while(true);
+  }finally{
+   while(page>initial&&move("Previous"))page--;
+   while(page<initial&&move("Next"))page++;
+   list.scrollTop=scroll;
+  }
+  if(notes.length!==total)throw Error("The copy is incomplete. Keep this tab open and try again.");
+  const chart={title:q("title").value.trim()||"Untitled",key_count:num(q("count").value),duration:a.duration,scroll_speed:num(q("speed").value),notes,events};
+  const audio=await (await fetch(a.src)).blob();
+  if(!audio.size)throw Error("Could not copy this audio. Keep the chart open.");
+  timer=setTimeout(()=>{ch.close();alert("No reply. Keep this chart open and make a new bookmark from the recovery tab.")},15000);
+  ch.onmessage=e=>{if(e.data==="received"){clearTimeout(timer);ch.close();alert("Copied "+total+" notes. Switch back to the recovery tab and press Save private draft. Keep this tab open until it saves.")}};
+  ch.postMessage({chart,audio,creator:q("creator").value,total});
+ }catch(e){clearTimeout(timer);ch.close();alert("Could not copy this chart. "+e.message+" Keep this tab open.")}
+}
+const $=id=>document.getElementById(id);
+const say=s=>$("state").textContent=s;
+const room="9lives-chart-"+crypto.randomUUID(),receiver=new BroadcastChannel(room);
+const source="void ("+copyChart.toString()+")("+JSON.stringify(location.origin)+","+JSON.stringify(room)+")";
+$("bookmark").href="javascript:"+encodeURIComponent(source);
+$("bookmark").onclick=e=>{e.preventDefault();say("Drag this link to the bookmarks bar, then click the bookmark in the original chart tab.")};
+$("copy").onclick=async()=>{
+ try{await navigator.clipboard.writeText($("bookmark").href);say("Bookmark address copied. Save it as a bookmark URL and click it from the original chart tab.")}
+ catch{say("Drag the button to the bookmarks bar instead.")}
+};
+const cfg=window.SHATTER_CONFIG;
+const headers={apikey:cfg.key,Authorization:"Bearer "+cfg.key};
+let item=null,saved=false;
+function preserve(e){if(item&&!saved){e.preventDefault();e.returnValue=""}}
+window.addEventListener("beforeunload",preserve);
+receiver.onmessage=e=>{
+ const data=e.data;
+ if(item||!(data?.audio instanceof Blob)||!data.audio.size||data.audio.size>6291456||
+  !Array.isArray(data.chart?.notes)||data.total!==data.chart.notes.length||!data.total||data.total>3000||
+  !Array.isArray(data.chart.events)||typeof data.creator!=="string"||!data.creator.trim())return;
+ item=data;
+ receiver.postMessage("received");
+ receiver.close();
+ const {chart,audio,creator,total}=item;
+ $("setup").hidden=true;$("result").hidden=false;
+ $("heading").textContent="Check your copy";
+ $("song").textContent=chart.title;
+ $("details").textContent=total+" notes · "+chart.key_count+" keys · "+chart.duration.toFixed(1)+" seconds · "+chart.scroll_speed+"×";
+ $("listen").src=URL.createObjectURL(audio);
+ $("owner").textContent="Only @"+creator+" can open this draft in Arcade.";
+ $("backup").href=URL.createObjectURL(new Blob([JSON.stringify(chart)],{type:"application/json"}));
+ $("save").disabled=false;
+ say("Check the song and note count. Keep both tabs open until you see the save confirmation.");
+};
+async function readResponse(r){
+ const v=await r.json().catch(()=>({}));
+ if(!r.ok||v.error)throw Error(v.error||"Could not save. Keep both tabs open.");
+ return v;
+}
+$("save").onclick=async()=>{
+ if(!item||saved||$("save").disabled)return;
+ $("save").disabled=true;
+ try{
+  const {creator,chart,audio}=item;
+  const token=localStorage.getItem("9lives-account-session");
+  const signIn="Sign in to @"+creator+" in another Arcade tab, then come back here and save again.";
+  $("open").hidden=false;
+  if(!token)throw Error(signIn);
+  say("Checking your Arcade account…");
+  const session=await fetch(cfg.url+"/functions/v1/arcade-accounts",{method:"POST",cache:"no-store",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({action:"session",token})});
+  if(session.status===401)throw Error(signIn);
+  const player=await readResponse(session);
+  if(!player.username||player.username!==creator)throw Error(signIn);
+  say("Saving privately to @"+creator+"…");
+  const form=new FormData();
+  form.append("action","create");form.append("player_token",token);
+  form.append("audio",audio,"draft.mp3");form.append("chart",JSON.stringify(chart));
+  const result=await readResponse(await fetch(cfg.url+"/functions/v1/arcade-drafts",{method:"POST",cache:"no-store",headers,body:form}));
+  if(!result.draft?.id)throw Error("Check Community → My drafts before trying again.");
+  saved=true;$("save").hidden=true;$("heading").textContent="Draft saved privately";
+  say("Open Arcade → Community → My drafts. Open your song to check it before closing the old tab.");
+  $("foot").textContent="You can remove the recovery bookmark. Use Save draft in the updated editor next time.";
+ }catch(e){say(e.message+" Keep the original chart open.");$("save").disabled=false}
+};
+</script>
+</body>
+</html>
