@@ -1,3 +1,4 @@
+@import url("./artist-editor.css");
 /* Shared public pages, reports and studio. Keep animation off the playable canvas. */
 :root{--nine-ink:#080808;--nine-paper:#f8f8f8;--motion:cubic-bezier(.22,.72,.18,1);--nine-line:#d7d7d7}
 html body{--nine-ui:var(--code)!important}
@@ -127,3 +128,153 @@ html body:has(main>nav+.hero){background:#f8f8f8!important}
 html body main>nav+.hero{margin-block:24px;border-radius:18px}
 html body main>nav+.hero h1{width:fit-content;max-width:100%;overflow-wrap:anywhere}
 html body #root .workspace .workmain>h1,body #promo-report h1{width:fit-content;max-width:100%}
+/* 9lives studio */
+@font-face{font-family:NineInter;font-style:normal;font-weight:100 900;font-display:swap;src:url('./inter-latin.woff2') format('woff2')}
+:root{
+ --nine-font:NineInter,Inter,"Helvetica Neue",Arial,sans-serif;
+ --iris:#6128d2;--ink:#181329;--fog:#f5f4fa;--edge:#e3dfec;
+ --glow:radial-gradient(ellipse 55% 110% at 86% 112%,#faa4ff 0%,#a054fc 23%,#5524bc99 61%,transparent 90%),linear-gradient(124deg,#0b0724 2%,#271261 54%,#5122be);
+}
+html body #root :is(.workspace,.nine-public:has(.nine-login),.nine-public:has(.stats-stage)),html body.sm-promo-public #promo-report{
+ --wide:var(--nine-font)!important;--code:var(--nine-font)!important;--nine-ui:var(--nine-font)!important;--nine-reference-mono:var(--nine-font)!important;--nine-reference-display:var(--nine-font)!important;
+ --nine-ink:var(--ink);--nine-line:var(--edge);--nine-paper:var(--fog);--studio-paper:#fff;
+ font-family:var(--nine-font)!important;-webkit-font-smoothing:antialiased;
+}
+html body #root :is(.workspace,.nine-public:has(.nine-login),.nine-public:has(.stats-stage)) :is(*:not(svg,svg *),input,button),html body.sm-promo-public #promo-report *:not(svg,svg *){font-family:var(--nine-font)!important}
+/* Sign in */
+html body:has(#root .nine-public .nine-login),html body #root .nine-public:has(.nine-login){background:#0a0718!important;color:white}
+html body #root .nine-public .nine-login .login-art{
+ background:radial-gradient(ellipse 44% 35% at 57% 103%,#ffadef 0%,#a956ff 47%,transparent 100%),radial-gradient(ellipse 84% 86% at 50% 95%,#773af2 5%,#41249f 52%,transparent 98%),linear-gradient(158deg,#08061d,#20105b)!important;
+ filter:none!important;border-radius:26px;border:1px solid #ffffff1f;box-shadow:none;
+}
+html body #root .nine-public .nine-login .login-art .art-copy h1{font-size:clamp(40px,min(6.2vw,10vh),108px)!important;font-weight:500!important;letter-spacing:-.077em!important;color:#fff;line-height:.94!important;text-transform:none}
+html body #root .nine-public .nine-login .login-art .art-copy em{color:#d7c7ff;font-style:normal;font-weight:inherit}
+html body #root .nine-public .nine-login .login-art :is(.art-kicker span,.art-bottom strong){color:#f4efff!important;letter-spacing:-.02em}
+html body #root .nine-public .nine-login .auth{border-radius:24px;background:#fff;padding:clamp(24px,3.2vw,46px);box-shadow:0 15px 35px #03011338;filter:none;color:var(--ink)}
+html body #root .nine-public .nine-login .auth h1{font-weight:530!important;letter-spacing:-.065em!important;line-height:1!important;font-size:clamp(38px,4.3vw,62px)!important;text-transform:none}
+html body #root .nine-public .nine-login .auth :is(h1 span,.eyebrow,.textlink){color:var(--iris)!important}
+html body #root .nine-public .nine-login .auth input:not([type=checkbox]){background:#faf9fe;border-radius:12px;padding:14px;border:1px solid #dcd8e9;color:var(--ink);box-shadow:none}
+html body #root .nine-public .nine-login .auth .muted{color:#615971!important}
+html body #root .nine-public .nine-login .auth button[type=submit],html body #root .nine-public .nine-login .auth .btn.light{border-radius:40px;background:#341084!important;color:#fff!important;box-shadow:none;border:0}
+html body #root .nine-public .nine-login .auth .btn:hover{background:var(--iris)!important}
+@media(max-width:760px){
+ html body #root .nine-public .nine-login .login-art{min-height:170px;height:auto;padding:19px}
+ html body #root .nine-public .nine-login .login-art .art-copy h1{font-size:clamp(32px,9vw,52px)!important}
+ html body #root .nine-public .nine-login .login-art .art-copy{margin-block:12px}
+}
+/* Navigation and working surfaces */
+html body #root .workspace :is(.workbody,.workmain){background:var(--fog)!important;color:var(--ink)}
+html body #root .workspace .sidebar{background:radial-gradient(ellipse 150% 48% at 35% 108%,#623ac4 0%,#28135e95 57%,transparent 99%),linear-gradient(150deg,#130b2b,#0e0920 80%)!important;border-color:transparent;scrollbar-color:#584684 transparent}
+html body #root .workspace .sidebar .nine-work-brand b{font-weight:630!important;letter-spacing:-.065em!important;font-size:28px!important}
+html body #root .workspace .sidebar .nine-studio-caption{border-color:#ffffff20}
+html body #root .workspace .sidebar .nine-studio-caption :is(span,strong),html body #root .workspace .sidebar .nine-nav-group h2{color:#beb1da}
+html body #root .workspace .sidebar .nine-nav-grid a,html body #root .workspace .sidebar .collapse-btn{background:#ffffff08;color:#f7f4ff;border:1px solid #ffffff0e;border-radius:14px;box-shadow:none}
+html body #root .workspace .sidebar .nine-nav-grid a:hover,html body #root .workspace .sidebar .collapse-btn:hover{background:#ddc4ff22;color:#fff;border-color:#dcc7ff44}
+html body #root .workspace .sidebar .nine-nav-grid a:is(.active,[aria-current=page]){background:#e6d9ff;color:#2b125e;border-color:#f1ecff;box-shadow:0 4px 22px #a580ff25}
+html body #root .workspace .sidebar .nine-nav-grid a.active:after{background:var(--iris)}
+html body #root .workspace .worktop{background:#fff;border-bottom:1px solid var(--edge);color:var(--ink)}
+html body #root .workspace .worktop :is(.right-actions,.work-search-form,.work-search-form input){background:#f7f6fa;border-color:#ebe7f5;border-radius:14px}
+html body #root .workspace .workmain>h1,html body #root .workspace .workmain .display{font-weight:520!important;letter-spacing:-.062em!important;color:var(--ink);margin-top:0}
+html body #root .workspace .workmain :is(h2,h3,.metric strong,.stats-count strong){font-weight:560!important;letter-spacing:-.042em!important}
+html body #root .workspace .workmain :is(.panel,.metric,.nine-inbox,.sm-promo-panel,.sm-promo-metric){border-radius:19px;border-color:var(--edge);box-shadow:0 4px 14px #260a6b04;color:var(--ink);background:white}
+html body #root .workspace .workmain :is(.btn,.sm-promo-btn,.tabs button,.nine-demo-actions button){background:#f7f4ff;color:#38157a;border:1px solid #dfd4f8;box-shadow:none;border-radius:28px;letter-spacing:-.025em!important}
+html body #root .workspace .workmain :is(.btn.light,.sm-promo-btn.primary,.tabs button.active,.btn[aria-pressed=true]){background:#2c125e;border-color:transparent;color:white}
+html body #root .workspace .workmain :is(.btn,.sm-promo-btn,.tabs button,.nine-demo-actions button):enabled:hover{background:#6130c6;color:white;border-color:transparent}
+html body #root .workspace .workmain :is(.btn,.sm-promo-btn).danger{color:#a61048;background:#ffedf5;border-color:#ffced9}
+html body #root .workspace .workmain :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),textarea,select){border:1px solid #dcd7e7;background:#fcfbff;color:var(--ink);border-radius:11px;max-width:100%;min-width:0}
+html body #root :is(.workspace,.nine-login) :is(button,a,input,select,textarea):focus-visible{outline:3px solid #965af8!important;outline-offset:2px}
+html body #root .workspace :is(input,select,progress){accent-color:var(--iris)}
+html body #root .workspace .workmain .stats-editor fieldset{min-width:0;padding:0;border:0}
+html body #root .workspace .workmain .stats-editor .panel{padding:22px;margin-bottom:14px}
+html body #root .workspace .workmain .stats-editor :is(input,label){max-width:100%}
+html body #root .workspace .workmain .stats-tabs{border-bottom:1px solid var(--edge);padding-bottom:18px}
+@container(min-width:760px){
+ #root .workspace .workmain .stats-editor fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+ #root .workspace .workmain .stats-editor fieldset>:not(section){grid-column:1/-1}
+ #root .workspace .workmain .stats-editor fieldset>button{justify-self:start}
+}
+/* A&R */
+html body #root .workspace .workmain .nine-inbox{padding:clamp(12px,2.2cqw,28px)}
+html body #root .workspace .workmain .nine-inbox-heading{background:var(--glow);color:#fff;border-radius:15px;padding:clamp(18px,3.4cqw,42px);margin-bottom:17px;border:0}
+html body #root .workspace .workmain .nine-inbox-heading h2{color:white;font-size:clamp(24px,4.3cqw,49px);letter-spacing:-.054em!important;margin:0 0 8px}
+html body #root .workspace .workmain .nine-inbox-heading p{color:#e7dcff;font-size:14px;margin:0}
+html body #root .workspace .workmain .nine-inbox-count{filter:none;background:#13092f8a;color:white;border:1px solid #ffffff40;border-radius:14px}
+html body #root .workspace .workmain .nine-inbox-count :is(strong,span){color:white;font-weight:550!important}
+html body #root .workspace .workmain .nine-demo-filters{border-radius:14px;padding:12px;background:#f5f3fc;border-color:#ece7f9;box-shadow:none}
+html body #root .workspace .workmain .nine-inbox-columns{background:transparent;color:#746c83;border:0}
+html body #root .workspace .workmain .nine-demo-row{border:1px solid var(--edge);border-radius:14px;color:var(--ink);box-shadow:none}
+html body #root .workspace .workmain .nine-demo-row:hover{border-color:#ccbbf0;background:#f9f7ff}
+html body #root .workspace .workmain .nine-track-art{background:#efe9ff;color:#6832c8;box-shadow:none;border-radius:12px}
+html body #root .workspace .workmain .nine-track-info b{letter-spacing:-.03em!important;font-weight:630!important}
+html body #root .workspace .workmain .nine-demo-status{background:#eee7ff;color:#5728ab;border:0;border-radius:30px;filter:none;text-transform:none;padding:5px 11px}
+html body #root .workspace .workmain .nine-demo-status[data-status*=accept i]{background:#dff8f0;color:#095944}
+html body #root .workspace .workmain .nine-demo-status[data-status*=reject i]{background:#ffe9ec;color:#9a2344}
+html body #root .workspace .workmain .nine-demo-status[data-status*=pend i]{background:#fff1d7;color:#7d4e13}
+@container(max-width:615px){
+ html body #root .workspace .workmain .nine-demo-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html body #root .workspace .workmain .nine-demo-filters input{grid-column:1/-1}
+}
+/* Campaign workspace and private reports */
+html body #root .workspace .workmain .sm-promo{--pp-muted:#676077;--pp-border:#e2deef;--pp-bg:#fff;color:var(--ink)}
+html body #root .workspace .workmain .sm-promo .sm-promo-campaign{border-radius:16px;background:white;border-color:var(--edge);padding:18px}
+html body #root .workspace .workmain .sm-promo .sm-promo-campaign:hover{background:#faf7ff;border-color:#c3acf6}
+html body #root .workspace .workmain .sm-promo .sm-promo-chart svg{color:#7036d4}
+html body #root .workspace .workmain .sm-promo :is(.sm-promo-status,.sm-promo-total){background:#f0e8ff;color:#491d92;border-radius:20px}
+html body #root .workspace .workmain .sm-promo .sm-promo-metric strong{letter-spacing:-.05em!important;color:#391279;font-weight:570!important}
+html body #root .workspace .workmain .sm-promo .sm-promo-metric:first-child{background:var(--glow);border-color:transparent}
+html body #root .workspace .workmain .sm-promo .sm-promo-metric:first-child :is(strong,small){color:white!important}
+html body.sm-promo-public{background:#0a0813;color:#fff;margin:0}
+html body.sm-promo-public #promo-report{--pp-bg:#151224;--pp-border:#ffffff1a;--pp-muted:#c2b9d9;gap:clamp(16px,2vw,26px);letter-spacing:-.025em}
+html body.sm-promo-public #promo-report .sm-promo-brand{border-color:var(--pp-border);color:#cbbfee}
+html body.sm-promo-public #promo-report .sm-promo-brand strong{font-size:26px;letter-spacing:-.07em;font-weight:650!important}
+html body.sm-promo-public #promo-report .sm-promo-brand span{font-size:11px;letter-spacing:.085em}
+html body.sm-promo-public #promo-report :is(h1,h2,h3){font-weight:540!important;letter-spacing:-.05em!important}
+html body.sm-promo-public #promo-report .sm-promo-hero{background:var(--glow);border:1px solid var(--pp-border);border-radius:25px;padding:clamp(22px,4vw,52px);gap:clamp(16px,3vw,36px)}
+html body.sm-promo-public #promo-report .sm-promo-hero-text{min-width:0}
+html body.sm-promo-public #promo-report .sm-promo-hero-text :is(p,small){color:#f7edff;line-height:1.4}
+html body.sm-promo-public #promo-report .sm-promo-cover{border-radius:15px;box-shadow:0 12px 28px #13042e70}
+html body.sm-promo-public #promo-report .sm-promo-status{background:#ffffff1f;border:1px solid #ffffff40;color:white;padding:7px 15px}
+html body.sm-promo-public #promo-report .sm-promo-hero h1{font-size:clamp(28px,4.7vw,65px);font-weight:510!important;letter-spacing:-.06em!important}
+html body.sm-promo-public #promo-report :is(.sm-promo-panel,.sm-promo-metric,.sm-promo-budget){border:1px solid var(--pp-border);border-radius:18px;background:var(--pp-bg)}
+html body.sm-promo-public #promo-report .sm-promo-budget{padding:clamp(16px,2.5vw,30px)}
+html body.sm-promo-public #promo-report :is(.sm-promo-budget-amount strong,.sm-promo-metric strong,.sm-promo-view-count strong){font-weight:550!important;letter-spacing:-.045em!important;color:inherit;font-variant-numeric:tabular-nums}
+html body.sm-promo-public #promo-report .sm-promo-metric:first-child{background:#e7dbff;color:#251248}
+html body.sm-promo-public #promo-report .sm-promo-metric:first-child small{color:#41266f}
+html body.sm-promo-public #promo-report .sm-promo-paid-progress,html body.sm-promo-public #promo-report .sm-promo-paid-progress::-webkit-progress-bar{background:#302940}
+html body.sm-promo-public #promo-report .sm-promo-paid-progress::-webkit-progress-value{background:linear-gradient(90deg,#7431dd,#eba8ff)}
+html body.sm-promo-public #promo-report .sm-promo-paid-progress::-moz-progress-bar{background:#c292ff}
+html body.sm-promo-public #promo-report :is(.sm-promo-thumb,.sm-promo-chart svg){filter:none;color:#bc98ff}
+html body.sm-promo-public #promo-report .sm-promo-btn{border-radius:32px;background:white;color:#211536;border:none;padding:11px 18px}
+html body.sm-promo-public #promo-report .sm-promo-btn:hover{background:#d9c2ff}
+html body.sm-promo-public #promo-report .sm-promo-best{color:#d0b8ff}
+html body.sm-promo-public #promo-report .sm-promo-list h2{margin-top:10px}
+@media(max-width:570px){
+ html body.sm-promo-public #promo-report .sm-promo-hero{align-items:start;flex-direction:column;background:linear-gradient(120deg,#130932,#442291 85%,#7947e8)}
+ html body.sm-promo-public #promo-report .sm-promo-hero h1{font-size:clamp(27px,8.1vw,42px)}
+ html body.sm-promo-public #promo-report .sm-promo-hero-text{width:100%}
+}
+/* Arcade overrides are limited to the typeface and palette. */
+html body:has(.arcade-page){background-color:#f6f5fb!important}
+html body .arcade-page{
+ --wide:var(--nine-font)!important;--code:var(--nine-font)!important;--cream:#faf7ff;--hot:#cca5ff;
+ --spectrum:linear-gradient(115deg,#fff,#c7a7ff);accent-color:#8043dc;color:#17112b;
+}
+html body .arcade-page :is(.arcade-nav,.arcade-nav *,.arcade-foot),html body .arcade-page #arcade-mount #nine-arcade,html body .arcade-page #arcade-mount #nine-arcade *:not(svg,svg *){
+ font-family:var(--nine-font)!important;
+}
+html body .arcade-page .arcade-nav a:hover{color:#6227c6}
+html body .arcade-page #arcade-mount #nine-arcade .na-shell{background-color:#0d0821;border-color:#352361}
+html body .arcade-page #arcade-mount #nine-arcade .na-top{background-color:#0f0a22;border-color:#372754}
+html body .arcade-page #arcade-mount #nine-arcade .na-top button{background-color:#211638;color:#fff;border-color:#493665}
+html body .arcade-page #arcade-mount #nine-arcade .na-home{
+ background-color:#140b38;
+ background-image:radial-gradient(ellipse 68% 60% at 74% 112%,#f398ff 0%,#8d41ec 32%,#5121b088 68%,transparent),linear-gradient(144deg,#07051b 5%,#1c0d46 56%,#4d27b6);
+}
+html body .arcade-page #arcade-mount #nine-arcade .na-home-actions button{background-color:#1b113cbd;border-color:#c5b7f356;color:#fff}
+html body .arcade-page #arcade-mount #nine-arcade :is(.na-options,.na-card,.na-picker,.na-battle-song-picker){filter:grayscale(0);background-color:#100b21;border-color:#48356e}
+html body .arcade-page #arcade-mount #nine-arcade :is(.na-picker-detail,.na-sidebar,.na-levels,.na-community-editor){background-color:#17112c;border-color:#372952}
+html body .arcade-page #arcade-mount #nine-arcade :is(.na-options,.na-picker,.na-card) :is(input:not([type=range],[type=checkbox],[type=radio]),select,textarea,.na-level){background-color:#1e1535;border-color:#443260;color:#faf7ff}
+html body .arcade-page #arcade-mount #nine-arcade .na-picker .na-level:is([aria-current=true],:hover){background-color:#352161;border-color:#bf96ff}
+html body .arcade-page #arcade-mount #nine-arcade :is(.na-home-actions,.na-picker-detail,.na-card,.na-options) .na-primary{background-color:#eadfff;border-color:#eadfff;color:#221040}
+html body .arcade-page #arcade-mount #nine-arcade :is(.na-home-actions,.na-top) button:is(:hover,:focus-visible){background-color:#fff;border-color:#fff;color:#210e45}
+html body .arcade-page #arcade-mount #nine-arcade .na-key.na-pressed{background-color:#e3d5ff;color:#150532}
