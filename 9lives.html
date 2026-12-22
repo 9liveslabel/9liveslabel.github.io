@@ -11,7 +11,7 @@
 <meta name="description" content="Discover the latest 9lives releases, meet the artists and submit music to the label.">
 <link rel="icon" href="./favicon.svg">
 <link rel="preload" href="./assets/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./assets/nine-home.css?v=arcade-tour-1"></head>
+<link rel="stylesheet" href="./assets/nine-home.css?v=white-mark-1"></head>
 <body>
 <svg style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
 <defs>
@@ -47,6 +47,10 @@
 <button class="btn" data-go="12.5">Send a demo</button>
 </div>
 </div>
+<button id="scrollCue" type="button" data-go="1.56" aria-label="Scroll to explore">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15m-6-6 6 6 6-6"/></svg>
+<span>Scroll<span> to explore</span></span>
+</button>
 <div class="introFoot">
 <button id="artistsBadge" data-go="8.57"><svg aria-hidden="true"><use href="#spotify"/></svg>Featured artists</button>
 <div class="player">
@@ -62,9 +66,6 @@
 <div class="face first"><div class="pressing">
 <div class="grooves"></div>
 <div class="label"><svg viewBox="0 0 150 150">
-<defs><path id="topType" d="M 15,75 a60,60 0 1,1 120,0"/><path id="bottomType" d="M 8,75 a67,67 0 0,0 134,0"/></defs>
-<text><textPath href="#topType" startOffset="50%" text-anchor="middle">9LIVES RECORDS</textPath></text>
-<text><textPath href="#bottomType" startOffset="50%" text-anchor="middle">BRAZILIAN PHONK &amp; FUNK</textPath></text>
 <circle cx="11" cy="75" r="1.7"/><circle cx="139" cy="75" r="1.7"/>
 <use href="#cat" x="18" y="25" width="114" height="114"/>
 <circle cx="75" cy="75" r="3.65" stroke="#ffffff90" stroke-width=".8"/></svg></div></div></div>
@@ -130,20 +131,7 @@
 <footer><span>© 9lives LTD.</span><button data-go="0">Back to top</button></footer>
 </div>
 <div class="metal" aria-hidden="true">
-<svg id="chromeMark" viewBox="0 0 48 44" overflow="visible">
-<defs>
-<linearGradient id="silver" gradientUnits="userSpaceOnUse" x1="12.48" y1="5.7" x2="33.6" y2="38">
-<stop stop-color="#fdfaff"/><stop offset=".09" stop-color="#9e9dae"/><stop offset=".27" stop-color="#1c1b2b"/>
-<stop offset=".34" stop-color="#313442"/><stop offset=".6" stop-color="#fafaff"/><stop offset=".74" stop-color="#c5c4d7"/><stop offset=".93" stop-color="#6d6a86"/><stop offset="1" stop-color="#191625"/></linearGradient>
-<linearGradient id="rim" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".19" stop-color="#6e7686"/><stop offset=".45" stop-color="#f7efff"/><stop offset=".73" stop-color="#6d6589"/><stop offset="1" stop-color="#eeeeff"/></linearGradient>
-<path id="catStamp" fill-rule="evenodd" d="M8 4 21 13 27 13 40 4 39 28 31 38 17 38 9 28Z M13 21 21 24 17 28 13 26ZM35 21 27 24 31 28 35 26Z M21 31h6l-3 3z"/>
-<path id="catLines" d="m4 25 11 3M4 32l11-1m29-6-11 3m11 4-11-1" stroke-width="2"/>
-</defs>
-<g transform="translate(.15 1.15)" fill="#0e0d17" stroke="#0e0d17" stroke-width=".42"><use href="#catStamp"/><use href="#catLines"/></g>
-<g transform="translate(.08 .52)" fill="#2e2d3c" stroke="#34313c" stroke-width=".34"><use href="#catStamp"/><use href="#catLines"/></g>
-<use href="#catStamp" fill="url(#silver)" stroke="url(#rim)" stroke-linejoin="round" stroke-width=".29"/>
-<use href="#catLines" stroke="url(#silver)"/>
-</svg></div>
+<svg id="closingMark" viewBox="0 0 48 44" overflow="visible"><use href="#cat" width="48" height="48"/></svg></div>
 </section>
 </main>
 <div id="floatingPlayer" hidden><button id="pauseFloat" aria-label="Pause preview"><svg><use href="#pause"/></svg><span></span></button><button id="skipFloat" aria-label="Next track"><svg><use href="#next"/></svg></button></div>
