@@ -6,10 +6,11 @@
 <meta name="theme-color" content="#ffffff">
 <meta name="referrer" content="no-referrer">
 <script>window.NINE_BASE=/^\/9lives\.github\.io(?:\/|$)/i.test(location.pathname)?"/9lives.github.io":"";</script><script>if(/(?:^|[?&#])(?:access_token|refresh_token|token_hash|code|error_description)=/.test(location.search+location.hash)){location.replace(window.NINE_BASE+'/activate/'+location.search+location.hash)}</script>
-<script>if(location.hash==="#nine-arcade")location.replace("./arcade/")</script>
+<script>if(location.hash==="#nine-arcade")location.replace("./arcade/"+location.search)</script>
 <title>9lives — Brazilian phonk &amp; funk</title>
 <meta name="description" content="Discover the latest 9lives releases, meet the artists and submit music to the label.">
 <link rel="icon" href="./favicon.svg">
+<link rel="preload" href="./assets/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./assets/nine-home.css"></head>
 <body>
 <svg style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
@@ -141,6 +142,6 @@
 
 <audio id="sound" preload="metadata"></audio>
 <noscript>Open this file in a browser with JavaScript enabled to explore 9lives.</noscript>
-<script src="./config.js"></script>
+<script src="./config.js" defer></script>
 <script type="module" src="./assets/nine-home.js"></script>
 </body></html>

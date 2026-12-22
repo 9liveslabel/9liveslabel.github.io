@@ -13,7 +13,7 @@ body{margin:0;color:#fff;font-family:Inter,"Helvetica Neue",Arial,sans-serif;-we
 a,button{color:inherit;text-decoration:none;font:inherit;letter-spacing:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button{background:none;border:none;padding:0}button,a,input{outline-offset:4px}button:focus-visible,a:focus-visible{outline:3px solid #db9cff}
 h1,h2,p{margin:0}h1,h2{font-weight:455;letter-spacing:-.078em;line-height:.96}
-svg{flex:none;display:block;width:1em;height:1em}img{display:block;user-select:none;-webkit-user-drag:none}button:active,.btn:active{scale:.967}button,a{transition:color .24s,background-color .24s,scale .25s,box-shadow .25s}
+svg{flex:none;display:block;width:1em;height:1em}img{display:block;user-select:none;-webkit-user-drag:none}button:active,.btn:active{scale:.967}button,a{transition:color .33s,background-color .33s,scale .46s cubic-bezier(.16,1,.3,1),box-shadow .36s}
 [hidden]{display:none!important}
 #head{position:fixed;top:calc(var(--gap) - var(--navH)/2);left:50%;transform:translateX(-50%);z-index:30;width:max-content}
 nav{display:flex;height:var(--navH);border-radius:8px;background:#ededed;color:#0a0a0c;padding:1px;gap:1px;box-shadow:0 2px 8px #1513290d,0 2px 2px #15132904;font-size:var(--small);font-weight:485;letter-spacing:-.032em}
@@ -252,6 +252,11 @@ button svg{pointer-events:none}
  #end{--my:73.5%}
  .metal{width:min(82%,37svh)}
 }
+
+@media (prefers-reduced-motion:no-preference){
+ #rail,.names,#people button,.metal,#gateway svg{will-change:transform}
+ #people button,.record>img{transition-timing-function:cubic-bezier(.16,1,.3,1)}
+}
 html:has(dialog[open]){overflow:hidden}
 #people{display:grid;justify-items:center;gap:.28rem}
 #people button{width:max-content;max-width:86vw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;line-height:1.1;padding:0 .07em .07em}
@@ -259,8 +264,8 @@ html:has(dialog[open]){overflow:hidden}
 #people button:focus-visible{border-radius:8px}
 #people button::after{position:absolute;margin:.55em 0 0 .42em;font-size:.35em;content:"↗";opacity:0;transition:opacity .18s}
 #people button:is(:hover,:focus-visible)::after{opacity:.8}
-#previewEdit{padding:10px 18px;border:1px solid #ffffff47;border-radius:30px;font-size:14px;margin-top:24px;color:#e7dbff;background:#ffffff0b}
-#previewEdit:hover{background:#ffffff21}
+
+
 dialog{padding:0;max-height:90dvh;max-width:94vw;border:none;overscroll-behavior:contain;box-shadow:0 28px 100px #06011887;outline:none;border-radius:26px}
 dialog::backdrop{background:#050014a6;backdrop-filter:blur(13px)}
 .dismiss{z-index:3;position:absolute;right:18px;top:18px;font:400 24px/1 Inter,sans-serif;width:38px;height:38px;border-radius:50%;border:1px solid #ffffff4a;background:#ffffff12;color:#fff}
@@ -282,11 +287,11 @@ dialog::backdrop{background:#050014a6;backdrop-filter:blur(13px)}
 #profileLink{display:flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:#100d1a;border-radius:40px;padding:13px;font-size:15px;font-weight:550;margin-top:22px}
 #profileLink svg{font-size:21px}
 #profileLink:hover{background:#ebe1ff}
-#editArtists{color:#130f21;width:825px;background:#f5f3fb;padding:clamp(16px,3vw,30px)}
-#editArtists .dismiss{color:#110b23;background:#e6def9}
-@media(max-height:500px){.names h2{margin-bottom:.6em}#previewEdit{margin-top:10px;padding:5px 14px}}
+
+
+@media(max-height:500px){.names h2{margin-bottom:.6em}}
 @media(max-width:355px){nav #artistsNav{display:grid}nav .send{min-width:auto}nav{font-size:11px}}
-@media(prefers-reduced-motion:no-preference){dialog[open]{animation:enterProfile .3s cubic-bezier(.23,.7,.22,1)}@keyframes enterProfile{from{opacity:0;transform:translateY(12px) scale(.97)}}}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:enterProfile .44s cubic-bezier(.16,1,.3,1)}@keyframes enterProfile{from{opacity:0;transform:translateY(12px) scale(.97)}}}
 
 @media(max-width:640px){.steps:has(.dots button:nth-child(6)) .dots{display:none}}
 @media(max-height:540px){.names #people button{font-size:min(9vw,9vh)}}
