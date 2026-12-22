@@ -1,3 +1,4 @@
+@import url("./arcade-panels.css?v=1");
 @import url("./artist-editor.css");
 /* Shared public pages, reports and studio. Keep animation off the playable canvas. */
 :root{--nine-ink:#080808;--nine-paper:#f8f8f8;--motion:cubic-bezier(.22,.72,.18,1);--nine-line:#d7d7d7}
@@ -278,3 +279,67 @@ html body .arcade-page #arcade-mount #nine-arcade .na-picker .na-level:is([aria-
 html body .arcade-page #arcade-mount #nine-arcade :is(.na-home-actions,.na-picker-detail,.na-card,.na-options) .na-primary{background-color:#eadfff;border-color:#eadfff;color:#221040}
 html body .arcade-page #arcade-mount #nine-arcade :is(.na-home-actions,.na-top) button:is(:hover,:focus-visible){background-color:#fff;border-color:#fff;color:#210e45}
 html body .arcade-page #arcade-mount #nine-arcade .na-key.na-pressed{background-color:#e3d5ff;color:#150532}
+
+/* Public routes share the type and controls of the landing page. */
+html body #root .portal-shell.nine-public{
+ --wide:var(--nine-font)!important;--code:var(--nine-font)!important;--nine-ui:var(--nine-font)!important;
+ font-family:var(--nine-font)!important;
+ & .nine-public-header .nine-public-brand,& .nine-public-header .nine-public-brand span{font-family:var(--nine-font)!important;font-weight:590!important;font-size:25px!important;letter-spacing:-.063em!important}
+ & .nine-public-header .nine-public-nav a{font-family:var(--nine-font)!important;font-weight:525!important;letter-spacing:-.023em!important}
+}
+html body:has(#root .nine-public):not(:has(.stats-stage,.nine-login)){background:#f7f7fa!important}
+html body #root .portal-shell.nine-public:not(:has(.stats-stage,.nine-login)){
+ --nine-paper:#fff;--cream:#17131e;--hot:#6637ce;--nine-ink:#17131e;--nine-line:#e2ddec;
+ background:#f7f7fa!important;color:var(--nine-ink);color-scheme:light;
+ & *:not(svg,svg *){font-family:var(--nine-font)!important;font-style:normal}
+ & .nine-public-header{background:transparent!important;color:var(--nine-ink)}
+ & .nine-public-header .nine-public-brand{color:#17131e!important}
+ & .nine-public-header .nine-public-nav{background:white;border-color:#e6e4eb;box-shadow:0 5px 18px #20153908}
+ & .nine-public-header .nine-public-nav a{color:#17131e;background:none}
+ & .nine-public-header .nine-public-nav :is(a.active,a:hover){background:#17131e;color:white}
+ & :is(h1,h2,h3,.display,.intro .display,.formpanel h2,.name){color:var(--nine-ink);font-weight:550!important;text-transform:none!important;line-height:1.06!important;letter-spacing:-.055em!important;font-style:normal!important}
+ & :is(.reading,.detail,.wrap.section,.content,.filter,.meta,.cards,.cards a,.artistline,.back){color:var(--nine-ink)}
+ & :is(.lead,.muted,.meta small,.fine,.reading p,.detail p,.hint,.formpanel label small,.artistline small){color:#605b6f}
+ & :is(.reading,.detail,.wrap.section) :is(a:not(.btn),.textlink,.back,.eyebrow){color:#5326b5}
+ & :is(.formpage,.section) .intro{
+  padding:clamp(22px,3.4vw,50px)!important;box-sizing:border-box;background:var(--glow)!important;color:white;border:0;box-shadow:none;filter:none!important;border-radius:24px;overflow:hidden;
+  & :is(h1,h1 span,.display,.display span,.eyebrow,a){color:white!important;background:none;-webkit-text-fill-color:white;font-weight:530!important}
+  & .display{font-size:clamp(36px,5.1vw,78px)!important;line-height:.98!important;letter-spacing:-.07em!important}
+  & :is(p,.muted,.hint,.fine){color:#e1d5ff!important;letter-spacing:-.015em}
+ }
+ & .formpanel{filter:none!important;background:white!important;border:1px solid #e6e2ed;border-radius:23px;box-shadow:0 6px 24px #21104505;color:var(--nine-ink)}
+ & .formpanel h2{font-size:clamp(23px,2.5vw,32px)!important}
+ & :is(label,.check,.field){color:#282236;letter-spacing:-.01em;font-weight:500}
+ & .upload{background:#f7f4ff;border:1px dashed #c5b3ec;border-radius:16px;color:#43268d}
+ & :is(.formpanel,.filter) :is(input:not([type=file],[type=checkbox],[type=radio]),select,textarea){border:1px solid #dfdce9;border-radius:12px;background:#fbfbfd;color:#17131e;accent-color:var(--iris)}
+ & :is(.formpanel,.filter) :is(input,textarea)::placeholder{color:#736f81}
+ & :is(.btn,.btn.light,button[type=submit]){background:#17131e;color:white;border-radius:12px;border-color:transparent;letter-spacing:-.018em;font-weight:530}
+ & :is(.btn,button[type=submit]):enabled:hover,& a.btn:hover{background:var(--iris);color:white}
+ & :is(.textlink,.fine a,.formpanel .textlink){color:#5a29c4}
+ & :is(input,button,textarea,select,a):focus-visible{outline:3px solid #9b79ee;outline-offset:3px}
+ & .artistline{border-color:#e5dfef}
+ & .reading{max-width:780px}
+ & .reading p{line-height:1.65}
+}
+html body #root .workspace .workmain .nine-arcade-admin{
+ &>section{border-radius:16px!important;border-color:#e7e3ef!important;background:#fbfafe!important}
+ & .ar-reviews{padding:clamp(14px,3vw,21px);margin:14px 0;color:#211735;overflow-wrap:anywhere}
+ & .ar-reviews :is(.ar-row,.ar-flags,.ar-controls,h3){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+ & .ar-reviews .ar-row{justify-content:space-between}
+ & .ar-reviews h3{margin:0;font-size:21px!important}
+ & .ar-reviews :is(.ar-flags span,h3 span){background:#ede6ff;color:#562ab4;border-radius:20px;line-height:1.3;padding:5px 10px;font-size:12px;font-weight:540;letter-spacing:-.01em}
+ & .ar-reviews :is(p,small,[role=status]){font-size:14px;color:#60596e;line-height:1.45;margin:8px 0}
+ & .ar-reviews [role=status]{font-weight:550;color:#542ba9}
+ & .ar-reviews article{padding:16px;background:white;border-radius:14px;border:1px solid #e5dfef;margin:16px 0 0}
+ & .ar-reviews article :is(strong,b){font-weight:560;letter-spacing:-.035em;font-size:18px}
+ & .ar-reviews .ar-flags{margin:12px 0}
+ & .ar-reviews button{padding:10px 14px;border-radius:11px;border:1px solid #dfd7ee;background:#fff;color:#241c32;font-size:14px;font-weight:540;cursor:pointer;line-height:1.2}
+ & .ar-reviews button.ar-publish{background:#1d1727;color:white;border-color:transparent}
+ & .ar-reviews button:hover:enabled{background:#6033ce;color:white}
+ & .ar-reviews button:disabled{opacity:.55;cursor:default}
+ & .ar-reviews article+.ar-row{margin-top:15px}
+}
+html body #root .portal-shell.nine-public:not(:has(.stats-stage,.nine-login)) .nine-public-header .nine-public-brand svg:first-child{background:none!important;color:#17131e!important;padding:0;width:31px;height:31px;filter:none}
+html body #root .portal-shell.nine-public .formpage .intro .display{overflow-wrap:normal;text-wrap:balance}
+html body #root .portal-shell.nine-public .formpage .intro .hint svg{color:#eee4ff}
+html body #root .portal-shell.nine-public:not(:has(.stats-stage,.nine-login)) main .formpanel .upload{background:#f7f4ff;color:#372352;border-radius:15px}

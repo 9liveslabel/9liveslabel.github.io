@@ -11,7 +11,7 @@
 <meta name="description" content="Discover the latest 9lives releases, meet the artists and submit music to the label.">
 <link rel="icon" href="./favicon.svg">
 <link rel="preload" href="./assets/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./assets/nine-home.css?v=white-mark-1"></head>
+<link rel="stylesheet" href="./assets/nine-home.css?v=cue-2"></head>
 <body>
 <svg style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
 <defs>
@@ -47,18 +47,11 @@
 <button class="btn" data-go="12.5">Send a demo</button>
 </div>
 </div>
+<div class="introFoot">
 <button id="scrollCue" type="button" data-go="1.56" aria-label="Scroll to explore">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15m-6-6 6 6 6-6"/></svg>
 <span>Scroll<span> to explore</span></span>
 </button>
-<div class="introFoot">
-<button id="artistsBadge" data-go="8.57"><svg aria-hidden="true"><use href="#spotify"/></svg>Featured artists</button>
-<div class="player">
-<a id="trackInfo" title="Open track on Spotify"><strong id="trackTitle"></strong><span id="trackArtist"></span></a>
-<label id="seek"><span id="wave"></span><input type="range" aria-label="Seek in song preview" min="0" max="100" step="0.1" value="0"></label>
-<button id="playButton" class="disc" aria-label="Play track preview"><svg><use href="#play"/></svg></button>
-<button id="nextButton" aria-label="Preview next track"><svg><use href="#next"/></svg></button>
-</div>
 </div>
 </div></section>
 <div id="cubeBox" aria-hidden="true">
@@ -150,8 +143,8 @@
 <button type="button" id="tourSoundButton" hidden aria-label="Mute tour music">
 <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M2 9H6L12 4V20L6 15H2Z"/><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path class="audible" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path class="silent" d="M16 9L22 15M22 9L16 15"/></g></svg><span></span></button>
 <audio id="tourSound" preload="none" loop></audio>
-<audio id="sound" preload="metadata"></audio>
+<audio id="sound" preload="none"></audio>
 <noscript>Open this file in a browser with JavaScript enabled to explore 9lives.</noscript>
 <script src="./config.js" defer></script>
-<script type="module" src="./assets/nine-home.js?v=arcade-tour-1"></script>
+<script type="module" src="./assets/nine-home.js?v=cue-2"></script>
 </body></html>

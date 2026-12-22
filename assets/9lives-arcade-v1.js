@@ -277,7 +277,7 @@ function liftLane(lane,t=now(),cancel=false){
   resolveSpecial(i,t,Math.max(err,h.delta),lane);
  }
 }
-function dragSlide(e){
+function dragSlide(e){if(!trustedArcadeEvent(e))return;
  if(mode!=="playing"||!run?.special)return;
  const pad=pointerPads.get(e.pointerId);
  if(!pad||pad.lanes.length!==1)return;
@@ -295,7 +295,7 @@ function dragSlide(e){
   return;
  }
 }
-function dropPointer(e){
+function dropPointer(e){if(!trustedArcadeEvent(e))return;
  const pad=pointerPads.get(e.pointerId);if(!pad)return;
  pointerPads.delete(e.pointerId);syncTouchVisuals();
  for(const l of pad.lanes)if(!keys[l].classList.contains("na-pressed"))liftLane(l,now(),e.type!=="pointerup");
@@ -1533,7 +1533,7 @@ const titleObserver=new ResizeObserver(([entry])=>{
 titleObserver.observe(el.detail);
 document.fonts.ready.then(fitSongTitle);
 document.fonts.addEventListener("loadingdone",fitSongTitle);
-function setCard(k,title,desc,buttons,stats){if(mode==="menu")requestAnimationFrame(fitSongTitle);el.overlay.hidden=false;const target=mode==="menu"?el.detail:el.overlay;if(el.card.parentElement!==target)target.append(el.card);el.card.replaceChildren();let a=document.createElement("div");a.className="na-kicker";a.textContent=k;let h=document.createElement("h3");h.textContent=title;let p=document.createElement("p");p.textContent=desc;if(k)el.card.append(a);el.card.append(h);if(desc)el.card.append(p);if(stats){let d=document.createElement("div");d.className="na-stats";for(const [name,v,ink] of stats){let item=document.createElement("div"),b=document.createElement("b"),s=document.createElement("small");b.textContent=v;if(ink)b.style.color=ink;s.textContent=name;item.append(b,s);d.append(item);}el.card.append(d);}let d=document.createElement("div");d.className="na-actions";for(const [label,fn,primary] of buttons){let b=document.createElement("button");b.type="button";if(primary)b.className="na-primary";b.disabled=loading;b.textContent=label;b.onclick=fn;d.append(b);}el.card.append(d);}
+function setCard(k,title,desc,buttons,stats){if(mode==="menu")requestAnimationFrame(fitSongTitle);el.overlay.hidden=false;const target=mode==="menu"?el.detail:el.overlay;if(el.card.parentElement!==target)target.append(el.card);el.card.replaceChildren();let a=document.createElement("div");a.className="na-kicker";a.textContent=k;let h=document.createElement("h3");h.textContent=title;let p=document.createElement("p");p.textContent=desc;if(k)el.card.append(a);el.card.append(h);if(desc)el.card.append(p);if(stats){let d=document.createElement("div");d.className="na-stats";for(const [name,v,ink] of stats){let item=document.createElement("div"),b=document.createElement("b"),s=document.createElement("small");b.textContent=v;if(ink)b.style.color=ink;s.textContent=name;item.append(b,s);d.append(item);}el.card.append(d);}let d=document.createElement("div");d.className="na-actions";for(const [label,fn,primary] of buttons){let b=document.createElement("button");b.type="button";if(primary)b.className="na-primary";b.disabled=loading;b.textContent=label;b.onclick=playerAction(fn);d.append(b);}el.card.append(d);}
 function resumeFor(i){if(levels[i]?.removed)return false;const r=saved.resume,c=chart(i);return !!(r&&(r.levelId===undefined?r.level===i:r.levelId===levels[i].rowId)&&r.chartId===c.id&&r.offset<c.duration);}
 function home(){if(loading)return;if(preview)return returnToEditor();if(editorGuard&&!editorGuard())return;if(duelLive&&mode==="playing"){void duelForfeit();return;}if(duelLive){duelError="Please keep this match open until both results are ready.";renderDuelLobby(true);return;}if(editorCleanup){editorCleanup();editorCleanup=null;}captureLane=-1;if(mode==="playing")pause();mode="home";run=null;refresh();}
 const sharedCommunityParam=new URLSearchParams(location.search).get("level");
@@ -1564,7 +1564,7 @@ draftLinks.className="na-draft-links";
 el.myDrafts=document.createElement("button");el.myDrafts.type="button";
 el.myDrafts.textContent="My drafts";el.myDrafts.onclick=openDraftList;
 el.myLevels.before(draftLinks);draftLinks.append(el.myLevels,el.myDrafts);
-el.home.onclick=()=>{if(!accountBusy)home();};el.play.onclick=()=>{collection="official";run=null;showList(true);menu();const current=el.levels.querySelector('[aria-current="true"]');if(current&&!compactPicker.matches){const a=current.getBoundingClientRect(),b=el.levels.getBoundingClientRect();if(a.top<b.top)el.levels.scrollTop+=a.top-b.top;else if(a.bottom>b.bottom)el.levels.scrollTop+=a.bottom-b.bottom;}fitOnScreen();};el.community.onclick=async()=>{collection="community";difficultySort="plays";showList(true);myLevelsOnly=false;difficultyFilter="";el.communitySearch.value="";run=null;loading=true;refresh();try{await loadCommunity();}catch(e){el.status.textContent=e.message;}finally{loading=false;menu();fitOnScreen();}};el.communitySearch.oninput=()=>{showList(true);menu();};el.difficultySort.onchange=()=>{difficultySort=el.difficultySort.value;showList(true);menu();};el.createChart.onclick=openCreator;el.editChart.onclick=()=>openCommunitySpeedEditor(chosen);el.myLevels.onclick=()=>{if(!accountRequired())return;myLevelsOnly=!myLevelsOnly;showList(true);menu();};el.settings.onclick=el.settingsTop.onclick=()=>{
+el.home.onclick=()=>{if(!accountBusy)home();};el.play.onclick=e=>{if(!trustedArcadeEvent(e))return;collection="official";run=null;showList(true);menu();const current=el.levels.querySelector('[aria-current="true"]');if(current&&!compactPicker.matches){const a=current.getBoundingClientRect(),b=el.levels.getBoundingClientRect();if(a.top<b.top)el.levels.scrollTop+=a.top-b.top;else if(a.bottom>b.bottom)el.levels.scrollTop+=a.bottom-b.bottom;}fitOnScreen();};el.community.onclick=async e=>{if(!trustedArcadeEvent(e))return;collection="community";difficultySort="plays";showList(true);myLevelsOnly=false;difficultyFilter="";el.communitySearch.value="";run=null;loading=true;refresh();try{await loadCommunity();}catch(e){el.status.textContent=e.message;}finally{loading=false;menu();fitOnScreen();}};el.communitySearch.oninput=()=>{showList(true);menu();};el.difficultySort.onchange=()=>{difficultySort=el.difficultySort.value;showList(true);menu();};el.createChart.onclick=openCreator;el.editChart.onclick=()=>openCommunitySpeedEditor(chosen);el.myLevels.onclick=()=>{if(!accountRequired())return;myLevelsOnly=!myLevelsOnly;showList(true);menu();};el.settings.onclick=el.settingsTop.onclick=()=>{
  if(loading||duelLive||accountBusy)return;
  if(mode==="playing")pause();
  const previous=mode;
@@ -1588,7 +1588,7 @@ function now(){if(!audio)return 0;let audible=audio.currentTime-(audio.baseLaten
 function setupAudio(offset,delay=2){stopAudio();output=audio.createGain();output.gain.value=saved.volume*.7;const compressor=audio.createDynamicsCompressor();if(run.chart.source!=="original"){output.connect(audio.destination);}else{output.connect(compressor);compressor.connect(audio.destination);}clock=audio.currentTime+delay-offset;const c=run.chart;
 if(c.source!=="original"){source=audio.createBufferSource();source.buffer=preview?.buffer||published.get(chosen).buffer;source.connect(output);source.start(clock+offset,offset,Math.max(.001,c.duration-offset));}else{let idx=c.music.findIndex(n=>n.t>=offset-.001);if(idx<0)idx=c.music.length;const schedule=()=>{const until=audio.currentTime-clock+.19;while(idx<c.music.length&&c.music[idx].t<=until){const n=c.music[idx++];sound(n,clock+n.t);}};schedule();interval=setInterval(schedule,35);}
 for(let k=0;k<3;k++){let at=audio.currentTime+delay-1.8+k*.55;if(at>audio.currentTime+.02)tone(at,k===2?880:440,k===2?880:440,.09,.07,"sine");}}
-function snapshot(){if(preview||!run||duelLive)return;const offset=mode==="playing"?clamp(now(),run.startOffset,run.chart.duration):run.offset;run.offset=offset;if(run.record){const {id,key,events}=run.record;try{localStorage.setItem(key,JSON.stringify({id,events}))}catch{}}saved.resume={receipt:run.record?.id,level:chosen,levelId:levels[chosen].rowId,chartId:run.chart.id,offset,done:run.done,score:run.score,combo:run.combo,bestCombo:run.bestCombo,offbeat:run.offbeat,points:run.points,resolved:run.resolved,perfect:run.perfect,miss:run.miss};save();}
+function snapshot(){if(preview||!run||duelLive)return;const offset=mode==="playing"?clamp(now(),run.startOffset,run.chart.duration):run.offset;run.offset=offset;if(run.record){const {id,key,events}=run.record;try{localStorage.setItem(key,JSON.stringify({id,events,pace:run.pace}))}catch{}}saved.resume={receipt:run.record?.id,level:chosen,levelId:levels[chosen].rowId,chartId:run.chart.id,offset,done:run.done,score:run.score,combo:run.combo,bestCombo:run.bestCombo,offbeat:run.offbeat,points:run.points,resolved:run.resolved,perfect:run.perfect,miss:run.miss};save();}
 async function recordCommunityPlay(level,token,runId){
  const body={action:"record_play",token,level_id:level.rowId.slice(10),run_id:runId};
  for(let attempt=0;attempt<2;attempt++){try{const result=await accountApi(body,true);if(Number.isFinite(result.play_count)){level.playCount=Math.max(level.playCount||0,result.play_count);if(mode==="menu"&&levels[chosen]===level)menu();}return;}catch(e){if(e.status&&e.status<500)return;}}
@@ -1807,17 +1807,53 @@ function draw(t){
  if(active&&t<run.startOffset-.55){const n=Math.max(1,Math.ceil(run.startOffset-t));text(n===1?"READY":"GET READY",f.x+f.w/2,f.y+f.h/2,36,"#fff","center",800);}
  ctx.restore();
 }
-function tick(ts){if(disposed)return;raf=requestAnimationFrame(tick);if(!section.isConnected){disposed=true;stopAudio();cancelAnimationFrame(raf);return;}if(mode!=="playing"||!run)return;const t=now();if(t>=run.startOffset){const ns=run.chart.notes,w=(duelLive?.win??playLevel().win)+HIT_GRACE;if(run.special)advanceSpecial(t,w);else while(run.head<ns.length&&ns[run.head].t<t-w){if(!run.done[run.head])miss(run.head,t);run.head++;}if(t>=run.chart.duration+.25){end();return;}if(t-run.lastSave>=.9){run.lastSave=t;snapshot();}}if(ts-lastDraw>12){lastDraw=ts;draw(t);}}
-function keydown(e){if(dialog.open)return;if(mode==="settings"&&captureLane>=0){if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;if(e.code==="Tab"){captureLane=-1;updateBindingUI();return;}e.preventDefault();e.stopPropagation();if(e.code==="Escape"){captureLane=-1;el.bindStatus.textContent="Key assignment cancelled.";updateBindingUI();return;}if(!bindable(e.code)){el.bindStatus.textContent="Choose a letter, number, arrow or punctuation key.";return;}const other=saved.bindings.indexOf(e.code);if(other!==-1&&other!==captureLane){el.bindStatus.textContent="That key is already assigned to lane "+(other+1)+".";return;}saved.bindings[captureLane]=e.code;captureLane=-1;el.bindStatus.textContent="Keybind saved.";updateBindingUI();savePrefs();return;}if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||mode!=="playing")return;const target=e.target;if(target&&/INPUT|TEXTAREA|SELECT/.test(target.tagName))return;if(e.code==="Escape"){e.preventDefault();pause();return;}const lane=bindingLane(e.code,saved.bindings);if(lane<0||lane>=playLevel().keyCount)return;e.preventDefault();if(heldKeys.has(e.code))return;heldKeys.set(e.code,lane);syncTouchVisuals();hit(lane);}
-function keyup(e){const lane=heldKeys.get(e.code);if(heldKeys.delete(e.code)){syncTouchVisuals();if(!keys[lane].classList.contains("na-pressed"))liftLane(lane)}}
+function tick(ts){if(disposed)return;raf=requestAnimationFrame(tick);if(!section.isConnected){disposed=true;stopAudio();cancelAnimationFrame(raf);return;}if(mode!=="playing"||!run)return;const t=now();samplePace(t);if(t>=run.startOffset){const ns=run.chart.notes,w=(duelLive?.win??playLevel().win)+HIT_GRACE;if(run.special)advanceSpecial(t,w);else while(run.head<ns.length&&ns[run.head].t<t-w){if(!run.done[run.head])miss(run.head,t);run.head++;}if(t>=run.chart.duration+.25){end();return;}if(t-run.lastSave>=.9){run.lastSave=t;snapshot();}}if(ts-lastDraw>12){lastDraw=ts;draw(t);}}
+// Only accept events delivered by the browser to the input handler.
+// This is a UI safeguard. The server grades every ranked replay independently.
+function trustedArcadeEvent(e){
+ return e instanceof Event && e.isTrusted===true;
+}
+function playerAction(fn){
+ return function(e){if(trustedArcadeEvent(e))return fn.call(this,e)};
+}
+// Compare sustained, uninterrupted playback against elapsed real time.
+// Pauses, count-in, hidden tabs and stalled frames never count as slow play.
+function newPace(previous){
+ const ms=v=>Number.isSafeInteger(v)&&v>=0&&v<1e8?v:0;
+ return {wall:ms(previous?.wall),slow:ms(previous?.slow),loss:ms(previous?.loss)};
+}
+function samplePace(t){
+ if(!run.pace)return;
+ const wall=performance.now(),m=run.intervalSample;
+ if(!audio||audio.state!=="running"||document.hidden||t<run.startOffset||!Number.isFinite(t)){
+  run.intervalSample=null;return;
+ }
+ const rate=source?.playbackRate?.value??1;
+ if(!m||wall-m.last>400||wall<m.last||t<m.song){
+  run.intervalSample={at:wall,last:wall,song:t,rate};return;
+ }
+ m.last=wall;
+ if(wall-m.at<2400)return;
+ const ms=Math.round(wall-m.at),played=1000*(t-m.song);
+ // A short scheduling hiccup cannot qualify as a sustained slowdown.
+ const ratio=Math.min(played/ms,m.rate===rate?rate:1);
+ if(Number.isFinite(ratio)&&ratio>=0&&ratio<=1.2){
+  run.pace.wall+=ms;
+  if(ratio<.84){run.pace.slow+=ms;run.pace.loss+=Math.round(ms*(1-ratio))}
+ }
+ run.intervalSample={at:wall,last:wall,song:t,rate};
+}
+
+function keydown(e){if(!trustedArcadeEvent(e))return;if(dialog.open)return;if(mode==="settings"&&captureLane>=0){if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;if(e.code==="Tab"){captureLane=-1;updateBindingUI();return;}e.preventDefault();e.stopPropagation();if(e.code==="Escape"){captureLane=-1;el.bindStatus.textContent="Key assignment cancelled.";updateBindingUI();return;}if(!bindable(e.code)){el.bindStatus.textContent="Choose a letter, number, arrow or punctuation key.";return;}const other=saved.bindings.indexOf(e.code);if(other!==-1&&other!==captureLane){el.bindStatus.textContent="That key is already assigned to lane "+(other+1)+".";return;}saved.bindings[captureLane]=e.code;captureLane=-1;el.bindStatus.textContent="Keybind saved.";updateBindingUI();savePrefs();return;}if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||mode!=="playing")return;const target=e.target;if(target&&/INPUT|TEXTAREA|SELECT/.test(target.tagName))return;if(e.code==="Escape"){e.preventDefault();pause();return;}const lane=bindingLane(e.code,saved.bindings);if(lane<0||lane>=playLevel().keyCount)return;e.preventDefault();if(heldKeys.has(e.code))return;heldKeys.set(e.code,lane);syncTouchVisuals();hit(lane);}
+function keyup(e){if(!trustedArcadeEvent(e))return;const lane=heldKeys.get(e.code);if(heldKeys.delete(e.code)){syncTouchVisuals();if(!keys[lane].classList.contains("na-pressed"))liftLane(lane)}}
 bindButtons.forEach((b,i)=>{b.onclick=()=>{captureLane=i;el.bindStatus.textContent="Press a key for lane "+(i+1)+". Esc to cancel.";updateBindingUI();};});el.resetBindings.onclick=()=>{saved.bindings=defaultBindings.slice();captureLane=-1;el.bindStatus.textContent="Default keys restored.";updateBindingUI();savePrefs();};el.noteSize.oninput=()=>{saved.noteSize=normalizeNoteSize(Number(el.noteSize.value));updateSizeUI();savePrefs();};el.resetSize.onclick=()=>{saved.noteSize=100;updateSizeUI();savePrefs();};section.querySelectorAll("[data-shape]").forEach(b=>b.onclick=()=>{saved.noteShape=b.dataset.shape;updateBindingUI();savePrefs();});section.querySelectorAll("[data-direction]").forEach(b=>b.onclick=()=>{saved.scrollDirection=b.dataset.direction;updateBindingUI();fitCanvas();savePrefs();});
 window.addEventListener("keydown",keydown);window.addEventListener("keyup",keyup);
 const controls=[...keys,el.chord],lastPointerTap=new WeakMap();
 function syncTouchVisuals(){for(const [i,b] of keys.entries())b.classList.toggle("na-pressed",[...heldKeys.values()].includes(i)||[...pointerPads.values()].some(v=>v.lanes.includes(i)));el.chord.classList.toggle("na-pressed",[...pointerPads.values()].some(v=>v.button===el.chord));}
 function firePad(lanes){const t=now();for(const lane of lanes)hit(lane,t);}
-for(const [i,b] of controls.entries()){const activeLanes=()=>b===el.chord?Array.from({length:playLevel().keyCount},(_,lane)=>lane):[i];b.addEventListener("pointermove",dragSlide);b.addEventListener("pointerdown",e=>{if(mode!=="playing"||b.hidden||e.button!==0||pointerPads.has(e.pointerId))return;e.preventDefault();lastPointerTap.set(b,performance.now());const lanes=activeLanes();pointerPads.set(e.pointerId,{button:b,lanes});try{b.setPointerCapture(e.pointerId);}catch{}syncTouchVisuals();firePad(lanes);});for(const name of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(name,dropPointer);b.addEventListener("click",e=>{if(e.detail===0&&!e.pointerType&&mode==="playing"&&!b.hidden&&performance.now()-(lastPointerTap.get(b)??-Infinity)>500)firePad(activeLanes());});b.addEventListener("contextmenu",e=>e.preventDefault());}
+for(const [i,b] of controls.entries()){const activeLanes=()=>b===el.chord?Array.from({length:playLevel().keyCount},(_,lane)=>lane):[i];b.addEventListener("pointermove",dragSlide);b.addEventListener("pointerdown",e=>{if(!trustedArcadeEvent(e)||mode!=="playing"||b.hidden||e.button!==0||pointerPads.has(e.pointerId))return;e.preventDefault();lastPointerTap.set(b,performance.now());const lanes=activeLanes();pointerPads.set(e.pointerId,{button:b,lanes});try{b.setPointerCapture(e.pointerId);}catch{}syncTouchVisuals();firePad(lanes);});for(const name of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(name,dropPointer);b.addEventListener("click",e=>{if(trustedArcadeEvent(e)&&e.detail===0&&!e.pointerType&&mode==="playing"&&!b.hidden&&performance.now()-(lastPointerTap.get(b)??-Infinity)>500)firePad(activeLanes());});b.addEventListener("contextmenu",e=>e.preventDefault());}
 window.addEventListener("pointerup",dropPointer);window.addEventListener("pointercancel",dropPointer);
-el.pause.onclick=pause;el.restart.onclick=()=>{if(mode!=="playing"||!run||duelLive)return;if(preview)return playtestRun(false);stopAudio();mode="menu";start(false);};el.volume.oninput=()=>{saved.volume=+el.volume.value;if(output)output.gain.setTargetAtTime(saved.volume*.7,audio.currentTime,.04);save();};el.motion.onclick=()=>{saved.motion=!saved.motion;showPerformance();save();};window.addEventListener("pagehide",()=>{if(mode==="playing")snapshot();if(arcadeAccount)flushCloud(true);});window.addEventListener("online",()=>{if(arcadeAccount&&cloudDirty)flushCloud();});document.addEventListener("visibilitychange",()=>{if(document.hidden&&mode==="playing"&&!duelLive)pause();});
+el.pause.onclick=playerAction(pause);el.restart.onclick=e=>{if(!trustedArcadeEvent(e)||mode!=="playing"||!run||duelLive)return;if(preview)return playtestRun(false);stopAudio();mode="menu";start(false);};el.volume.oninput=()=>{saved.volume=+el.volume.value;if(output)output.gain.setTargetAtTime(saved.volume*.7,audio.currentTime,.04);save();};el.motion.onclick=()=>{saved.motion=!saved.motion;showPerformance();save();};window.addEventListener("pagehide",()=>{if(mode==="playing")snapshot();if(arcadeAccount)flushCloud(true);});window.addEventListener("online",()=>{if(arcadeAccount&&cloudDirty)flushCloud();});document.addEventListener("visibilitychange",()=>{if(document.hidden&&mode==="playing"&&!duelLive)pause();});
 window.addEventListener("blur",()=>{if(duelLive&&run?.special)for(const l of run.special.pressed)liftLane(l,now(),true);pointerPads.clear();heldKeys.clear();syncTouchVisuals();if(mode==="playing"&&!duelLive)pause();});window.addEventListener("resize",()=>{updateTouchLayout();if(mode!=="playing"&&run)draw(run.offset||0);});touchQuery.addEventListener?.("change",updateTouchLayout);
 
 
@@ -1881,23 +1917,30 @@ function recordRun(level,valid,old){
  const key="9lives-evidence-"+arcadeAccount.id;
  let events=[];
  if(valid){
-  try{const previous=JSON.parse(localStorage.getItem(key));if(previous?.id===id)events=previous.events.slice(0,old.resolved)}catch{}
+  try{const previous=JSON.parse(localStorage.getItem(key));if(previous?.id===id){events=previous.events.slice(0,old.resolved);run.pace=newPace(previous.pace)}}catch{}
   if(events.length!==old.resolved)return;
  }
+ run.pace??=newPace();
  run.record={id,key,events,heads:new Map(),receipt:valid?Promise.resolve():recordCommunityPlay(level,cloudToken,id)};
 }
 function submitRecord(l,r){
  if(!r.record)return;
  const {events,receipt,id,key}=r.record,token=cloudToken;
  for(let i=0;i<r.done.length;i++)if(!r.done[i])events.push([i]);
- const arg={run:id,level:l.rowId.slice(10),revision:l.revision,events,offbeat:r.offbeat};
+ const arg={run:id,level:l.rowId.slice(10),revision:l.revision,events,offbeat:r.offbeat,pace:r.pace};
  try{localStorage.removeItem(key)}catch{}
  r.submitting=receipt.then(()=>social("score",arg,token)).catch(async err=>{
   if(err.message.includes("already processed"))return;
   await new Promise(resolve=>setTimeout(resolve,1100));
-  try{await social("score",arg,token)}catch(e){
+  try{return await social("score",arg,token)}catch(e){
    if(e.message.includes("already processed"))return;
    if(run===r&&mode==="result")el.card.append(makeNode("small","Leaderboard sync failed. Your personal best is saved separately."));
+  }
+ }).then(data=>{
+  if(!data?.under_review)return;
+  if(run===r&&mode==="result"){
+   const notice=makeNode("small","This score is pending leaderboard review. Your personal progress is saved.","na-pending");
+   notice.setAttribute("role","status");el.card.append(notice);
   }
  });
 }
@@ -2009,7 +2052,7 @@ async function smallPic(file){
 async function openSocial(scope,tab=scope.user?"profile":"leaders",back=null){
  const seq=++socialPage,user=scope.user,mine=user&&user===arcadeAccount?.username;
  const current=()=>dialog.open&&seq===socialPage;
- const close=makeBtn("Close",()=>dialog.close());
+ const close=makeBtn("Close",()=>dialog.close(),"ns-close");
  const bar=box("ns-bar",makeNode("strong",user?"Player profile":"Community level"),close);
  if(back)bar.prepend(makeBtn("← Back",back));
  const body=box("ns-body");dialog.replaceChildren(bar,body);
@@ -2041,20 +2084,20 @@ async function openSocial(scope,tab=scope.user?"profile":"leaders",back=null){
   body.replaceChildren(box("ns-row",pic,box("grow",badged(makeNode("h3","@"+user),data.developer),actions)),makeNode("h4","Community stats"),box("ns-actions",stat(data.levels,"Played"),stat(data.clears,"Cleared"),stat(data.levels?pct(data.average):"—","Avg. best")),makeNode("h4","Hardest clears"));
   if(!data.hardest.length)body.append(note("No rated clears yet."));
   for(const row of data.hardest){
-   const tag=note(row.difficulty);if(Object.hasOwn(difficultyColors,row.difficulty))tag.style.color=difficultyColors[row.difficulty];
+   const tag=note(row.difficulty);if(Object.hasOwn(difficultyColors,row.difficulty)){tag.className="ns-rating";tag.style.setProperty("--rating",difficultyColors[row.difficulty])}
    const link=makeBtn(row.title,()=>{const url=new URL(location.pathname,location.origin);url.searchParams.set("level",row.id);location.assign(url.href)},"link");
    body.append(box("ns-row",box("grow",link,makeNode("br"),tag),makeNode("b",pct(row.accuracy),"ns-num")));
   }
   body.append(makeNode("h4","Posts"));
  }else{
   const l=levels.find(l=>l.rowId==="community:"+scope.level);
-  body.replaceChildren(makeNode("h3",l?.title||"Community"),box("ns-actions",makeBtn("Leaderboard",go("leaders"),tab==="leaders"?"on":""),makeBtn("Comments",go("comments"),tab==="comments"?"on":"")));
+  body.replaceChildren(makeNode("h3",l?.title||"Community"),box("ns-actions ns-tabs",makeBtn("Leaderboard",go("leaders"),tab==="leaders"?"on":""),makeBtn("Comments",go("comments"),tab==="comments"?"on":"")));
   if(tab==="leaders"){
    body.append(status);
    if(run?.submitting)await run.submitting;const data=await social("leaders",scope);if(!current())return;
    status.textContent=data.rows.length?"Top 10 · Best accuracy per player":"No scores yet. Play to set the first one.";
    data.rows.forEach((r,i)=>{const n=makeNode("b",pct(r.accuracy)+(r.historical?" *":""),"ns-num");
-    body.append(box("ns-row",makeNode("b",String(i+1).padStart(2,"0"),"ns-rank"),playerLink(r),n))});
+    body.append(box("ns-row ns-score",makeNode("b",String(i+1).padStart(2,"0"),"ns-rank"),playerLink(r),n))});
    if(data.rows.some(r=>r.historical))body.append(note("* Saved before timing checks were added."));
    return;
   }
@@ -2415,7 +2458,7 @@ function duelNotice(){
  if(key&&key!==battleNoticeKey&&mode!=="duelLobby"){
   battleNoticeKey=key;const banner=document.createElement("div");banner.className="na-duel-toast";banner.setAttribute("role","status");
   const label=document.createElement("span");label.textContent=invited?"You have a "+battleFormatLabel(m.format)+" invitation":"Battle found! Load the song and ready up.";
-  const b=document.createElement("button");b.type="button";b.textContent="Open battle";b.onclick=()=>{banner.remove();openDuelLobby();};banner.append(label,b);shell.querySelector(".na-duel-toast")?.remove();shell.append(banner);setTimeout(()=>banner.remove(),18000);
+  const b=document.createElement("button");b.type="button";b.textContent="Open battle";b.onclick=playerAction(()=>{banner.remove();openDuelLobby();});banner.append(label,b);shell.querySelector(".na-duel-toast")?.remove();shell.append(banner);setTimeout(()=>banner.remove(),18000);
  }
  if(!key)shell.querySelector(".na-duel-toast")?.remove();updateBattleCounts();
 }
@@ -2435,7 +2478,7 @@ function renderDuelLobby(force=false,preselect=chosen){
  const make=(tag,txt,cls)=>{const x=document.createElement(tag);if(txt!==undefined)x.textContent=txt;if(cls)x.className=cls;return x;};
  const top=make("div",undefined,"na-battle-head"),kicker=make("div","9LIVES / BATTLE","na-kicker"),online=make("span",undefined,"na-battle-online");online.dataset.battleOnline="";top.append(kicker,online);root.append(top);
  const h=make("h3"),p=make("p"),actions=make("div",undefined,"na-create-actions");root.append(h,p);
- const button=(label,fn,primary=false,parent=actions)=>{const x=make("button",label,primary?"na-primary":"");x.type="button";x.disabled=duelBusy;x.onclick=fn;parent.append(x);return x;};
+ const button=(label,fn,primary=false,parent=actions)=>{const x=make("button",label,primary?"na-primary":"");x.type="button";x.disabled=duelBusy;x.onclick=playerAction(fn);parent.append(x);return x;};
  const message=make("p",duelError,"na-duel-message");message.setAttribute("role","status");
  const songSelect=(preferred)=>{
   const context=m?m.id+":"+m.status:"new";
@@ -2456,8 +2499,8 @@ function renderDuelLobby(force=false,preselect=chosen){
   search.addEventListener("input",filter);search.addEventListener("keydown",e=>{if(e.key==="Escape"&&search.value){e.preventDefault();e.stopPropagation();search.value="";filter();}});
   filter();return {lab,select};
  };
- const roster=()=>{const row=make("div",undefined,"na-battle-roster"+(m.format===3?" na-battle-ffa":""));for(const team of (m.format===3?[1,2,3]:[1,2])){const panel=make("div",undefined,"na-battle-team");panel.append(make("small",m.format===3?(team===m.my_team?"YOU":"OPPONENT"):team===m.my_team?"YOUR TEAM":"RIVAL TEAM"));for(const player of m.players||[]){if(player.team!==team)continue;const line=make("div",undefined,"na-battle-player");line.append(make("b","@"+player.username+(player.me?" (you)":"")));let status=m.status==="finished"?player.state?.forfeited?"Forfeited":duelAccuracy(player.final):m.status==="pending"?player.accepted?"Accepted":"Invited":m.status==="lobby"?"In party":player.final!=null?duelAccuracy(player.final):player.ready?"Ready":"Not ready";const value=make("span",status);if(status.endsWith("%"))value.style.color=accuracyInk(player.final);line.append(value);panel.append(line);}
- if(m.status==="finished"&&m.format!==3){const teamPlayers=(m.players||[]).filter(x=>x.team===team);if(teamPlayers.length&&teamPlayers.every(x=>x.final!=null)){const average=teamPlayers.reduce((a,x)=>a+Number(x.final),0)/teamPlayers.length,total=make("strong",duelAccuracy(average),"na-battle-final");total.style.color=accuracyInk(average);panel.append(total);}}
+ const roster=()=>{const row=make("div",undefined,"na-battle-roster"+(m.format===3?" na-battle-ffa":""));for(const team of (m.format===3?[1,2,3]:[1,2])){const panel=make("div",undefined,"na-battle-team");panel.append(make("small",m.format===3?(team===m.my_team?"YOU":"OPPONENT"):team===m.my_team?"YOUR TEAM":"RIVAL TEAM"));for(const player of m.players||[]){if(player.team!==team)continue;const line=make("div",undefined,"na-battle-player");line.append(make("b","@"+player.username+(player.me?" (you)":"")));let status=m.status==="finished"?player.state?.forfeited?"Forfeited":duelAccuracy(player.final):m.status==="pending"?player.accepted?"Accepted":"Invited":m.status==="lobby"?"In party":player.final!=null?duelAccuracy(player.final):player.ready?"Ready":"Not ready";const value=make("span",status);if(status.endsWith("%"))value.style.color=player.final<.80?'#b91c49':'#241735';line.append(value);panel.append(line);}
+ if(m.status==="finished"&&m.format!==3){const teamPlayers=(m.players||[]).filter(x=>x.team===team);if(teamPlayers.length&&teamPlayers.every(x=>x.final!=null)){const average=teamPlayers.reduce((a,x)=>a+Number(x.final),0)/teamPlayers.length,total=make("strong",duelAccuracy(average),"na-battle-final");total.style.color=average<.80?'#b91c49':'#241735';panel.append(total);}}
  row.append(panel);}root.append(row);};
  if(!m){
   h.textContent="Battle";p.textContent="Challenge friends, create a reusable party, or find opponents online.";
@@ -2483,7 +2526,7 @@ function renderDuelLobby(force=false,preselect=chosen){
  }else if(m.status==="ready"||m.status==="playing"){
   h.textContent=m.my_final!=null?"Waiting for results":m.status==="ready"?"Match found · Ready up":"Battle in progress";
   p.textContent=battleFormatLabel(m.format)+" · "+m.title+" · "+(m.format===4?"Highest average team accuracy wins.":"Highest accuracy wins.");roster();
-  if(m.my_final!=null){const value=make("span",duelAccuracy(m.my_final));value.style.color=accuracyInk(m.my_final);p.replaceChildren("Your final accuracy: ",value,". Waiting for the remaining players.");}
+  if(m.my_final!=null){const value=make("span",duelAccuracy(m.my_final));value.style.color=m.my_final<.80?'#b91c49':'#241735';p.replaceChildren("Your final accuracy: ",value,". Waiting for the remaining players.");}
   else if(duelFinishState){p.textContent="Submitting final accuracy…";button("Retry result submission",()=>pollDuel(true));}
   else if(m.status==="ready"&&(!m.my_ready||!duelPrepared))button("Load song & ready",()=>duelReady(m),true);
   else if(m.status==="playing"&&!duelPrepared&&!duelLive)button("Forfeit missed start",()=>duelCommand("forfeit",{id:m.id}));
@@ -2538,13 +2581,13 @@ async function launchDuel(m){
  chosen=index;duelLive={id:m.id,index,previous,win:.065,lastOk:Date.now(),graded:!!m.graded,events:[],acked:0,heads:new Map()};shell.classList.add("na-duel-live");const c=prepared.chart;
  run={chart:c,done:Array(c.notes.length).fill(0),offset:0,score:0,combo:0,bestCombo:0,offbeat:0,points:0,resolved:0,perfect:0,miss:0,head:0,lastSave:0,startOffset:0};fx=[];judgement={text:"",until:0,lane:0};mode="playing";el.overlay.hidden=true;refresh();fitOnScreen();
  const latency=(audio.baseLatency||0)+(audio.outputLatency||0),lead=Math.max(.08,delay-latency),offset=Math.max(0,lead+latency-delay);
- prepareMechanics(run);setupAudio(offset,lead);lastDraw=0;draw(now());canvas.focus({preventScroll:true});
+ run.pace=newPace();prepareMechanics(run);setupAudio(offset,lead);lastDraw=0;draw(now());canvas.focus({preventScroll:true});
  if(prepared.community){const lv=levels.find(l=>l.rowId===prepared.levelKey);if(lv)void recordCommunityPlay(lv,cloudToken,crypto.randomUUID());}
 }
 function duelState(){
  if(duelLive?.graded){
   const {acked,events}=duelLive;
-  return {base:acked,events:events.slice(acked,acked+64),offbeat:run.offbeat};
+  return {base:acked,events:events.slice(acked,acked+64),offbeat:run.offbeat,pace:duelFinishState?run.pace:undefined};
  }
  return {resolved:run.resolved,points:run.points,offbeat:run.offbeat,done:run.done.slice()};}
 function duelEnd(){if(!duelLive||!run)return;stopAudio();
@@ -2568,7 +2611,7 @@ async function pollDuel(force=false){
   if(command==="finish"&&result.match?.my_final!=null)duelFinishState=null;duelError="";await handleDuel(result.match);
  }catch(e){if(duelLive)duelLive.syncError=true;if(mode==="duelLobby"){duelError=e.message||"Match connection lost. Retrying…";renderDuelLobby();}}finally{duelPollBusy=false;}
 }
-el.duelHome.onclick=()=>openDuelLobby();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&arcadeAccount)void pollDuel(true);});
+el.duelHome.onclick=playerAction(()=>openDuelLobby());document.addEventListener("visibilitychange",()=>{if(!document.hidden&&arcadeAccount)void pollDuel(true);});
 const duelTimer=setInterval(()=>{if(!section.isConnected){clearInterval(duelTimer);return;}if(!arcadeAccount){duelMatch=null;duelPrepared=null;duelAccountId="";battleOnline=null;battleQueued=null;battleNoticeKey="";duelNotice();return;}if(duelAccountId!==arcadeAccount.id){duelAccountId=arcadeAccount.id;battleOnline=null;battleQueued=null;battleNoticeKey="";duelMatch=null;duelPrepared=null;duelDismissed="";duelLocalToken="";duelLastPoll=0;}void pollDuel();},250);
 window.addEventListener("online",()=>{if(duelLive)void pollDuel(true)});
 function drawDuel(t){
