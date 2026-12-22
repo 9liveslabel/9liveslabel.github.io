@@ -214,13 +214,14 @@ async function updateFromStats(){
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),8000);
  try{
-  const response=await fetch(config.url+'/rest/v1/label_stats?select=songs,roster&id=eq.1',{
+  const response=await fetch(config.url+'/rest/v1/label_stats?select=songs,roster,tour_audio,tour_title&id=eq.1',{
    headers:{apikey:config.key,Authorization:'Bearer '+config.key},
    cache:'no-store',signal:controller.signal
   });
   if(!response.ok)return;
   const [stats]=await response.json();
   if(!stats||version!==loadNumber)return;
+  readMusic(stats,config.url);
   if(Array.isArray(stats.roster)&&stats.roster.length){
    const next=artistSlots(stats.roster);
    if(JSON.stringify(artists)!==JSON.stringify(next)){
@@ -261,6 +262,49 @@ let W=0,H=0,unit=0,cubeW=0,startY=0,startScale=1,startX=0,tickerW=0,recordW=0,ga
 let speed=0,manual=false,tourPace=0;
 let time=0,goal=null,running=false,hold=false,clock=0,raf=0,dirty=true,prevStamp=0,which=0,now=-1,playing=false,noticeTimer=0;
 const finish=12.5;
+const tourSound=$('#tourSound'),soundButton=$('#tourSoundButton');
+const defaultMusic=catalogue.find(s=>s.url.endsWith('/2JN3ARMkQKWPzQZniwGi5g'));
+let tourMusic=defaultMusic,activeMusic=null,playRequest=0;
+function readMusic(stats,base){
+ tourMusic=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.mp3$/.test(stats.tour_audio)
+  ?{clip:base+'/storage/v1/object/public/tour-music/'+stats.tour_audio,title:stats.tour_title||'9lives'}
+  :defaultMusic;
+}
+function soundLabel(){
+ soundButton.setAttribute('aria-label',(tourSound.muted?'Unmute':'Mute')+' tour music');
+ soundButton.title=soundButton.getAttribute('aria-label');
+ soundButton.classList.toggle('muted',tourSound.muted);
+ soundButton.querySelector('span').textContent=activeMusic.title;
+}
+soundButton.onclick=()=>{
+ if(!activeMusic)return;
+ tourSound.muted=!tourSound.muted;
+ soundLabel();
+};
+function stopMusic(){
+ ++playRequest;
+ tourSound.pause();
+ activeMusic=null;
+ soundButton.hidden=true;
+}
+function startMusic(track,resume=false){
+ const requestId=++playRequest;
+ player.pause();
+ if(!resume||activeMusic!==track){
+  activeMusic=track;
+  tourSound.src=track.clip;
+  tourSound.volume=.58;
+ }
+ soundLabel();
+ soundButton.hidden=false;
+ tourSound.play().catch(error=>{
+  if(requestId!==playRequest||!running||error.name==='AbortError')return;
+  if(track!==defaultMusic&&error.name!=='NotAllowedError')return startMusic(defaultMusic);
+  stopMusic();
+  message('Tour music could not play. The tour will continue silently.');
+ });
+}
+
 let points=[],previews=[];
 const cards=[],bullets=[],people=[];
 function renderMusic(){
@@ -394,6 +438,7 @@ function selectTrack(i){
  syncSound();updateSeek();
 }
 function toggle(i){
+ if(running||hold)stopMotion();
  if(!songs[i]?.clip)return;
  if(now===i&&!player.paused){player.pause();return}
  if(i!==now)selectTrack(i);
@@ -452,6 +497,7 @@ function resetNav(){
 }
 function stopMotion(){
  if(!running&&!hold&&!goal)return;
+ if(running||hold)stopMusic();
  running=false;hold=false;goal=null;resetNav()
 }
 function go(endTime){
@@ -464,11 +510,13 @@ function go(endTime){
  goal={start,end:endTime,at:performance.now(),duration:clamp(540+Math.abs(endTime-start)*185,610,2410)};request()
 }
 function playTour(){
+ if(running)return;
+ startMusic(hold&&activeMusic?activeMusic:tourMusic,hold);
  speed=0;manual=false;tourPace=0;goal=null;hold=false;running=true;clock=performance.now();resetNav();request()
 }
 $('#tour').onclick=playTour;
 navAction.onclick=()=>{
- if(running){running=false;hold=true;resetNav()}
+ if(running){running=false;hold=true;++playRequest;tourSound.pause();resetNav()}
  else if(hold)playTour();
  else if(time>10.95)$('#end .btn').click();
  else go(finish);
@@ -495,10 +543,11 @@ window.addEventListener('resize',size);
 let backgroundAt=0;
 document.addEventListener('visibilitychange',()=>{
  clock=performance.now();
- if(document.hidden){backgroundAt=clock;return}
+ if(document.hidden){if(running)navAction.click();backgroundAt=clock;return}
  if(goal&&backgroundAt)goal.at+=clock-backgroundAt;
  backgroundAt=0;dirty=true;request();
 });
+window.addEventListener('pagehide',stopMotion);
 window.addEventListener('pageshow',e=>{
  if(!unit)return;
  if(e.persisted){stopMotion();manual=false;speed=0;updateOnReturn()}
@@ -541,7 +590,45 @@ function transformIntro(t,reduced){
  ticker.style.filter='blur('+px(12*(1-step(t,1.06,1.75)))+')';
  trans(ticker,'translateX('+px(W*.5-tickerW*.5-(reduced?0:(t-1.9)*W*.29))+')');
  fade(explore,step(t,1.25,1.64)*(1-step(t,2.96,3.2)));
- if(reduced)fade(box,1-step(t,3.1,3.48));else fade(box,1-step(t,3.61,3.8));
+ if(reduced)fade(box,1-step(t,3.1,3.48));else fade(box,1-step(t,3.52,3.73));
+}
+// Decorative miniature of Arcade's four-lane downscroll. No game or player session.
+const boardLights=$('#laneLights'),beatNotes=$('#beatNotes');
+const lanePattern=[0,2,3,1,2,0,1,3,2,1,0,3];
+const keys=Array.from({length:4},(_,i)=>{
+ const x=40+80*i;
+ boardLights.insertAdjacentHTML('beforeend','<rect x="'+(x-39)+'" y="30" width="78" height="198" opacity="0"/>');
+ beatNotes.insertAdjacentHTML('beforeend','<circle cx="'+x+'" cy="228" r="20" fill="none" stroke="#eadbff" stroke-width="2" opacity="0"/>');
+ return {glow:boardLights.lastElementChild,ring:beatNotes.lastElementChild,target:$('#hitLine').children[i]};
+});
+const beats=lanePattern.map((lane,i)=>{
+ const x=40+80*lane;
+ const tail=i===3||i===7?68:0;
+ beatNotes.insertAdjacentHTML('beforeend','<g fill="#fff">'+(tail?'<rect x="-12" y="-68" width="24" height="68" rx="12" fill="#c6a3ff"/>':'')+'<circle r="18" stroke="#110e1d" stroke-width="1.6"/></g>');
+ return {node:beatNotes.lastElementChild,x,lane,tail};
+});
+let boardTime=.06;
+function drawBoard(){
+ const flashes=[0,0,0,0];
+ beats.forEach(({node,x,lane,tail},i)=>{
+  const lag=(i-boardTime+12)%12;
+  const y=228-lag*49;
+  const age=(12-lag)*49;
+  const held=tail&&age<tail;
+  node.style.display=y<-19&&!held?'none':'';
+  if(y>=-19||held){
+   node.setAttribute('transform','translate('+x+' '+(held?228:y)+')');
+   if(tail)node.firstElementChild.setAttribute('transform','scale(1 '+(held?1-age/tail:1)+')');
+  }
+  flashes[lane]=Math.max(flashes[lane],clamp(1-Math.max(0,age-tail)/56));
+ });
+ keys.forEach(({glow,ring,target},i)=>{
+  const flash=flashes[i];
+  glow.setAttribute('opacity',flash*flash);
+  ring.setAttribute('opacity',flash);
+  ring.setAttribute('r',22+16*(1-flash));
+  target.setAttribute('fill',flash>.52?'#fff':'#19132b');
+ });
 }
 const pointsRandom=Array.from({length:48*280},(_,i)=>{const f=Math.sin((i+1)*94.171)*79833.71;return f-Math.floor(f)});
 function drawRings(t,stamp){
@@ -567,22 +654,22 @@ function drawRings(t,stamp){
  ctx.restore()
 }
 function transformPulse(t,reduced){
- show(gate,t>3.09&&t<=4.02,false);
+ show(gate,t>3.47&&t<=4.02,false);
  show(night,t>3.74&&t<11.45,false);
  if(t>3.74&&t<11.45)fade(night,step(t,3.74,4.02));
- show(pulse,t>3.27&&t<5.47,t>3.91&&t<5.25);
- if(t>3.09&&t<=4.02){
+ show(pulse,t>3.54&&t<5.47,t>3.91&&t<5.25);
+ if(t>3.47&&t<=4.02){
   const target=Math.hypot(W,H)*2.46;
-  const d=target*step(t,3.05,3.96)**2.25;
+  const d=target*step(t,3.47,3.96)**1.55;
   trans(gatePath,'scale('+(reduced?target/100:d/100)+')');
-  fade(gate,reduced?step(t,3.1,3.6):1);
+  fade(gate,reduced?step(t,3.47,3.8):1);
  }
  if(t>3.90&&t<11.45)night.style.setProperty('--spot',reduced?'16%':(15+21*Math.sin(t*1.61))+'%');
- if(t<=3.27||t>=5.47)return;
+ if(t<=3.54||t>=5.47)return;
  const rise=step(t,4.56,5.5);
  trans(pulse,'translateY('+px(-rise*H*.8)+')');
- fade(core,step(t,3.24,3.46)*(1-step(t,4.63,5.13)));trans(core,'scale('+mix(1,.71,step(t,3.53,4.26))+')');
- fade(rings,step(t,3.46,3.77)*(1-step(t,4.48,4.92)));
+ fade(core,step(t,3.55,3.78)*(1-step(t,4.63,5.13)));trans(core,'scale('+mix(1,.71,step(t,3.53,4.26))+')');
+ fade(rings,step(t,3.63,3.88)*(1-step(t,4.48,4.92)));
  fade(arcade,step(t,3.87,4.16)*(1-step(t,5.06,5.35)));
 }
 function transformReleases(t,reduced){
@@ -635,11 +722,12 @@ function tick(stamp){
  raf=0;
  const dt=clamp(stamp-clock,0,48);clock=stamp;
  if(running){
-  const pace=time<.32 ? .54 : (time>1.45&&time<2.84) ? .65 : (time>5.46&&time<7.1) ? .45 : (time>7.9&&time<8.99) ? .55 : .88;
+  const pace=time<.32 ? .54 : (time>1.45&&time<2.8) ? .65 : (time>=2.8&&time<3.48) ? .33 : (time>5.46&&time<7.1) ? .45 : (time>7.9&&time<8.99) ? .55 : .88;
   tourPace+=(pace-tourPace)*(1-Math.exp(-dt/155));
   const next=clamp(time+.00092*dt*tourPace,0,finish);
   time=next;window.scrollTo(0,Math.round(unit*next));dirty=true;
-  if(next>=finish){running=false;resetNav()}
+  if(next>finish-.75&&activeMusic)tourSound.volume=.58*(1-step(next,finish-.75,finish));
+  if(next>=finish){stopMusic();running=false;resetNav()}
  }else if(goal){
   const p=clamp((stamp-goal.at)/goal.duration);
   // Ease into a longer middle glide to avoid rushing through consecutive scenes.
@@ -659,6 +747,11 @@ function tick(stamp){
   dirty=true;
  }
  const live=(!motion.matches||running)&&!hold;
+ const boardActive=time>2.45&&time<3.74&&!motion.matches;
+ if(boardActive){
+  if(!hold)boardTime=(boardTime+dt*.00445)%12;
+  drawBoard();
+ }
  const ringActive=time>3.45&&time<4.92&&!!ctx;
  if(dirty){draw(time)}
  if(dirty||stamp-prevStamp>14){
@@ -666,10 +759,15 @@ function tick(stamp){
   prevStamp=stamp
  }
  dirty=false;
- if(running||goal||manual||live&&ringActive)request();
+ if(running||goal||manual||live&&(ringActive||boardActive))request();
 }
 size();
 document.fonts?.ready.then(size);
 motion.addEventListener?.('change',()=>{dirty=true;request()});
 
-updateFromStats();
+// Pick up the published song before the first click, without blocking on a slow connection.
+const tourButton=$('#tour');
+tourButton.disabled=true;
+const enableTour=()=>{tourButton.disabled=false};
+const tourTimeout=setTimeout(enableTour,1800);
+updateFromStats().finally(()=>{clearTimeout(tourTimeout);enableTour()});

@@ -94,7 +94,12 @@ box-shadow:0 0 0 1px #211838,0 2px 0 #0c0715,0 6px 1px #070411,0 15px 18px #1607
 .tagline{position:absolute;top:6%;left:7%;right:7%;display:flex;align-items:center;gap:.3em;font-size:.53em;font-weight:550;letter-spacing:-.04em}
 .tagline svg{font-size:1.5em}
 .fourth .tagline{justify-content:space-between}.fourth .tagline span:first-child{letter-spacing:-.06em;background:#3720709c;border-radius:10em;padding:.48em 1.1em}
-.fourth>svg{position:absolute;left:40%;top:42.54%;width:20%;height:auto}
+.fourth .arcade-board{position:absolute;left:9%;top:18%;width:82%;height:auto;border-radius:6.2% / 6.5%;box-shadow:0 .25em .65em #3412724a;letter-spacing:0;overflow:hidden}
+#tourSoundButton{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));right:var(--gap);z-index:27;max-width:min(60vw,280px);display:flex;gap:9px;align-items:center;border-radius:999px;background:#16141ded;border:1px solid #fff3;color:#fff;box-shadow:0 3px 18px #10091d14;min-height:42px;padding:9px 16px;font-size:14px;font-weight:500}
+#tourSoundButton span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tourSoundButton svg{width:18px;height:18px}
+#tourSoundButton.muted .audible,#tourSoundButton:not(.muted) .silent{display:none}
+@media(max-width:760px){#tourSoundButton{right:12px;width:42px;justify-content:center;padding:0}#tourSoundButton span{display:none}}
 
 
 #explore{position:absolute;left:50%;transform:translateX(-50%);bottom:4%;height:clamp(43px,5.9vh,75px);font-weight:495;padding:0 2em}

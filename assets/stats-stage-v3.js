@@ -133,15 +133,31 @@ function makeStats(React, getClient) {
     },[data]);
     return React.createElement('div',{id:'roster-editor',ref});
   }
+  function TourMusic({data,active}){
+    const ref=React.useRef(null);
+    useEffect(()=>{
+      let done=false,dispose;
+      const node=ref.current;
+      import('./tour-editor.js').then(({tourEditor})=>{
+        if(!done)dispose=tourEditor(node,data,getClient());
+      }).catch(()=>{if(!done)node.textContent="Tour music could not load. Refresh to try again."});
+      return ()=>{done=true;dispose?.()};
+    },[data]);
+    useEffect(()=>{
+      if(!active)ref.current.querySelectorAll('audio').forEach(audio=>audio.pause());
+    },[active]);
+    return React.createElement('div',{id:'tour-music',ref},'Loading tour music…');
+  }
   function Admin() {
     const [tab,select]=useState("songs");
     const h=React.createElement;
     const [data, error] = useSettings();
     return data ? h(React.Fragment,null,
       h("div",{className:"stats-tabs",style:{marginBottom:24,display:"flex",flexWrap:"wrap",gap:8}},
-        ...[["songs","Releases & streams"],["artists","Featured artists"]].map(([id,title])=>h("button",{key:id,type:"button",className:tab===id?"btn light active":"btn","aria-pressed":tab===id,onClick:()=>select(id)},title))),
+        ...[["songs","Releases & streams"],["artists","Featured artists"],["tour","Tour music"]].map(([id,title])=>h("button",{key:id,type:"button",className:tab===id?"btn light active":"btn","aria-pressed":tab===id,onClick:()=>select(id)},title))),
       h("div",{hidden:tab!=="songs"},h(Form,{data})),
-      h("div",{hidden:tab!=="artists"},h(Roster,{data}))) : /* @__PURE__ */ React.createElement("p", { role: "status" }, error || "Loading\u2026");
+      h("div",{hidden:tab!=="artists"},h(Roster,{data})),
+      h("div",{hidden:tab!=="tour"},h(TourMusic,{data,active:tab==="tour"}))) : /* @__PURE__ */ React.createElement("p", { role: "status" }, error || "Loading\u2026");
   }
   return { Public, Admin };
 }
