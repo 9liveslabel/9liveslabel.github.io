@@ -389,10 +389,15 @@ html body .arcade-page #arcade-mount #nine-arcade .na-shell.am-ready:has(>.na-la
  & .na-top-controls button[data-el=restart]{color:#5428b5;background:#f2eeff;border-color:#ede8fd}
  & .na-top-controls :is(button,a):enabled:hover,& .na-top-controls a.am-top-link:hover{background:#e7defe;border-color:#dcd1f9;color:#4d239e}
  & .na-top-controls [hidden]{display:none!important}
- & .na-keys{background:#10101b;border-top-color:#2d2b40}
- & .na-key{background:#191827;color:#f9f8ff;border-color:#474459;border-radius:11px}
+ /* Keep a single, stationary site gradient behind both the playfield and the pads. */
+ & .na-main{background:var(--glow,#241257)}
+ & .na-stage{background:transparent}
+ /* Keep the off-beat count legible over the brightest part of the glow. */
+ & .na-stage canvas{background:radial-gradient(ellipse 31% 25% at 87% 85%,#14052f51,transparent)}
+ & .na-keys{background:#10072a1c;border-top-color:#ede3ff3d}
+ & .na-key{background:#12092d80;color:#fff;border-color:#e6deff69;border-radius:11px}
  & .na-key kbd{font-weight:590!important}
- & .na-key.na-pressed{background:#e5dcff;color:#1c1537;border-color:#d9caff}
+ & .na-key:is(.na-pressed,:active){background:#f5efff;color:#1c1537;border-color:#fff}
  & .na-status:not(:empty){padding:8px 12px;color:#523a83}
  @media(max-width:980px),(max-height:740px){& .na-top-controls a.am-top-link{display:none}}
  @media(max-width:740px),(max-height:630px){& .am-brand span{display:none}& .na-top-controls button{padding-inline:8px;font-size:12px!important}}

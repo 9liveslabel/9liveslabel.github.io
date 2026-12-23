@@ -73,7 +73,8 @@ function fitCanvas(){
 }
 function beginFrame(){
  ctx.setTransform(canvas.width/boardWidth,0,0,canvas.height/boardHeight,0,0);
- ctx.fillStyle="#10101b";ctx.fillRect(0,0,boardWidth,boardHeight);
+ // Let the shared CSS backdrop show through without rebuilding gradients on every beat.
+ ctx.clearRect(0,0,boardWidth,boardHeight);
 }
 function fitOnScreen(){fitCanvas();const box=shell.getBoundingClientRect();if(box.top<8||box.bottom>window.innerHeight-8)shell.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});}
 function updateTouchLayout(){const touch=touchDevice();shell.classList.toggle("na-touch",touch);shell.dataset.keys=String(playLevel().keyCount);el.chord.hidden=!touch||playLevel().keyCount<3||!!run?.chart.notes.some(n=>n.kind||n.events);fitCanvas();}
@@ -1686,11 +1687,11 @@ function layoutHudTitle(title,width,shape){
 function drawArcadeHud(g,l,c,t,acc,progress){
  const {x,y,w,h,right,bottom}=g, pad=16, ink=accuracyInk(acc);
  const title=String(preview?.level.title??stageTitle(chosen)),elapsed=Math.floor(Math.max(t,0))+"s / "+Math.round(c.duration)+"s";
- const label=(s,x,y)=>text(s,x,y,14,"#bdbacb","left",510);
+ const label=(s,x,y)=>text(s,x,y,14,"#faf7ff","left",510);
  const target="TARGET "+Math.round(l.pass*100)+"%";
  const bar=(x,y,width)=>{
-  rr(x,y,width,5,2,"#363449");
-  if(progress>0)rr(x,y,width*progress,5,2,"#c5adff");
+  rr(x,y,width,5,2,"#e4ddff40");
+  if(progress>0)rr(x,y,width*progress,5,2,"#f5ecff");
  };
  const song=(x,y,width)=>{
   label(preview?"PLAYTEST":"STAGE "+padNumber(chosen+1),x,y);
@@ -1713,7 +1714,7 @@ function drawArcadeHud(g,l,c,t,acc,progress){
    bar(x+24,bottom+63,w-48);
   }else{
    bar(x+24,y+h-31,w-48);
-   text(elapsed,x+24,y+h-12,13,"#aaa");
+   text(elapsed,x+24,y+h-12,13,"#f0eaff");
   }
   return;
  }
@@ -1769,7 +1770,7 @@ function applyBeat(c,t,active){
 function drawField(t,l,c,g,active,remote=false,done=run?.done,firstVisible=0){
  const f=g.field,vertical=["up","down"].includes(saved.scrollDirection),up=saved.scrollDirection==="up",right=saved.scrollDirection==="right";
  const size=saved.noteSize/100,look=travelTime(l);
- rr(f.x-3,f.y-3,f.w+6,f.h+6,12,"#131221","#d4caff42");
+ rr(f.x-3,f.y-3,f.w+6,f.h+6,12,"#0904207a","#e1d5ff63");
  ctx.save();ctx.beginPath();ctx.rect(f.x,f.y,f.w,f.h);ctx.clip();
  const inset=vertical?Math.max(58,26*size+20):Math.max(112,30*size+76),hit=vertical?(up?f.y+inset:f.y+f.h-inset):(right?f.x+f.w-inset:f.x+inset);
  const hitColor="#ffffff";
@@ -1778,8 +1779,11 @@ function drawField(t,l,c,g,active,remote=false,done=run?.done,firstVisible=0){
  const coords=(lane,delta)=>vertical?[laneCenter(lane),hit+(up?1:-1)*delta*speed]:[hit+(right?-1:1)*delta*speed,laneCenter(lane)];
  for(let lane=0;lane<l.keyCount;lane++){
   const center=laneCenter(lane),pressed=!remote&&keys[lane].classList.contains("na-pressed"),x=vertical?f.x+g.laneW*lane:f.x,y=vertical?f.y:f.y+g.laneH*lane,w=vertical?g.laneW:f.w,h=vertical?f.h:g.laneH;
-  ctx.fillStyle=run?.special&&lane>=run.special.lanes(t)?"#2b2939":pressed?l.accent+"24":"#090911";ctx.fillRect(x,y,w,h);
-  ctx.strokeStyle="#d4caff2c";ctx.strokeRect(x+.5,y+.5,w-1,h-1);
+  const inactive=run?.special&&lane>=run.special.lanes(t);
+  if(inactive||pressed){
+   ctx.fillStyle=inactive?"#554976a8":l.accent+"24";ctx.fillRect(x,y,w,h);
+  }
+  ctx.strokeStyle="#e4dbff38";ctx.strokeRect(x+.5,y+.5,w-1,h-1);
   ctx.fillStyle=hitColor;
   if(vertical)ctx.fillRect(x,hit-1.5,w,3);
   else ctx.fillRect(hit-1.5,y,3,h);
@@ -1811,7 +1815,7 @@ function drawField(t,l,c,g,active,remote=false,done=run?.done,firstVisible=0){
    }
   }
   ctx.globalAlpha=1;}
- for(let i=0;i<l.keyCount;i++){const center=laneCenter(i),label=run?.special&&i>=run.special.lanes(t)?"–":keyLabels[i];if(vertical){const yy=up?f.y+18:f.y+f.h-18;rr(center-27,yy-13,54,26,7,"#181727");text(label,center,yy,label.length>3?12:17,"#fff","center",800);}else{const xx=right?f.x+f.w-39:f.x+39;rr(xx-27,center-22,54,44,10,"#f8f8f8");text(label,xx,center,label.length>3?12:21,"#151515","center",900);}}
+ for(let i=0;i<l.keyCount;i++){const center=laneCenter(i),label=run?.special&&i>=run.special.lanes(t)?"–":keyLabels[i];if(vertical){const yy=up?f.y+18:f.y+f.h-18;rr(center-27,yy-13,54,26,7,"#160c37cc");text(label,center,yy,label.length>3?12:17,"#fff","center",800);}else{const xx=right?f.x+f.w-39:f.x+39;rr(xx-27,center-22,54,44,10,"#f8f8f8");text(label,xx,center,label.length>3?12:21,"#151515","center",900);}}
  if(run?.special){
  const next=run.special.events.filter(e=>e.t>t&&e.t<=t+1.2);
  if(next.length)text(next.map(e=>e.value+(e.type==="speed"?"×":" lanes")).join(" · "),f.x+f.w/2,up?f.y+f.h-22:f.y+20,14,"#fff","center",800);
@@ -2690,7 +2694,7 @@ function drawDuel(t){
  const peers=players.filter(p=>!p.me);
  const mine=players.find(p=>p.me);
  const reconnect=duelLive.syncError||Date.now()-duelLive.lastOk>3500;
- rr(x,10,fieldW,80,10,"#1b192e","#d7d3ff40");
+ rr(x,10,fieldW,80,10,"#12093094","#d7d3ff40");
  fitName("@"+(mine?.username||arcadeAccount?.username||"you"),x+16,34,fieldW*.31,mobile?26:20,"#fff");
  text(reconnect?"RECONNECTING…":"YOU",x+16,66,mobile?20:15,"#ddd","left",800);
  ctx.save();ctx.font="630 "+(mobile?40:32)+"px "+uiFont;
@@ -2704,7 +2708,7 @@ function drawDuel(t){
   const w=mobile?(W-24-(peers.length-1)*gap)/peers.length:rail;
   const left=mobile?pad+i*(w+gap):i%2?W-rail-pad:pad;
   const y=mobile?96:10+Math.floor(i/2)*300;
-  rr(left,y,w,mobile?62:82,9,"#151515","#ffffff22");
+  rr(left,y,w,mobile?62:82,9,"#120930aa","#d7d3ff40");
   fitName("@"+player.username,left+10,y+(mobile?20:21),w-20,mobile?21:16,"#bbb");
   text((acc*100).toFixed(1)+"%",left+w-9,y+(mobile?46:56),mobile?23:20,accuracyInk(acc),"right",800);
   text(ally?"ALLY":"RIVAL",left+10,y+(mobile?46:56),mobile?18:13,"#aaa","left",800);
@@ -2721,8 +2725,8 @@ function drawDuel(t){
   text(localAcc>otherAcc?"YOU LEAD":localAcc<otherAcc?"RIVAL LEADS":"TIED",cx,H/2+2,16,"#fff","center",800);
 
  }
- rr(pad,H-22,W-pad*2,7,3,"#383838");rr(pad,H-22,(W-pad*2)*progress,7,3,"#ffffff");
- if(t<-.55){rr(W/2-72,H/2-36,144,72,12,"#171717ee","#ffffff24");text(Math.max(1,Math.ceil(-t)),W/2,H/2,44,"#fff","center",800);}
+ rr(pad,H-22,W-pad*2,7,3,"#e4ddff40");rr(pad,H-22,(W-pad*2)*progress,7,3,"#ffffff");
+ if(t<-.55){rr(W/2-72,H/2-36,144,72,12,"#160c37dc","#ffffff42");text(Math.max(1,Math.ceil(-t)),W/2,H/2,44,"#fff","center",800);}
 }
 const communityRefreshTimer=setInterval(()=>{
  if(!section.isConnected){clearInterval(communityRefreshTimer);pendingLevels?.controller.abort();return}
