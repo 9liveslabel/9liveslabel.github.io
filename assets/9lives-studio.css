@@ -1,4 +1,4 @@
-@import url("./arcade-panels.css?v=1");
+@import url("./arcade-panels.css?v=2");
 @import url("./artist-editor.css");
 /* Shared public pages, reports and studio. Keep animation off the playable canvas. */
 :root{--nine-ink:#080808;--nine-paper:#f8f8f8;--motion:cubic-bezier(.22,.72,.18,1);--nine-line:#d7d7d7}
@@ -343,3 +343,57 @@ html body #root .portal-shell.nine-public:not(:has(.stats-stage,.nine-login)) .n
 html body #root .portal-shell.nine-public .formpage .intro .display{overflow-wrap:normal;text-wrap:balance}
 html body #root .portal-shell.nine-public .formpage .intro .hint svg{color:#eee4ff}
 html body #root .portal-shell.nine-public:not(:has(.stats-stage,.nine-login)) main .formpanel .upload{background:#f7f4ff;color:#372352;border-radius:15px}
+
+/* Keep the staff and artist portals on the public site's paper background. */
+html body:has(#root .nine-public .nine-login),
+html body #root .portal-shell.nine-public:has(.nine-login){background:#f7f7fa!important;color:#191623!important;color-scheme:light}
+html body #root .portal-shell.nine-public:has(.nine-login) .nine-public-header{
+ background:transparent!important;color:#15131d;
+ & .nine-public-brand,& .nine-public-nav a{color:#17141e!important}
+ & .nine-public-brand svg:first-child{background:none!important;color:#17131e!important;padding:0;width:31px;height:31px;filter:none}
+ & .nine-public-nav a.active,& .nine-public-nav a:hover{color:#6135c4!important}
+}
+html body #root .portal-shell.nine-public .nine-login{
+ width:min(calc(100% - 7vw),1360px)!important;gap:clamp(18px,2.1vw,36px)!important;
+ margin:clamp(14px,3vh,36px) auto 36px!important;
+ & .login-art{box-sizing:border-box;min-width:0;background:var(--glow)!important;overflow:hidden;padding:clamp(26px,4vw,62px);border:0;border-radius:24px}
+ & .login-art .art-copy h1{
+  font-size:clamp(37px,min(5.65vw,9vh),90px)!important;line-height:1.03!important;letter-spacing:-.037em!important;
+  word-spacing:.005em!important;text-transform:none!important;font-weight:525!important
+ }
+ & .login-art .art-copy h1 em{display:block;letter-spacing:inherit!important;color:#dbc9ff!important}
+ & .login-art .art-bottom{border-top:1px solid #ffffff47}
+ & .login-art .art-kicker,& .login-art .art-bottom{color:#f2edff}
+ & .auth{min-width:0;box-sizing:border-box;width:100%;max-width:none;border-radius:24px;background:white!important;color:#191524;border:1px solid #e4e0eb;box-shadow:0 8px 25px #2b104307}
+ & .auth h1{font-size:clamp(36px,4vw,58px)!important;line-height:1.1!important;letter-spacing:-.039em!important;word-spacing:.02em!important}
+ & .auth .muted{color:#60596d!important;letter-spacing:-.01em;line-height:1.5}
+ & .auth :is(label,.check){color:#272333!important;letter-spacing:-.01em;font-weight:530}
+ & .auth input{color-scheme:light;accent-color:#6033ce}
+ & .auth input:not([type=checkbox]){
+  background:#faf9fd!important;color:#191522!important;-webkit-text-fill-color:#191522!important;
+  border:1px solid #dad6e4!important;font:450 16px/1.45 var(--nine-font)!important;
+  padding:13px 15px;caret-color:#4f2ea1;box-shadow:none!important
+ }
+ & .auth input:not([type=checkbox])::placeholder{color:#736c80;-webkit-text-fill-color:#736c80;opacity:1}
+ & .auth input:is(:autofill,:-webkit-autofill){
+  -webkit-text-fill-color:#191522!important;caret-color:#191522!important;
+  box-shadow:0 0 0 1000px #f3efff inset!important;border-color:#d7c9f8!important
+ }
+ & .auth input[type=checkbox]{width:17px;height:17px}
+ & .auth :is(button[type=submit],button.btn.light){border-radius:12px!important;font-size:15px!important;text-transform:none!important;letter-spacing:0!important;font-weight:540!important;background:#1a1624!important;color:white!important}
+ & .auth :is(button[type=submit],button.btn.light):hover{background:#6033ce!important}
+ & .auth .textlink{color:#5e31ba!important;text-underline-offset:4px;text-decoration-color:#d4c7ee}
+ @media(min-width:851px){grid-template-columns:minmax(0,1.14fr) minmax(0,1fr)!important}
+ @media(max-width:850px){grid-template-columns:minmax(0,1fr)!important;width:calc(100% - 32px)!important;gap:16px!important;
+   & .login-art{min-height:0;height:auto;padding:23px}
+   & .login-art .art-copy{margin-block:13px}
+   & .login-art .art-copy h1{font-size:clamp(30px,8vw,48px)!important}
+   & .login-art .art-copy h1 em{display:inline}
+   & .auth{padding:24px}
+ }
+}
+html body #root .workspace .workmain :is(h1,h2,h3,.display),
+html body.sm-promo-public #promo-report .sm-promo-hero h1,
+html body #root .portal-shell.nine-public:not(:has(.nine-login)) :is(h1,h2,h3,.formpage .intro .display){
+ letter-spacing:-.035em!important;word-spacing:.012em;line-height:1.1!important
+}

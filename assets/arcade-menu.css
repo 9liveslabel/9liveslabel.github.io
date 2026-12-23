@@ -37,7 +37,7 @@ html body .arcade-page #arcade-mount #nine-arcade .na-shell.am-ready:has(> :is(.
  & .na-top{display:flex;background:none;border:0;padding:18px 2px;min-height:76px;gap:10px}
  & .am-brand{display:inline-flex;align-items:center;color:var(--ink);font-size:27px;letter-spacing:-.073em;font-weight:615;text-decoration:none;white-space:nowrap;line-height:1}
  & .am-brand img{width:36px;height:36px;margin-right:6px;transform:translateY(2px)}
- & .am-brand span{letter-spacing:-.06em;color:#777582;font-weight:460}
+ & .am-brand span{letter-spacing:-.035em;color:#777582;font-weight:460}
  & .am-brand span:before{content:'/';font-weight:350;color:#bbb8c4;margin:0 .32em}
  & .na-top-controls{gap:7px;flex-wrap:nowrap;min-width:0}
  & .am-top-link,& .na-top-controls button{
@@ -129,7 +129,7 @@ html body .arcade-page #arcade-mount #nine-arcade .na-shell.am-ready:has(> :is(.
  & .na-picker :is(.na-picker-list,.na-picker-detail){min-width:0;min-height:0;padding:clamp(15px,2vw,28px);border:1px solid var(--line);border-radius:23px;box-shadow:0 5px 20px #21164104;background:#fff;box-sizing:border-box}
  & .na-picker-list{display:flex;flex-direction:column;gap:15px}
  & .na-picker .na-side-head{display:flex;flex-wrap:wrap;gap:9px;padding:0;align-items:center;text-transform:none;color:var(--ink);letter-spacing:0}
- & [data-el=pickerTitle]{font-size:clamp(22px,2vw,28px);line-height:1.12;letter-spacing:-.06em;font-weight:565}
+ & [data-el=pickerTitle]{font-size:clamp(22px,2vw,28px);line-height:1.12;letter-spacing:-.035em;font-weight:565}
  & [data-el=cleared]{font-size:13px;font-weight:525;letter-spacing:-.03em;color:var(--dim);font-variant-numeric:tabular-nums}
  & .na-picker button.na-refresh-levels{min-width:0;min-height:36px;border:0;padding:7px 10px;letter-spacing:-.025em;border-radius:9px;font-weight:540!important;font-size:13px!important;color:#48434f;background:var(--wash)}
  & .na-community-tools{display:grid;grid-template-columns:auto 1fr;gap:11px 8px;align-items:center;margin:0}
@@ -187,7 +187,7 @@ html body .arcade-page #arcade-mount #nine-arcade .na-shell.am-ready:has(> :is(.
  & .na-picker-detail .na-card{background:none;filter:none;border:none;width:100%;padding:0;box-shadow:none}
  & .na-picker-detail .na-kicker{display:inline-flex;align-items:center;gap:6px;color:#5f37ba;letter-spacing:-.02em;font-size:13px;font-weight:550;line-height:1.3;overflow-wrap:anywhere;text-transform:none}
  & .na-picker-detail .na-kicker:not(:has(+ h3 + p))::before{content:"";width:13px;height:13px;mask:var(--icon-check) center/contain no-repeat;background:currentColor}
- & .na-picker-detail .na-card h3{margin:6px 0;font-size:clamp(30px,3.2vw,46px);line-height:1.04;color:var(--ink);font-weight:560;letter-spacing:-.064em}
+ & .na-picker-detail .na-card h3{margin:6px 0;font-size:clamp(30px,3.2vw,46px);line-height:1.04;color:var(--ink);font-weight:560;letter-spacing:-.033em}
  & .na-picker-detail :is(p,.am-meta){color:var(--dim);line-height:1.35;font-size:15px;font-weight:465;letter-spacing:-.025em;overflow-wrap:anywhere}
  & .na-picker-detail .na-stats{gap:8px;margin:15px 0 0}
  & .na-picker-detail .na-stats div{padding:12px 11px;background:#f6f5fa;border-radius:12px}
@@ -223,7 +223,7 @@ html body .arcade-page #arcade-mount #nine-arcade .na-shell.am-ready:has(> :is(.
  & .am-art .am-plays:empty{display:none}
  /* Player settings and other menu pages. The chart editor keeps its dark timeline. */
  & .na-options{box-sizing:border-box;width:100%;max-width:810px;height:clamp(400px,calc(100dvh - 126px),830px);padding:clamp(18px,3vw,38px);border-radius:24px;scrollbar-width:thin;filter:none}
- & .na-options.na-community-editor{background:#161326;color:#f9f7ff}
+
  & [data-el=options],& .na-options:has([data-a=fields]),& .na-options:has(.na-battle-head){background:white;color:var(--ink);border:1px solid var(--line);scrollbar-color:#c9bfdd transparent}
  & :is([data-el=options],.na-options:has([data-a=fields]),.na-options:has(.na-battle-head)){
    & :is(h3,h4,b,strong,label,.na-settings,output,.na-battle-team small,.na-battle-online){color:var(--ink);font-weight:540}
@@ -360,5 +360,116 @@ html body .arcade-page #arcade-mount #nine-arcade .na-shell.am-ready:has(> :is(.
    & .na-home .na-home-content h3{font-size:44px;text-align:left}
    & .na-home .na-home-actions button{font-size:13px!important;padding:8px;min-height:40px}
    & .na-home button.na-avatar{top:12px;right:12px}
+ }
+}
+
+/* The menu and the active play view share a compact toolbar. */
+html body .arcade-page:has(.am-ready>.na-layout:not([hidden])){
+ & .arcade-nav,& .na-heading h2,& .na-heading:has(.na-save:empty){display:none}
+ & #arcade-mount #nine-arcade{margin-block:0}
+}
+html body .arcade-page #arcade-mount #nine-arcade .na-shell.am-ready:has(>.na-layout:not([hidden])){
+ --ink:#16151d;--line:#e3e1eb;--accent:#6338cb;
+ background:#fff;border-color:var(--line);color:var(--ink);box-shadow:0 8px 26px #27114908;
+ & .na-brand,& .am-duplicate{display:none}
+ & .na-top{background:#fff;border-color:var(--line);padding:8px 12px;gap:7px;flex-wrap:nowrap;align-items:center;justify-content:space-between}
+ & .am-brand{display:inline-flex;gap:5px;align-items:center;font-size:19px;font-weight:615;letter-spacing:-.045em;text-decoration:none;white-space:nowrap;color:var(--ink)}
+ & .am-brand img{width:26px;height:26px}
+ & .am-brand span{font-weight:480;color:#6a6678;letter-spacing:-.032em}
+ & .am-brand span::before{content:"/";padding-inline:2px 6px;color:#aaa6b5}
+ & .na-top-controls{gap:5px;align-items:center;flex-wrap:wrap;min-width:0}
+ & .na-top-controls :is(button,a.am-top-link){
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:33px;border:1px solid var(--line);
+  padding:7px 10px;border-radius:10px;background:white;color:var(--ink);font:530 13px/1.15 var(--nine-font)!important;
+  letter-spacing:-.013em;box-shadow:none;text-decoration:none;white-space:nowrap
+ }
+ & .na-top-controls a.am-top-link{border-color:transparent}
+ & .na-top-controls button[data-el=pause]{background:#1b1824;color:white;border-color:transparent}
+ & .na-top-controls [data-el=pause]::before{content:"";height:11px;width:3px;border-inline:3px solid currentColor}
+ & .na-top-controls button[data-el=restart]{color:#5428b5;background:#f2eeff;border-color:#ede8fd}
+ & .na-top-controls :is(button,a):enabled:hover,& .na-top-controls a.am-top-link:hover{background:#e7defe;border-color:#dcd1f9;color:#4d239e}
+ & .na-top-controls [hidden]{display:none!important}
+ & .na-keys{background:#10101b;border-top-color:#2d2b40}
+ & .na-key{background:#191827;color:#f9f8ff;border-color:#474459;border-radius:11px}
+ & .na-key kbd{font-weight:590!important}
+ & .na-key.na-pressed{background:#e5dcff;color:#1c1537;border-color:#d9caff}
+ & .na-status:not(:empty){padding:8px 12px;color:#523a83}
+ @media(max-width:980px),(max-height:740px){& .na-top-controls a.am-top-link{display:none}}
+ @media(max-width:740px),(max-height:630px){& .am-brand span{display:none}& .na-top-controls button{padding-inline:8px;font-size:12px!important}}
+ @media(max-width:540px),(max-height:510px){
+  & .am-brand{display:none}
+  & .na-top{padding:6px;gap:0}
+  & .na-top-controls{width:100%;justify-content:center;gap:4px}
+  & .na-top-controls button{flex:1 1 auto;padding:6px;font-size:12px!important}
+ }
+ @media(max-width:390px){& .na-top-controls button{font-size:11px!important;padding-inline:4px}}
+}
+html body .arcade-page #arcade-mount #nine-arcade .na-shell.am-ready:has(> :is(.na-home,.na-picker,.na-options):not([hidden])){
+ --line:#e1dfea;
+ & [data-el=pickerTitle]{letter-spacing:-.035em;line-height:1.18}
+ & .na-picker .na-level{position:relative;overflow:visible}
+ & .na-picker .na-level:not([aria-current=true])+.na-level:not([aria-current=true])::after{
+  content:"";position:absolute;top:-3px;left:12px;right:12px;height:1px;background:#e6e3ec;pointer-events:none
+ }
+ & .na-picker .na-level b{letter-spacing:-.015em;line-height:1.32;word-spacing:.015em}
+ & .na-picker-list{border-color:#dedce8}
+ & .na-picker .na-levels{border-color:#dedbe8}
+ & .na-picker-detail .na-card h3{letter-spacing:-.033em;line-height:1.1;word-spacing:.01em}
+ & .na-picker-detail .na-actions{padding-top:14px;border-top:1px solid #e7e4ed}
+ & .na-options.na-community-editor{
+  background:#fff;color:#16141e;border:1px solid var(--line);color-scheme:light;
+  scrollbar-color:#cbc6d9 transparent;scrollbar-width:thin;box-shadow:0 6px 24px #29144b05;
+ }
+ & .na-options.na-community-editor:not(:has([data-a=fields],.na-battle-head)){
+  max-width:886px;padding:clamp(18px,2.6vw,34px);text-align:left;line-height:1.45;
+  & :is(h3,h4){font-weight:560!important;line-height:1.14;letter-spacing:-.036em;word-spacing:.01em;margin:7px 0 9px}
+  & .na-kicker{font-size:13px;letter-spacing:-.01em;color:#6137c2;text-transform:none;font-weight:580}
+  & h3+p{font-size:14px;color:#686375;margin:0 0 21px;max-width:61ch}
+  & .nl-editor-switch{float:right;margin:0 0 10px 16px;justify-content:flex-end;gap:7px;max-width:50%}
+  & .nl-editor-switch>button[type=button]{font-size:13px!important;letter-spacing:-.012em;font-weight:540!important;line-height:1.2!important;box-shadow:none;min-height:36px;padding:8px 13px!important;text-transform:none}
+  & .nl-editor-switch>button[type=button]:first-child{background:#f2edff!important;color:#5629b7!important;border-color:#eae1ff!important}
+  & .nl-editor-switch>button[type=button]:first-child::before{content:"?";display:inline-grid;place-items:center;vertical-align:1px;border:1px solid currentColor;border-radius:50%;width:15px;height:15px;font-size:11px;line-height:1;margin-right:6px}
+  & .nl-editor-switch p{font-size:12px;line-height:1.35}
+  & .na-create-fields{clear:both;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:17px 18px;border-top:1px solid #e9e6f0;padding-top:19px}
+  & .na-create-fields :is(label,.nst-speed){align-content:start;gap:7px;min-width:0;font-size:13px;font-weight:550;letter-spacing:-.012em;color:#393346}
+  & .na-create-fields :is(input:not([type=range],[type=file]),select){width:100%;height:45px;min-width:0;padding:10px 13px;font-size:15px!important;font-weight:460;border-radius:11px!important;box-sizing:border-box}
+  & .na-create-fields input[readonly]{background:#f7f6fa!important;color:#635f70!important}
+  & .nst-speed{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 45px;align-items:center}
+  & .nst-speed output{justify-self:end;color:#5527af;font-weight:590;font-variant-numeric:tabular-nums;line-height:1.25}
+  & .nst-speed input[type=range]{min-width:0;margin:0;accent-color:#653cd3;box-shadow:none}
+  & .na-create-fields .nst-speed button{font-size:12px!important;padding:5px 8px!important;min-height:30px!important;color:#5f33ba!important;justify-self:end;background:#f2edff!important;border-color:transparent!important}
+  & .na-create-fields .nst-file{grid-column:1/-1;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:8px 12px}
+  & .nst-file small{font-weight:440;color:#6c637d;font-size:12px;letter-spacing:-.006em}
+  & .nst-file input[type=file]{grid-column:1/-1;min-width:0;width:100%;max-width:100%;padding:11px 14px!important;font-size:14px!important;font-weight:450;border:1px dashed #c2b4e0!important;border-radius:13px!important;background:#f9f8fe!important;color:#575069!important;cursor:pointer;box-sizing:border-box}
+  & .nst-file input::file-selector-button{font:530 13px/1.3 var(--nine-font);border-radius:9px;cursor:pointer;margin-right:14px;padding:9px 14px;border:none;background:#211932;color:white}
+  & .nst-file input:hover::file-selector-button{background:#5c32be}
+  & audio{display:block;width:100%;height:44px;margin:13px 0 18px;accent-color:#6033ce}
+  & audio:not([src]):not(:has(source)){display:none}
+  & audio::-webkit-media-controls-panel{background:#f5f4f9}
+  & .nl-studio{border-color:#e7e5ee;padding:18px 0;margin-top:19px}
+  & .nl-summary strong{font-weight:560;font-size:19px;letter-spacing:-.027em}
+  & .nl-summary span{font-size:13px;color:#6e667f}
+  & .nl-studio p,& .nl-assist summary{line-height:1.5}
+  & .nl-assist canvas{background:#f5f3fb;border:1px solid #ded9eb;border-radius:12px}
+  & .na-private-controls{background:#f7f5fe;border:1px solid #e9e3f9;padding:13px 16px}
+  & .na-private-controls .na-create-actions{margin:0}
+  & .na-private-controls p{margin:8px 0 0}
+  & :is(.nl-manual,.na-publish,details){border:1px solid #e7e4f0;background:#fbfafd;padding:12px 14px}
+  & summary{color:#272034;font-size:14px;font-weight:525}
+  & .na-publish summary{color:#5626af}
+  & .nl-assist details summary{margin-top:0}
+  & [data-c=record]:enabled,& [data-e=record]:enabled{background:#5e30c6!important;color:white!important;border-color:transparent!important}
+  & :is([data-c=clear],[data-e=clear]):enabled{color:#ab2844!important}
+  & .na-draft-row{border-color:#e7e4ee}
+  @media(max-width:660px){
+   & .nl-editor-switch{float:none;max-width:none;justify-content:start;margin:0 0 15px}
+   & .na-create-fields{grid-template-columns:minmax(0,1fr);gap:15px}
+   & .na-create-fields :is(input:not([type=range],[type=file]),select){font-size:16px!important}
+   & .na-create-fields .nst-file{grid-template-columns:minmax(0,1fr);gap:4px}
+   & .nst-file input[type=file]{margin-top:4px}
+   & .nl-controls{flex-wrap:wrap}
+   & .nl-controls button{min-width:75px}
+   & .nl-assist{min-width:0}
+  }
  }
 }
